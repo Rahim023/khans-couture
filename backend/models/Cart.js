@@ -8,7 +8,12 @@ const cartItemSchema = new mongoose.Schema(
     price: Number,
     img: String,
     quantity: { type: Number, default: 1 },
-    size: String
+    size: String,
+    colour: { type: String, default: "" },
+    color: { type: String, default: "" },
+    sku: { type: String, default: "" },
+    slug: { type: String, default: "" },
+    requiresSize: { type: Boolean, default: false },
   },
   { _id: false }
 );

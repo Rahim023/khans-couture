@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { BrowserRouter as Router, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from "react-router-dom";
 
 // 🔹 Context Providers
 import { CartProvider } from "./pages/CartContext";
@@ -27,8 +27,6 @@ import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 
 // ⭐ NEW IMPORTS ⭐
-import PaymentMethod from "./pages/PaymentMethod";
-import PaymentSuccess from "./pages/PaymentSuccess";
 import ReturnPolicy from "./pages/ReturnPolicy";
 import Shipping from "./pages/Shipping";
 import FAQ from "./pages/FAQ";
@@ -75,12 +73,14 @@ export default function App() {
             <Route path="/" element={<Home />} />
 
             {/* 🔹 Kurtis */}
-            <Route path="/kurtis" element={<Kurtis />} />
+            <Route path="/ready-to-wear" element={<Kurtis />} />
 
             {/* 🔹 Main Sections */}
-            <Route path="/wedding" element={<Wedding />} />
-            <Route path="/signature" element={<Signature />} />
-            <Route path="/discover" element={<Discover />} />
+            <Route path="/bridals" element={<Wedding />} />
+            <Route path="/luxury-pret" element={<Signature />} />
+            <Route path="/unstitched" element={<Discover />} />
+            <Route path="/custom-order" element={<Discover />} />
+            
 
             {/* 🔹 Women Subcategories */}
            
@@ -92,8 +92,8 @@ export default function App() {
             <Route path="/checkout" element={<Checkout />} />
 
             {/* ⭐ NEW PAYMENT ROUTES ⭐ */}
-            <Route path="/payment/:orderId" element={<PaymentMethod />} />
-            <Route path="/payment-success/:orderId" element={<PaymentSuccess />} />
+            <Route path="/payment/:orderId" element={<Navigate to="/cart" replace />} />
+            <Route path="/payment-success/:orderId" element={<Navigate to="/cart" replace />} />
 
             {/* ⭐ ORDERS PAGE — FIXED ⭐ */}
             <Route path="/orders" element={<OrderStatus />} />

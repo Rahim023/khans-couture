@@ -73,14 +73,14 @@ export default function Header() {
 
   const showBack = location.pathname !== "/";
 
-  const navLinks = [
-    { name: "Home", path: "/" },
-    { name: "Kurtis", path: "/kurtis" },
-    { name: "Wedding", path: "/wedding" },
-    { name: "Signature", path: "/signature" },
-    { name: "Discover", path: "/discover" },
-    { name: "Orders", path: "/orders" },
-  ];
+ const navLinks = [
+  { name: "Home", path: "/" },
+  { name: "Bridals", path: "/bridals" },
+  { name: "Ready to Wear", path: "/ready-to-wear" },
+  { name: "Unstitched", path: "/unstitched" },
+  { name: "Custom Order", path: "/custom-order" },
+  { name: "Luxury Prêt", path: "/luxury-pret" },
+];
 
   let user = null;
 

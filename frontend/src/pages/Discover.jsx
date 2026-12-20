@@ -164,7 +164,8 @@ export default function Discover() {
       price: item.price || 0,
       img: item.img,
       quantity: 1,
-      size: "Standard",
+      size: "",
+      requiresSize: false,
     });
     if (!result && !localStorage.getItem("token")) {
       setShowLoginModal(true);

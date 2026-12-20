@@ -23,7 +23,7 @@ export const getCart = async (req, res) => {
 export const addToCart = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { productId, title, price, img, quantity, size } = req.body;
+    const { productId, title, price, img, quantity, size, colour, color, sku, slug, requiresSize } = req.body;
     const normalizedProductId = normalizeProductId(productId);
 
     if (!normalizedProductId) {
@@ -40,11 +40,17 @@ export const addToCart = async (req, res) => {
     }
 
     const existing = cart.items.find(
-      (item) => String(item.productId) === normalizedProductId && String(item.size || "") === String(size || "")
+      (item) =>
+        String(item.productId) === normalizedProductId &&
+        String(item.size || "") === String(size || "") &&
+        String(item.colour || item.color || "") === String(colour || color || "")
     );
 
     if (existing) {
       existing.quantity += Number(quantity || 1);
+      if (sku) existing.sku = String(sku);
+      if (slug) existing.slug = String(slug);
+      if (requiresSize !== undefined) existing.requiresSize = Boolean(requiresSize);
     } else {
       cart.items.push({
         productId: normalizedProductId,
@@ -52,7 +58,11 @@ export const addToCart = async (req, res) => {
         price,
         img,
         quantity: Number(quantity || 1),
-        size
+        size,
+        colour: String(colour || color || ""),
+        sku: String(sku || ""),
+        slug: String(slug || ""),
+        requiresSize: Boolean(requiresSize),
       });
     }
 
@@ -67,15 +77,21 @@ export const removeFromCart = async (req, res) => {
   try {
     const userId = req.user.id;
     const productId = req.params.id;
-    const { size } = req.query; // optional size to remove specific item
+    const { size, colour, color } = req.query;
+    const selectedColour = String(colour || color || "");
 
     const cart = await Cart.findOne({ user: userId });
     if (!cart) return res.json({ items: [] });
 
     // If size provided, remove only the matching productId+size
-    if (size) {
+    if (size || selectedColour) {
       cart.items = cart.items.filter(
-        (i) => !(i.productId === productId && String(i.size) === String(size))
+        (i) =>
+          !(
+            i.productId === productId &&
+            (!size || String(i.size || "") === String(size)) &&
+            (!selectedColour || String(i.colour || i.color || "") === selectedColour)
+          )
       );
     } else {
       // Fallback: remove items matching productId

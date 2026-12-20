@@ -9,7 +9,6 @@ import {
 } from "../controllers/cartController.js";
 
 import {
-  createOrder,
   getAllOrders,
   getMyOrders,
   getOrder,
@@ -28,7 +27,9 @@ router.delete("/cart/clear", protect, clearCart);
 // ORDER ROUTES
 router.get("/orders", protect, getAllOrders);
 router.get("/orders/my-orders", protect, getMyOrders);
-router.post("/orders", protect, createOrder);
+router.post("/orders", protect, (_req, res) => res.status(410).json({
+  message: "Online order creation is disabled. Please complete your enquiry through WhatsApp.",
+}));
 router.put("/orders/cancel/:id", protect, cancelOrder);
 router.get("/orders/:id", protect, getOrder);
 router.delete("/orders/delete/:id", protect, deleteOrder);

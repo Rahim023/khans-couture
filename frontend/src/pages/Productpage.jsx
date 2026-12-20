@@ -6,8 +6,10 @@ import PopupModal from "../components/Popupmodal";
 import LoginGuard from "../components/LoginGuard";
 import { useCart } from "./CartContext";
 import { useWishlist } from "./WishlistContext";
-import { ArrowLeft, Heart, ShoppingBag, Zap } from "lucide-react";
+import { ArrowLeft, Heart, ShoppingBag } from "lucide-react";
 import Footer from "../components/Footer";
+import WhatsAppOrderButton from "../components/WhatsAppOrderButton";
+import { buildSingleProductMessage, buildOutOfStockRequestMessage, getPublicSiteUrl, getCustomerName } from "../utils/whatsapp";
 
 // ⭐ Currency Hook
 import { useCurrency } from "../context/CurrencyContext";
@@ -18,6 +20,7 @@ export default function ProductPage() {
   const [product, setProduct] = useState(null);
   const [mainImage, setMainImage] = useState("");
   const [selectedSize, setSelectedSize] = useState("");
+  const [selectedColour, setSelectedColour] = useState("");
   const [qty, setQty] = useState(1);
 
   const { addToCart, showLoginModal: cartLoginModal, setShowLoginModal: setCartLoginModal } = useCart();
@@ -56,6 +59,7 @@ export default function ProductPage() {
         setProduct(data);
         setMainImage(data.img);
         setSelectedSize("");
+        setSelectedColour(data.colours?.[0] || data.colors?.[0] || "");
       } catch (err) {
         console.error("Error loading product", err);
       }
@@ -76,9 +80,21 @@ export default function ProductPage() {
     setRedirectTo(redirect);
     setShowPopup(true);
   };
-// ⭐ FINAL ADD TO CART FUNCTION (PASTE)
+const isUnstitched = ["unstitched", "discover"].includes(String(product.section || product.category || "").toLowerCase());
+const sizeOptions = Array.isArray(product.sizes) ? product.sizes : [];
+const colourOptions = Array.isArray(product.colours) ? product.colours : Array.isArray(product.colors) ? product.colors : [];
+const sizeRequired = !isUnstitched && sizeOptions.length > 0;
+const available = Number(product.stock) > 0;
+
 const handleAddToCart = async () => {
-  if (!selectedSize) {
+  if (!available) {
+    setPopupMessage("This product is currently unavailable.");
+    setPopupTitle("Out of stock");
+    setRedirectTo("");
+    setShowPopup(true);
+    return;
+  }
+  if (sizeRequired && !selectedSize) {
     setPopupMessage("Please select a size before adding this item to your cart.");
     setPopupTitle("Size required");
     setRedirectTo("");
@@ -100,6 +116,9 @@ const handleAddToCart = async () => {
     img: product.img,
     quantity: qty,
     size: selectedSize,
+    colour: selectedColour,
+    sku: product.sku || product.skuCode || product.productCode || product.code || "",
+    requiresSize: sizeRequired,
   });
 
   if (!result) {
@@ -110,7 +129,6 @@ const handleAddToCart = async () => {
   openPopup("Item added to cart", "/cart");
 };
 
-// ⭐ FINAL ADD TO WISHLIST
 const handleAddToWishlist = async () => {
   const productId = product?._id || product?.id || product?.productId;
   const result = await addToWishlist({
@@ -130,37 +148,70 @@ const handleAddToWishlist = async () => {
   openPopup("Item added to wishlist", "/wishlist");
 };
 
-// ⭐ FINAL PROCEED-TO-CHECKOUT
-const handleCheckout = async () => {
-  if (!selectedSize) {
-    setPopupMessage("Please select a size before continuing to checkout.");
+const validateOrderOptions = () => {
+  if (!available) {
+    setPopupMessage("This product is currently unavailable.");
+    setPopupTitle("Out of stock");
+    setRedirectTo("");
+    setShowPopup(true);
+    return false;
+  }
+  if (sizeRequired && !selectedSize) {
+    setPopupMessage("Please select a size before continuing.");
     setPopupTitle("Size required");
     setRedirectTo("");
     setShowPopup(true);
-    return;
+    return false;
   }
   if (!Number.isInteger(qty) || qty < 1) {
     setPopupMessage("Please select a valid quantity.");
     setPopupTitle("Quantity required");
     setRedirectTo("");
     setShowPopup(true);
-    return;
+    return false;
   }
-  const result = await addToCart({
-    productId: product?._id || product?.id || product?.productId,
-    title: product.title,
-    price: product.price,
-    img: product.img,
-    quantity: qty,
-    size: selectedSize,
-  });
-
-  if (!result) {
-    if (!localStorage.getItem("token")) setShowLoginModal(true);
-    return;
-  }
-  navigate("/checkout");
+  return true;
 };
+
+const productId = product?._id || product?.id || product?.productId;
+const productURL = `${getPublicSiteUrl()}/product/${encodeURIComponent(productId || "")}`;
+let storedUser = null;
+try {
+  storedUser = JSON.parse(localStorage.getItem("user") || "null");
+} catch {
+  storedUser = null;
+}
+const customerName = getCustomerName(storedUser);
+const singleProductMessage = validateOrderOptionsForMessage()
+  ? buildSingleProductMessage({
+      product,
+      productId,
+      selectedColour,
+      selectedSize,
+      quantity: qty,
+      country,
+      productURL,
+      customerName,
+    })
+  : "";
+
+const specialRequestMessage = buildOutOfStockRequestMessage({
+  product,
+  productId,
+  selectedColour,
+  selectedSize,
+  quantity: qty,
+  productURL,
+  customerName,
+  country,
+});
+
+function validateOrderOptionsForMessage() {
+  return available
+    && (!sizeRequired || Boolean(selectedSize))
+    && Number.isInteger(qty)
+    && qty >= 1;
+}
 
   // ⭐ Currency symbol based on selected country
   const currencySymbol =
@@ -263,9 +314,13 @@ const handleCheckout = async () => {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.4 }}
           >
-            <label className="text-sm font-semibold text-brand-navy mb-3 block">Select Size</label>
+            {sizeOptions.length > 0 && (
+              <>
+            <label className="text-sm font-semibold text-brand-navy mb-3 block">
+              {isUnstitched ? "Preferred Size (optional)" : "Select Size"}
+            </label>
             <div className="flex gap-3 flex-wrap">
-              {(product.sizes || ["S", "M", "L", "XL"]).map((s) => (
+              {sizeOptions.map((s) => (
                 <motion.button
                   key={s}
                   whileHover={{ scale: 1.05 }}
@@ -281,7 +336,31 @@ const handleCheckout = async () => {
                 </motion.button>
               ))}
             </div>
+              </>
+            )}
           </motion.div>
+
+          {colourOptions.length > 0 && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              <label className="text-sm font-semibold text-brand-navy mb-3 block">Preferred Colour</label>
+              <div className="flex gap-3 flex-wrap">
+                {colourOptions.map((colour) => (
+                  <button
+                    key={colour}
+                    type="button"
+                    onClick={() => setSelectedColour(colour)}
+                    className={`rounded-xl border-2 px-5 py-3 font-bold transition ${
+                      selectedColour === colour
+                        ? "border-brand-gold bg-brand-gold text-brand-navy"
+                        : "border-brand-gold/30 bg-white text-brand-navy hover:border-brand-gold"
+                    }`}
+                  >
+                    {colour}
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          )}
 
           {/* QUANTITY */}
           <motion.div
@@ -314,6 +393,8 @@ const handleCheckout = async () => {
             transition={{ delay: 0.6 }}
             className="flex flex-col gap-3 pt-4"
           >
+            {available ? (
+              <>
             <button
               onClick={handleAddToCart}
               className="px-6 py-4 rounded-full bg-brand-navy text-brand-gold font-bold hover:shadow-lg hover:shadow-brand-navy/30 transition flex items-center justify-center gap-2 group"
@@ -322,23 +403,41 @@ const handleCheckout = async () => {
               Add to Cart
             </button>
 
+            <WhatsAppOrderButton
+              message={singleProductMessage}
+              label="Order on WhatsApp"
+              onBeforeOpen={validateOrderOptions}
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#25D366] px-6 py-4 font-bold text-white hover:bg-[#1DA851]"
+            />
+
             <div className="flex gap-3">
               <button
                 onClick={handleAddToWishlist}
-                className="flex-1 px-4 py-4 rounded-full border-2 border-brand-gold text-brand-navy hover:bg-brand-gold hover:text-white transition font-bold flex items-center justify-center gap-2 group"
+                className="w-full px-4 py-4 rounded-full border-2 border-brand-gold text-brand-navy hover:bg-brand-gold hover:text-white transition font-bold flex items-center justify-center gap-2 group"
               >
                 <Heart size={20} className="group-hover:fill-current transition-all" />
-                Wishlist
-              </button>
-
-              <button
-                onClick={handleCheckout}
-                className="flex-1 px-4 py-4 rounded-full bg-brand-gold text-brand-navy font-bold hover:shadow-lg hover:shadow-brand-gold/50 transition flex items-center justify-center gap-2 group"
-              >
-                <Zap size={20} className="group-hover:rotate-12 transition-transform" />
-                Checkout
+                Add to Wishlist
               </button>
             </div>
+              </>
+            ) : (
+              <>
+                <div className="rounded-2xl border-2 border-red-200 bg-red-50 px-5 py-4 text-center text-lg font-bold text-red-700">
+                  Out of Stock
+                </div>
+                <WhatsAppOrderButton
+                  message={specialRequestMessage}
+                  label="Request on Demand"
+                  className="flex w-full items-center justify-center gap-2 rounded-full bg-brand-gold px-6 py-4 font-bold text-brand-navy hover:shadow-lg"
+                />
+                <button
+                  onClick={handleAddToWishlist}
+                  className="w-full px-4 py-4 rounded-full border-2 border-brand-gold text-brand-navy hover:bg-brand-gold transition font-bold flex items-center justify-center gap-2"
+                >
+                  <Heart size={20} /> Add to Wishlist
+                </button>
+              </>
+            )}
           </motion.div>
 
         </motion.div>

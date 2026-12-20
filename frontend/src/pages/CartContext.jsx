@@ -116,6 +116,10 @@ export const CartProvider = ({ children }) => {
           img: it.img,
           quantity: Number(it.quantity || 1),
           size: it.size,
+          colour: it.colour || it.color || "",
+          sku: it.sku || "",
+          slug: it.slug || "",
+          requiresSize: Boolean(it.requiresSize),
         };
         await axiosInstance.post("/cart/add", payload);
       }
@@ -141,14 +145,25 @@ export const CartProvider = ({ children }) => {
       // If not authenticated, save to guest cart and show login modal
       try {
         const guest = getGuestCart();
-        guest.push({
+        const guestItem = {
           productId: String(productId),
           title: product.title,
           price: Number(product.price) || 0,
           img: product.img,
           quantity: Number(product.quantity) || 1,
           size: product.size,
-        });
+          colour: product.colour || product.color || "",
+          sku: product.sku || "",
+          slug: product.slug || "",
+          requiresSize: Boolean(product.requiresSize),
+        };
+        const existing = guest.find((item) =>
+          String(item.productId || item.id || item._id) === String(productId) &&
+          String(item.size || "") === String(product.size || "") &&
+          String(item.colour || item.color || "") === String(product.colour || product.color || "")
+        );
+        if (existing) existing.quantity = Number(existing.quantity || 1) + guestItem.quantity;
+        else guest.push(guestItem);
         saveGuestCart(guest);
         setCart(guest.map(normalizeItem));
         setShowLoginModal(true);
@@ -167,6 +182,10 @@ export const CartProvider = ({ children }) => {
         img: product.img,
         quantity: Number(product.quantity) || 1,
         size: product.size,
+        colour: product.colour || product.color || "",
+        sku: product.sku || "",
+        slug: product.slug || "",
+        requiresSize: Boolean(product.requiresSize),
       };
 
       const res = await axiosInstance.post("/cart/add", payload);
@@ -180,7 +199,7 @@ export const CartProvider = ({ children }) => {
   };
 
   // REMOVE
-  const removeFromCart = async (id, size) => {
+  const removeFromCart = async (id, size, colour) => {
     const token = localStorage.getItem("token");
     if (!isValidToken(token)) {
       localStorage.removeItem("token");
@@ -196,7 +215,10 @@ export const CartProvider = ({ children }) => {
       }
 
       const res = await axiosInstance.delete(`/cart/${targetId}`, {
-        params: { size: size || "" },
+        params: {
+          size: size || "",
+          colour: colour || "",
+        },
       });
 
       const nextItems = (res.data?.items || []).map(normalizeItem);
