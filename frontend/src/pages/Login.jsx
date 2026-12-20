@@ -9,7 +9,6 @@ import { api } from "../services/api";
 
 const EMAIL_PATTERN = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 const HERO_IMAGE = "https://res.cloudinary.com/divypkla0/image/upload/v1780204673/lhnga2_ohuexo.png";
-const MOBILE_HERO_IMAGE = "https://res.cloudinary.com/divypkla0/image/upload/c_pad,w_900,h_520,q_auto,f_auto,b_rgb:f8f4ec/v1780204673/lhnga2_ohuexo.png";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -39,9 +38,6 @@ export default function Login() {
         password,
       });
 
-      if (!res.data.token || !res.data._id) {
-        throw new Error("The server returned an incomplete sign-in response. Please try again.");
-      }
       localStorage.setItem("token", res.data.token);
       localStorage.setItem("user", JSON.stringify({
         _id: res.data._id,
@@ -52,14 +48,7 @@ export default function Login() {
 
       navigate(res.data.isAdmin || res.data.role === "admin" ? "/admin" : "/", { replace: true });
     } catch (err) {
-      const response = err.response;
-      setError(response?.status === 403 && response.data?.requiresVerification
-        ? "This server still requires email verification. Please contact the site administrator to update the backend."
-        : response?.data?.message || (response
-        ? "Unable to sign in. Please try again."
-        : err.request
-          ? "Unable to reach the server. Please wait and try again."
-          : err.message));
+      setError(err.response?.data?.message || "Invalid email or password");
     } finally {
       setLoading(false);
     }
@@ -68,27 +57,13 @@ export default function Login() {
   return (
     <div className="min-h-screen bg-[#160707] text-[#3d1717]">
       <Header />
-      <main className="relative min-h-screen px-0 pb-0 pt-[118px] sm:px-6 sm:pb-6 lg:px-10">
+      <main className="relative min-h-screen px-4 pb-6 pt-[118px] sm:px-6 lg:px-10">
         <motion.section
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-          className="mx-auto grid min-h-[720px] max-w-[1180px] overflow-hidden border border-white/15 bg-[#fbf8f2] shadow-[0_30px_90px_rgba(0,0,0,.42)] sm:rounded-[28px] lg:grid-cols-[1.08fr_.92fr]"
+          className="mx-auto grid min-h-[720px] max-w-[1180px] overflow-hidden rounded-[28px] border border-white/15 bg-[#fbf8f2] shadow-[0_30px_90px_rgba(0,0,0,.42)] lg:grid-cols-[1.08fr_.92fr]"
         >
-          <div className="relative h-[320px] overflow-hidden bg-[#f8f4ec] sm:h-[300px] lg:hidden">
-            <img
-              src={MOBILE_HERO_IMAGE}
-              alt="Khan Couture wedding collection"
-              loading="eager"
-              className="absolute inset-0 h-full w-full object-cover object-center"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#240909]/85 via-[#240909]/10 to-[#240909]/25" />
-            <div className="absolute left-6 right-6 bottom-7 text-white">
-              <p className="text-[10px] font-bold uppercase tracking-[3px] text-[#e4c99d]">The couture circle</p>
-              <p className="mt-2 text-3xl font-light leading-tight">Elegance, made personal.</p>
-            </div>
-          </div>
-
           <div className="relative hidden overflow-hidden lg:block">
             <motion.img
               initial={{ scale: 1.08 }}
@@ -111,18 +86,17 @@ export default function Login() {
             </div>
           </div>
 
-          <div className="flex items-center justify-center rounded-t-[28px] px-6 py-10 sm:px-12 sm:py-12 lg:rounded-none lg:px-14">
+          <div className="flex items-center justify-center px-6 py-12 sm:px-12 lg:px-14">
             <motion.div
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.18, duration: 0.65 }}
               className="w-full max-w-[420px]"
             >
-              <div className="text-center lg:text-left">
-                <p className="mb-3 text-xs font-bold uppercase tracking-[3px] text-[#a46d4b]">Member access</p>
-                <h1 className="text-4xl font-semibold tracking-tight text-[#590f0f] sm:text-5xl">Welcome back</h1>
-                <p className="mt-3 text-sm leading-6 text-[#6d5555]">Sign in to view orders, save favourites, and continue shopping.</p>
-              </div>
+              <img src="/images/kclogo.png" alt="Khan Couture" className="mb-8 h-16 object-contain lg:hidden" />
+              <p className="mb-3 text-xs font-bold uppercase tracking-[3px] text-[#a46d4b]">Member access</p>
+              <h1 className="text-4xl font-semibold tracking-tight text-[#590f0f] sm:text-5xl">Welcome back</h1>
+              <p className="mt-3 text-sm leading-6 text-[#6d5555]">Sign in to view orders, save favourites, and continue shopping.</p>
 
               <form onSubmit={handleLogin} noValidate className="mt-8 space-y-5">
                 <div>
@@ -183,9 +157,9 @@ export default function Login() {
                 </label>
 
                 {error && (
-                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
-                    <p>{error}</p>
-                  </motion.div>
+                  <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    {error}
+                  </motion.p>
                 )}
 
                 <button

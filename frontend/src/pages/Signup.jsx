@@ -12,13 +12,13 @@ import {
   ShieldCheck,
   Sparkles,
   UserRound,
+  X,
 } from "lucide-react";
 import Header from "../components/Header";
 import { api } from "../services/api";
 
 const EMAIL_PATTERN = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 const HERO_IMAGE = "https://res.cloudinary.com/divypkla0/image/upload/v1780204546/lhnga_lurrsq.jpg";
-const MOBILE_HERO_IMAGE = "https://res.cloudinary.com/divypkla0/image/upload/c_fill,w_900,h_520,q_auto,f_auto/v1780204546/lhnga_lurrsq.jpg";
 
 const countries = ["Canada", "USA", "India", "UK", "Australia", "Germany", "France", "Other"];
 const EMAIL_DOMAIN_TYPOS = {
@@ -48,6 +48,10 @@ export default function Signup() {
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState("");
+  const [verificationCode, setVerificationCode] = useState("");
+  const [verificationMessage, setVerificationMessage] = useState("");
 
   const emailIsValid = EMAIL_PATTERN.test(formData.email.trim());
 
@@ -107,16 +111,37 @@ export default function Signup() {
 
     setLoading(true);
     try {
-      const response = await api.post("/auth/register", {
+      await api.post("/auth/register", {
         ...formData,
         email: formData.email.trim().toLowerCase(),
       });
-      if (response.data.requiresVerification) {
-        throw new Error("Your account was created, but the server is still using the old email verification system. Please contact the site administrator.");
+      setSuccess(true);
+      setVerificationEmail(formData.email.trim().toLowerCase());
+      setVerificationMessage("Enter the 6-digit code sent to your email");
+    } catch (error) {
+      const message = error.response?.data?.message || "Unable to create account";
+      if (/email|domain|address|valid|did you mean/i.test(message)) {
+        setErrors({ email: message });
+      } else {
+        setErrors({ api: message });
       }
-      if (!response.data.token || !response.data._id) {
-        throw new Error("Your account may have been created, but the server returned an incomplete response. Please try signing in or contact the site administrator.");
-      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const verifyEmail = async (event) => {
+    event.preventDefault();
+    if (!/^\d{6}$/.test(verificationCode)) {
+      setVerificationMessage("Enter a valid 6-digit verification code");
+      return;
+    }
+    setLoading(true);
+    try {
+      const response = await api.post("/auth/verify-email", {
+        email: verificationEmail,
+        code: verificationCode,
+      });
       localStorage.setItem("token", response.data.token);
       localStorage.setItem("user", JSON.stringify({
         _id: response.data._id,
@@ -126,16 +151,19 @@ export default function Signup() {
       }));
       navigate("/", { replace: true });
     } catch (error) {
-      const message = error.response?.data?.message || (error.response
-        ? "Unable to create account"
-        : error.request
-          ? "Unable to reach the server. Please wait and try again."
-          : error.message);
-      if (/email|domain|address|valid|did you mean/i.test(message)) {
-        setErrors({ email: message });
-      } else {
-        setErrors({ api: message });
-      }
+      setVerificationMessage(error.response?.data?.message || "Unable to verify this email");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resendVerification = async () => {
+    setLoading(true);
+    try {
+      const response = await api.post("/auth/resend-verification", { email: verificationEmail });
+      setVerificationMessage(response.data.message || "A new verification code was sent");
+    } catch (error) {
+      setVerificationMessage(error.response?.data?.message || "Unable to resend the code");
     } finally {
       setLoading(false);
     }
@@ -191,27 +219,53 @@ export default function Signup() {
   return (
     <div className="min-h-screen bg-[#160707] text-[#3d1717]">
       <Header />
-      <main className="relative min-h-screen px-0 pb-0 pt-[118px] sm:px-6 sm:pb-6 lg:px-10">
+      {success && (
+        <div className="fixed inset-0 z-[100] grid place-items-center bg-[#240909]/75 px-4 backdrop-blur-md">
+          <motion.div initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative w-full max-w-md rounded-3xl bg-[#fffaf3] px-6 py-8 text-center shadow-2xl sm:px-10">
+            <button
+              type="button"
+              onClick={() => {
+                setSuccess(false);
+                setVerificationCode("");
+              }}
+              aria-label="Close email verification"
+              className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-[#590f0f]/10 bg-white text-[#590f0f]/70 shadow-sm transition hover:bg-[#590f0f] hover:text-white"
+            >
+              <X size={20} />
+            </button>
+            <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-[#590f0f] text-white"><ShieldCheck /></div>
+            <p className="text-xl font-semibold text-[#590f0f]">Verify your email</p>
+            <p className="mt-2 break-all text-sm text-[#6d5555]">We sent a 6-digit code to <strong>{verificationEmail}</strong></p>
+            <form onSubmit={verifyEmail} className="mt-6">
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={verificationCode}
+                onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="000000"
+                autoFocus
+                className="w-full rounded-2xl border border-[#590f0f]/15 bg-white px-4 py-4 text-center text-2xl font-bold tracking-[12px] text-[#590f0f] outline-none focus:border-[#b08a55] focus:ring-4 focus:ring-[#d5b98c]/20"
+              />
+              <p className="mt-3 min-h-5 text-xs font-medium text-[#8a4545]">{verificationMessage}</p>
+              <button type="submit" disabled={loading} className="mt-3 w-full rounded-full bg-[#590f0f] py-4 text-sm font-bold text-white disabled:opacity-60">
+                {loading ? "Verifying..." : "Verify and continue"}
+              </button>
+            </form>
+            <button type="button" onClick={resendVerification} disabled={loading} className="mt-5 text-sm font-bold text-[#590f0f] underline decoration-[#d5b98c] decoration-2 underline-offset-4">
+              Resend verification code
+            </button>
+          </motion.div>
+        </div>
+      )}
+
+      <main className="relative min-h-screen px-4 pb-6 pt-[118px] sm:px-6 lg:px-10">
         <motion.section
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-          className="mx-auto grid min-h-[760px] max-w-[1180px] overflow-hidden border border-white/15 bg-[#fbf8f2] shadow-[0_30px_90px_rgba(0,0,0,.42)] sm:rounded-[28px] lg:grid-cols-[.82fr_1.18fr]"
+          className="mx-auto grid min-h-[760px] max-w-[1180px] overflow-hidden rounded-[28px] border border-white/15 bg-[#fbf8f2] shadow-[0_30px_90px_rgba(0,0,0,.42)] lg:grid-cols-[.82fr_1.18fr]"
         >
-          <div className="relative h-[320px] overflow-hidden bg-[#f8f4ec] sm:h-[300px] lg:hidden">
-            <img
-              src={MOBILE_HERO_IMAGE}
-              alt="Khan Couture bridal collection"
-              loading="eager"
-              className="absolute inset-0 h-full w-full object-cover object-[center_35%]"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#240909]/90 via-[#240909]/15 to-[#240909]/20" />
-            <div className="absolute left-6 right-6 bottom-7 text-white">
-              <p className="text-[10px] font-bold uppercase tracking-[3px] text-[#e4c99d]">Join the couture circle</p>
-              <p className="mt-2 text-3xl font-light leading-tight">Your next occasion starts here.</p>
-            </div>
-          </div>
-
           <div className="relative hidden overflow-hidden lg:block">
             <motion.img
               initial={{ scale: 1.08 }}
@@ -232,10 +286,10 @@ export default function Signup() {
             </div>
           </div>
 
-          <div className="-mt-1 flex items-center justify-center rounded-t-[28px] px-6 py-10 sm:px-10 sm:py-12 lg:mt-0 lg:rounded-none lg:px-12">
+          <div className="flex items-center justify-center px-6 py-10 sm:px-10 lg:px-12">
             <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 }} className="w-full max-w-[560px]">
-              <div className="mb-7 flex items-center justify-center text-center lg:items-end lg:justify-between lg:text-left">
-                <div className="w-full">
+              <div className="mb-7 flex items-end justify-between gap-4">
+                <div>
                   <p className="mb-2 text-xs font-bold uppercase tracking-[3px] text-[#a46d4b]">New member</p>
                   <h1 className="text-4xl font-semibold tracking-tight text-[#590f0f]">Create your account</h1>
                 </div>
