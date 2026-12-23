@@ -8,7 +8,7 @@ import { Trash2, ShoppingCart, ArrowRight, MessageCircle, Copy } from "lucide-re
 // ⭐ Currency context import
 import { useCurrency } from "../context/CurrencyContext";
 import Footer from "../components/Footer";
-import PopupModal from "../components/Popupmodal";
+import PopupModal from "../components/PopupModal";
 import { buildCartOrderMessage, copyOrderMessage, openWhatsApp, validateWhatsAppNumber, getWhatsAppNumber, getPublicSiteUrl, getCustomerName } from "../utils/whatsapp";
 import { API_BASE_URL } from "../services/api";
 

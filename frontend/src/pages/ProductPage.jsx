@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import Header from "../components/Header";
-import PopupModal from "../components/Popupmodal";
+import PopupModal from "../components/PopupModal";
 import LoginGuard from "../components/LoginGuard";
 import { useCart } from "./CartContext";
 import { useWishlist } from "./WishlistContext";

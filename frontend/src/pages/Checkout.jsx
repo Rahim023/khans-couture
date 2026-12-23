@@ -1,7 +1,7 @@
 import React from "react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import PopupModal from "../components/Popupmodal";
+import PopupModal from "../components/PopupModal";
 import WhatsAppOrderButton from "../components/WhatsAppOrderButton";
 import { useCart } from "./CartContext";
 import { useCurrency } from "../context/CurrencyContext";

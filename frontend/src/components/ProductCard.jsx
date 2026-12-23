@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { useWishlist } from "../pages/WishlistContext";
-import PopupModal from "./Popupmodal";
+import PopupModal from "./PopupModal";
 import { useCurrency } from "../context/CurrencyContext";
 import { Heart, ShoppingBag, Eye } from "lucide-react";
 

@@ -12,7 +12,7 @@ import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
 
 // 🔹 Pages
-import ProductPage from "./pages/Productpage";
+import ProductPage from "./pages/ProductPage";
 import SignatureProductPage from "./pages/SignatureProductPage";
 import Home from "./pages/Home";
 import Kurtis from "./pages/Kurtis";

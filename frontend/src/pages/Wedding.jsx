@@ -10,7 +10,7 @@ import { useWishlist } from "./WishlistContext";
 import { useCurrency } from "../context/CurrencyContext";
 import { Heart, ShoppingBag, Eye, Search, SlidersHorizontal, X, ChevronDown } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
-import PopupModal from "../components/Popupmodal";
+import PopupModal from "../components/PopupModal";
 import { API_BASE_URL } from "../services/api";
 
 export default function Wedding() {

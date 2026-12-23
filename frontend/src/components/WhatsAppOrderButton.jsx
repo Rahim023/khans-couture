@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { MessageCircle, Copy } from "lucide-react";
-import PopupModal from "./Popupmodal";
+import PopupModal from "./PopupModal";
 import {
   copyOrderMessage,
   openWhatsApp,
