@@ -11,6 +11,7 @@ import Footer from "../components/Footer";
 import { useCurrency } from "../context/CurrencyContext";
 import WhatsAppOrderButton from "../components/WhatsAppOrderButton";
 import { buildSingleProductMessage, buildOutOfStockRequestMessage, getPublicSiteUrl, getCustomerName } from "../utils/whatsapp";
+import { api } from "../services/api";
 
 export default function SignatureProductPage() {
   const { slug } = useParams();
@@ -33,13 +34,8 @@ export default function SignatureProductPage() {
   useEffect(() => {
     async function loadProduct() {
       try {
-        const res = await fetch(
-          `http://localhost:5000/api/signatures/slug/${slug}`
-        );
-
-        if (!res.ok) return console.error("Signature fetch failed");
-
-        const data = await res.json();
+        const res = await api.get(`/signatures/slug/${encodeURIComponent(slug)}`);
+        const data = res.data;
 
         setProduct(data);
         setMainImage(data.images?.[0] || data.img || "");

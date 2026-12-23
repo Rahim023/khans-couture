@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
+import { api } from "../services/api";
 import { useNavigate } from "react-router-dom";
 
 export default function SearchModal({ onClose }) {
@@ -9,10 +9,11 @@ export default function SearchModal({ onClose }) {
   const navigate = useNavigate();
 
   useEffect(() => {
-    axios
-      .get("http://localhost:5000/api/products")
+    api
+      .get("/products")
       .then((response) => {
-        setAllProducts(Array.isArray(response.data) ? response.data : []);
+        const payload = response.data;
+        setAllProducts(Array.isArray(payload) ? payload : (payload?.products || []));
       })
       .catch((error) => console.error("Error loading search products:", error));
   }, []);

@@ -6,6 +6,8 @@ import { useCurrency } from "../context/CurrencyContext";
 import { motion, AnimatePresence } from "framer-motion";
 import { Package, Clock, CheckCircle, AlertCircle, Trash2, XCircle, MapPin, Calendar } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { api } from "../services/api";
+import { API_BASE_URL } from "../services/api";
 
 export default function OrderStatus() {
   const [order, setOrder] = useState(null);
@@ -40,7 +42,7 @@ export default function OrderStatus() {
       }
 
       try {
-        const res = await fetch("http://localhost:5000/api/orders/my-orders", {
+        const res = await fetch(`${API_BASE_URL}/orders/my-orders`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -66,7 +68,7 @@ export default function OrderStatus() {
           }
 
           if (currentOrderId && !existingSelected) {
-            const directRes = await fetch(`http://localhost:5000/api/orders/${currentOrderId}`, {
+            const directRes = await fetch(`${API_BASE_URL}/orders/${encodeURIComponent(currentOrderId)}`, {
               headers: {
                 Authorization: `Bearer ${token}`,
               },
@@ -103,7 +105,7 @@ export default function OrderStatus() {
       const token = localStorage.getItem("token");
 
       const res = await fetch(
-        `http://localhost:5000/api/orders/cancel/${order._id}`,
+        `${API_BASE_URL}/orders/cancel/${encodeURIComponent(order._id)}`,
         {
           method: "PUT",
           headers: {
@@ -130,7 +132,7 @@ export default function OrderStatus() {
     try {
       const token = localStorage.getItem("token");
 
-      const res = await fetch(`http://localhost:5000/api/orders/${order._id}`, {
+      const res = await fetch(`${API_BASE_URL}/orders/${encodeURIComponent(order._id)}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -150,7 +152,7 @@ export default function OrderStatus() {
   const handleDeleteHistory = async (entryId) => {
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch(`http://localhost:5000/api/orders/${entryId}`, {
+      const res = await fetch(`${API_BASE_URL}/orders/${encodeURIComponent(entryId)}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
       });

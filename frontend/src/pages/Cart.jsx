@@ -10,6 +10,7 @@ import { useCurrency } from "../context/CurrencyContext";
 import Footer from "../components/Footer";
 import PopupModal from "../components/Popupmodal";
 import { buildCartOrderMessage, copyOrderMessage, openWhatsApp, validateWhatsAppNumber, getWhatsAppNumber, getPublicSiteUrl, getCustomerName } from "../utils/whatsapp";
+import { API_BASE_URL } from "../services/api";
 
 export default function Cart() {
   const { cart, removeFromCart, clearCart } = useCart();
@@ -54,7 +55,7 @@ export default function Cart() {
     }
     setCartError("");
 
-    const apiBase = import.meta.env?.VITE_API_BASE || "http://localhost:5000";
+    const apiBase = API_BASE_URL.replace(/\/api$/, "");
     const refreshedItems = await Promise.all(cart.map(async (item) => {
       const productId = item.productId || item.id || item._id;
       if (!productId) return item;

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { api } from "../services/api";
 
 export default function AdminOrders() {
   const [orders, setOrders] = useState([]);
@@ -9,17 +10,13 @@ export default function AdminOrders() {
     const loadOrders = async () => {
       try {
         const token = localStorage.getItem("token");
-        const res = await fetch("http://localhost:5000/api/orders", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        const res = await api.get("/orders");
 
         if (!res.ok) {
           throw new Error("Failed to fetch admin orders");
         }
 
-        const data = await res.json();
+        const data = res.data;
         setOrders(Array.isArray(data) ? data : []);
       } catch (err) {
         console.error("Admin orders fetch error:", err);

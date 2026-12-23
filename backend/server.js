@@ -5,6 +5,8 @@ dotenv.config();
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -32,14 +34,34 @@ const app = express();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-app.use(cors());
+app.disable("x-powered-by");
+app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+
+const allowedOrigins = String(process.env.ALLOWED_ORIGINS || process.env.CLIENT_URL || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(new Error("Origin not allowed"));
+  },
+}));
 app.use(express.json());
+app.use("/api/auth", rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 100,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+}));
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 app.use("/api/auth", authRoutes);
 app.use("/api/shop", shopRoutes);
 app.use("/api/cart", cartRoutes);
-app.use("/api/auth", authRoutes);
 app.use("/api/wishlist", wishlistRoutes); 
 app.use("/api/collections", collectionRoutes);
 app.use("/api/products", productRoutes);
@@ -51,8 +73,28 @@ app.use("/api/custom-orders", customOrderRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/newsletter", newsletterRoutes);
 
+app.get("/api/health", (_req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
+app.get("/api/ready", async (_req, res) => {
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({ status: "not-ready" });
+  }
+  try {
+    await mongoose.connection.db.admin().ping();
+    return res.status(200).json({ status: "ready" });
+  } catch {
+    return res.status(503).json({ status: "not-ready" });
+  }
+});
+
 const seedProductsIfEmpty = async () => {
   try {
+    if (process.env.ENABLE_DEMO_DATA !== "true") {
+      console.log("ℹ️ Demonstration data seeding is disabled.");
+      return;
+    }
     const totalProducts = await Product.countDocuments();
     if (totalProducts > 0) {
       console.log(`✅ Product collection already contains ${totalProducts} records.`);
@@ -92,7 +134,7 @@ const startServer = async () => {
     console.warn("⚠️  WARNING: Email service initialization failed. Server will continue, but emails will not work.");
   }
 
-  const server = app.listen(PORT, () => {
+  const server = app.listen(PORT, "0.0.0.0", () => {
     retryCount = 0;
     console.log(`🚀 Server running on http://localhost:${PORT}`);
   });
@@ -122,12 +164,19 @@ const startServer = async () => {
 
 const connectAndStart = async () => {
   try {
+    if (!process.env.MONGO_URL) {
+      throw new Error("MONGO_URL is not configured");
+    }
+    if (!process.env.JWT_SECRET) {
+      throw new Error("JWT_SECRET is not configured");
+    }
     await mongoose.connect(process.env.MONGO_URL, {
       useNewUrlParser: true,
       useUnifiedTopology: true,
     });
 
     console.log("✅ MongoDB Connected");
+    console.log("📦 Database:", mongoose.connection.name);
     await backfillVisibleIds();
     await seedProductsIfEmpty();
     await startServer();

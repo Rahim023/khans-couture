@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 
 const SignatureSchema = new mongoose.Schema({
+  isDemo: { type: Boolean, default: false },
   id: Number,
   sku: String,
   slug: String,

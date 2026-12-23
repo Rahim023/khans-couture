@@ -23,6 +23,11 @@ export const register = async (req, res) => {
     if (!EMAIL_PATTERN.test(email)) {
       return res.status(400).json({ message: "Please enter a valid email address" });
     }
+    const adminEmails = String(process.env.ADMIN_EMAILS || "")
+      .split(",").map((entry) => entry.trim().toLowerCase()).filter(Boolean);
+    if (adminEmails.includes(email)) {
+      return res.status(400).json({ message: "This email is reserved for administrator access" });
+    }
 
     const domainValidation = await validateEmailDomain(email);
     if (!domainValidation.valid) {
@@ -65,7 +70,11 @@ export const register = async (req, res) => {
     Object.assign(user, verificationData);
     await user.save();
 
-    await sendOTPVerificationEmail(email, code, username);
+    try {
+      await sendOTPVerificationEmail(email, code, username);
+    } catch (emailError) {
+      console.warn("Registration saved, but verification email could not be sent:", emailError.message);
+    }
     res.status(201).json({
       message: "Verification code sent to your email address",
       email,
@@ -130,7 +139,11 @@ export const resendVerificationEmail = async (req, res) => {
     user.emailVerificationCode = hashVerificationCode(code);
     user.emailVerificationExpires = new Date(Date.now() + 10 * 60 * 1000);
     await user.save();
-    await sendOTPVerificationEmail(email, code, user.username);
+    try {
+      await sendOTPVerificationEmail(email, code, user.username);
+    } catch (emailError) {
+      console.warn("Verification record updated, but resend email could not be sent:", emailError.message);
+    }
 
     res.json({ message: "A new verification code was sent to your email address" });
   } catch (err) {
@@ -152,15 +165,14 @@ export const login = async (req, res) => {
     }
 
     const user = await User.findOne({ email });
-    if (user && !user.emailVerified) {
-      return res.status(403).json({
-        message: "Please verify your email address before signing in",
-        requiresVerification: true,
-        email,
-      });
-    }
-
     if (user && (await user.matchPassword(password))) {
+      if (!user.emailVerified && user.role !== "admin") {
+        return res.status(403).json({
+          message: "Please verify your email address before signing in",
+          requiresVerification: true,
+          email,
+        });
+      }
       const adminEmails = String(process.env.ADMIN_EMAILS || "")
         .split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
       const isAdmin = user.role === "admin" ||

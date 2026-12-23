@@ -13,6 +13,7 @@ import { buildSingleProductMessage, buildOutOfStockRequestMessage, getPublicSite
 
 // ⭐ Currency Hook
 import { useCurrency } from "../context/CurrencyContext";
+import { api } from "../services/api";
 
 export default function ProductPage() {
   const { id } = useParams(); 
@@ -38,17 +39,13 @@ export default function ProductPage() {
     async function loadProduct() {
       try {
         // First try to fetch from products endpoint
-        let res = await fetch(`http://localhost:5000/api/products/${id}`);
         let data = null;
-
-        if (res.ok) {
-          data = await res.json();
-        } else {
-          // If not found in products, try signatures endpoint
-          res = await fetch(`http://localhost:5000/api/signatures/${id}`);
-          if (res.ok) {
-            data = await res.json();
-          }
+        try {
+          const res = await api.get(`/products/${encodeURIComponent(id)}`);
+          data = res.data;
+        } catch {
+          const res = await api.get(`/signatures/${encodeURIComponent(id)}`);
+          data = res.data;
         }
 
         if (!data) {

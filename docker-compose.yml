@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: khans_couture
+      POSTGRES_USER: khans_couture
+      POSTGRES_PASSWORD: local_only_change_me
+    ports:
+      - "5432:5432"
+    volumes:
+      - khans_couture_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U khans_couture -d khans_couture"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  khans_couture_postgres:

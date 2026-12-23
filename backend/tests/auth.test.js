@@ -41,16 +41,18 @@ test("signup and login work without OTP while protecting admin access", async (t
   const signup = response();
   await register({ body }, signup);
   assert.equal(signup.statusCode, 201);
-  assert.equal(signup.body.isAdmin, false);
-  assert.equal(jwt.verify(signup.body.token, "test-secret").id, String(signup.body._id));
+  assert.equal(signup.body.requiresVerification, true);
   assert.equal(save.mock.calls.length, 1);
   assert.equal(save.mock.calls[0].this.emailVerified, false);
 
-  find.mock.mockImplementation(async () => ({ emailVerified: false }));
+  const pendingUser = new User({
+    ...body,
+    emailVerified: false,
+  });
+  find.mock.mockImplementation(async () => pendingUser);
   const duplicate = response();
   await register({ body }, duplicate);
-  assert.equal(duplicate.statusCode, 400);
-  assert.equal(save.mock.calls.length, 1);
+  assert.equal(duplicate.statusCode, 201);
 
   const reserved = response();
   await register({ body: { ...body, email: "ADMIN@example.test" } }, reserved);
@@ -66,9 +68,8 @@ test("signup and login work without OTP while protecting admin access", async (t
   }));
   const existingLogin = response();
   await login({ body: { email: "admin@example.test", password: "correct-password" } }, existingLogin);
-  assert.equal(existingLogin.statusCode, 200);
-  assert.equal(existingLogin.body.isAdmin, false);
-  assert.ok(existingLogin.body.token);
+  assert.equal(existingLogin.statusCode, 403);
+  assert.equal(existingLogin.body.requiresVerification, true);
 
   const wrongPassword = response();
   await login({ body: { email: "admin@example.test", password: "wrong" } }, wrongPassword);

@@ -1,0 +1,467 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SourceType {
+  products
+  signatures
+}
+
+enum SellingUnit {
+  piece
+  set
+  metre
+}
+
+enum FulfillmentType {
+  in_stock
+  made_to_order
+  both
+}
+
+enum PricingType {
+  fixed
+  starting_from
+  quotation
+}
+
+enum StockMovementType {
+  opening
+  purchase
+  sale
+  return
+  damage
+  correction
+  reservation
+  release
+}
+
+enum SaleStatus {
+  confirmed
+  cancelled
+  partially_returned
+  returned
+}
+
+enum PaymentMethod {
+  cash
+  upi
+  split
+}
+
+enum PaymentStatus {
+  pending
+  verified
+  rejected
+  refunded
+}
+
+enum TailoringStatus {
+  new_enquiry
+  consultation
+  quotation_sent
+  advance_received
+  measurements_confirmed
+  fabric_preparation
+  embroidery
+  stitching
+  quality_check
+  ready_for_collection
+  delivered
+  cancelled
+}
+
+model ProductReference {
+  id             String          @id @default(cuid())
+  sourceType     SourceType
+  sourceId       String
+  productCode    String
+  title          String
+  sellingUnit    SellingUnit     @default(piece)
+  fulfillmentType FulfillmentType @default(in_stock)
+  pricingType    PricingType     @default(fixed)
+  costPriceInr   Decimal?        @db.Decimal(12, 2)
+  sellingPriceInr Decimal?       @db.Decimal(12, 2)
+  variants       ProductVariant[]
+  inventory      Inventory[]
+  saleItems      SaleItem[]
+  purchaseItems  PurchaseItem[]
+  tailoringItems TailoringOrderItem[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([sourceType, sourceId])
+  @@unique([productCode])
+  @@index([title])
+}
+
+model ProductVariant {
+  id          String   @id @default(cuid())
+  productId   String
+  product     ProductReference @relation(fields: [productId], references: [id])
+  sku         String   @unique
+  label       String
+  colour      String?
+  size        String?
+  costPriceInr Decimal? @db.Decimal(12, 2)
+  sellingPriceInr Decimal? @db.Decimal(12, 2)
+  inventory   Inventory[]
+  saleItems   SaleItem[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([productId])
+  @@index([colour])
+  @@index([size])
+}
+
+model Inventory {
+  id          String   @id @default(cuid())
+  productId   String
+  product     ProductReference @relation(fields: [productId], references: [id])
+  variantId   String?
+  variant     ProductVariant? @relation(fields: [variantId], references: [id])
+  quantity    Decimal  @db.Decimal(12, 3)
+  reserved    Decimal  @default(0) @db.Decimal(12, 3)
+  lowStockThreshold Decimal @default(0) @db.Decimal(12, 3)
+  movements   StockMovement[]
+  updatedAt   DateTime @updatedAt
+
+  @@unique([productId, variantId])
+  @@index([variantId])
+}
+
+model StockMovement {
+  id          String   @id @default(cuid())
+  inventoryId String
+  inventory   Inventory @relation(fields: [inventoryId], references: [id])
+  type        StockMovementType
+  quantity    Decimal  @db.Decimal(12, 3)
+  reason      String?
+  referenceId String?
+  adminId     String?
+  createdAt   DateTime @default(now())
+
+  @@index([inventoryId, createdAt])
+  @@index([referenceId])
+}
+
+model Customer {
+  id             String   @id @default(cuid())
+  mongoUserId    String?  @unique
+  customerId     String   @unique
+  name           String
+  email          String?
+  phone          String?
+  marketingConsent Boolean @default(false)
+  dateOfBirth    DateTime?
+  addresses      CustomerAddress[]
+  measurements   MeasurementProfile[]
+  sales          Sale[]
+  memberships    Membership[]
+  referralsMade  Referral[] @relation("ReferralReferrer")
+  referralsReceived Referral[] @relation("ReferralReferred")
+  tailoringOrders TailoringOrder[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([phone])
+  @@index([email])
+}
+
+model CustomerAddress {
+  id         String @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+  label      String?
+  line1      String
+  line2      String?
+  city       String
+  state      String?
+  postalCode String
+  country    String
+  isDefault  Boolean @default(false)
+}
+
+model MeasurementProfile {
+  id         String @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+  unit       String @default("in")
+  dataJson   Json
+  createdAt  DateTime @default(now())
+
+  @@index([customerId, createdAt])
+}
+
+model Sale {
+  id              String @id @default(cuid())
+  invoiceNumber   String @unique
+  idempotencyKey  String @unique
+  customerId      String?
+  customer        Customer? @relation(fields: [customerId], references: [id])
+  status          SaleStatus @default(confirmed)
+  subtotalInr     Decimal @db.Decimal(12, 2)
+  discountInr     Decimal @default(0) @db.Decimal(12, 2)
+  taxInr          Decimal @default(0) @db.Decimal(12, 2)
+  payableInr      Decimal @db.Decimal(12, 2)
+  payments        Payment[]
+  items           SaleItem[]
+  invoice         Invoice?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model SaleItem {
+  id          String @id @default(cuid())
+  saleId      String
+  sale        Sale @relation(fields: [saleId], references: [id])
+  productId   String
+  product     ProductReference @relation(fields: [productId], references: [id])
+  variantId   String?
+  variant     ProductVariant? @relation(fields: [variantId], references: [id])
+  titleSnapshot String
+  skuSnapshot   String?
+  quantity      Decimal @db.Decimal(12, 3)
+  costSnapshotInr Decimal @db.Decimal(12, 2)
+  priceSnapshotInr Decimal @db.Decimal(12, 2)
+  lineTotalInr Decimal @db.Decimal(12, 2)
+  createdAt     DateTime @default(now())
+
+  @@index([saleId])
+  @@index([productId])
+}
+
+model Payment {
+  id          String @id @default(cuid())
+  saleId      String
+  sale        Sale @relation(fields: [saleId], references: [id])
+  method      PaymentMethod
+  status      PaymentStatus @default(pending)
+  amountInr   Decimal @db.Decimal(12, 2)
+  reference   String?
+  verifiedBy  String?
+  verifiedAt  DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([saleId])
+}
+
+model Invoice {
+  id          String @id @default(cuid())
+  saleId      String @unique
+  sale        Sale @relation(fields: [saleId], references: [id])
+  invoiceNumber String
+  pdfStatus   String @default("pending")
+  pdfUrl      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Return {
+  id          String @id @default(cuid())
+  saleId      String
+  reason      String
+  refundInr   Decimal @db.Decimal(12, 2)
+  restock     Boolean @default(true)
+  adminId     String?
+  createdAt   DateTime @default(now())
+}
+
+model Expense {
+  id          String @id @default(cuid())
+  category    String
+  amountInr   Decimal @db.Decimal(12, 2)
+  description String?
+  expenseDate DateTime
+  adminId     String?
+  createdAt   DateTime @default(now())
+
+  @@index([category, expenseDate])
+}
+
+model Supplier {
+  id          String @id @default(cuid())
+  name        String
+  phone       String?
+  email       String?
+  purchases   Purchase[]
+  createdAt   DateTime @default(now())
+}
+
+model Purchase {
+  id          String @id @default(cuid())
+  supplierId  String?
+  supplier    Supplier? @relation(fields: [supplierId], references: [id])
+  reference   String?
+  totalInr    Decimal @db.Decimal(12, 2)
+  items       PurchaseItem[]
+  createdAt   DateTime @default(now())
+}
+
+model PurchaseItem {
+  id          String @id @default(cuid())
+  purchaseId  String
+  purchase    Purchase @relation(fields: [purchaseId], references: [id])
+  productId   String?
+  product     ProductReference? @relation(fields: [productId], references: [id])
+  quantity    Decimal @db.Decimal(12, 3)
+  unitCostInr Decimal @db.Decimal(12, 2)
+  lineTotalInr Decimal @db.Decimal(12, 2)
+}
+
+model TailoringOrder {
+  id          String @id @default(cuid())
+  customerId  String?
+  customer    Customer? @relation(fields: [customerId], references: [id])
+  status      TailoringStatus @default(new_enquiry)
+  agreedPriceInr Decimal? @db.Decimal(12, 2)
+  advanceInr  Decimal @default(0) @db.Decimal(12, 2)
+  promisedDate DateTime?
+  internalNotes String?
+  items       TailoringOrderItem[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model TailoringOrderItem {
+  id          String @id @default(cuid())
+  tailoringId String
+  tailoring   TailoringOrder @relation(fields: [tailoringId], references: [id])
+  productId   String?
+  product     ProductReference? @relation(fields: [productId], references: [id])
+  outfitType  String
+  fabricPreference String?
+  measurementsJson Json?
+  referenceImages Json?
+  notes       String?
+}
+
+model Membership {
+  id          String @id @default(cuid())
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id])
+  status      String @default("active")
+  stampCount  Int @default(0)
+  startsAt    DateTime @default(now())
+  expiresAt   DateTime?
+
+  @@index([customerId])
+}
+
+model LoyaltyTransaction {
+  id          String @id @default(cuid())
+  customerId  String
+  saleId      String?
+  type        String
+  stamps      Int
+  reason      String?
+  idempotencyKey String @unique
+  createdAt   DateTime @default(now())
+
+  @@index([customerId, createdAt])
+}
+
+model Referral {
+  id          String @id @default(cuid())
+  referrerId  String
+  referrer    Customer @relation("ReferralReferrer", fields: [referrerId], references: [id])
+  referredId  String?
+  referred    Customer? @relation("ReferralReferred", fields: [referredId], references: [id])
+  code        String @unique
+  status      String @default("pending")
+  createdAt   DateTime @default(now())
+}
+
+model Coupon {
+  id          String @id @default(cuid())
+  code        String @unique
+  type        String
+  valueInr    Decimal? @db.Decimal(12, 2)
+  percentage  Decimal? @db.Decimal(5, 2)
+  minimumPurchaseInr Decimal? @db.Decimal(12, 2)
+  maximumDiscountInr Decimal? @db.Decimal(12, 2)
+  startsAt    DateTime?
+  expiresAt   DateTime?
+  active      Boolean @default(false)
+  redemptions CouponRedemption[]
+}
+
+model CouponRedemption {
+  id          String @id @default(cuid())
+  couponId    String
+  coupon      Coupon @relation(fields: [couponId], references: [id])
+  customerId  String?
+  saleId      String?
+  redeemedAt  DateTime @default(now())
+
+  @@unique([couponId, saleId])
+}
+
+model Campaign {
+  id          String @id @default(cuid())
+  name        String
+  channel     String
+  status      String @default("draft")
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  createdAt   DateTime @default(now())
+}
+
+model Notification {
+  id          String @id @default(cuid())
+  recipient   String
+  channel     String
+  templateKey String
+  payloadJson Json
+  status      String @default("pending")
+  attempts    Int @default(0)
+  lastError   String?
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([status, scheduledAt])
+}
+
+model BusinessSettings {
+  id          String @id @default("default")
+  timezone    String @default("Asia/Kolkata")
+  currencyBase String @default("INR")
+  gstConfigured Boolean @default(false)
+  settingsJson Json
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id          String @id @default(cuid())
+  actorId     String?
+  action      String
+  entityType  String
+  entityId    String?
+  beforeJson  Json?
+  afterJson   Json?
+  requestId   String?
+  createdAt   DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model OutboxEvent {
+  id          String @id @default(cuid())
+  type        String
+  payloadJson Json
+  status      String @default("pending")
+  attempts    Int @default(0)
+  lastError   String?
+  createdAt   DateTime @default(now())
+  processedAt DateTime?
+
+  @@index([status, createdAt])
+}

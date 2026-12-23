@@ -2,8 +2,6 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, Sparkles } from "lucide-react";
-import { FcGoogle } from "react-icons/fc";
-import { FaApple } from "react-icons/fa";
 import Header from "../components/Header";
 import { api } from "../services/api";
 
@@ -128,7 +126,7 @@ export default function Login() {
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <label className="text-xs font-bold uppercase tracking-[1.5px] text-[#590f0f]/75">Password</label>
-                    <button type="button" className="text-xs font-semibold text-[#9a7045] hover:text-[#590f0f]">Forgot password?</button>
+                    <span className="text-xs text-[#9a7045]">Password recovery available by administrator</span>
                   </div>
                   <div className="relative">
                     <LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 text-[#590f0f]/45" size={18} />
@@ -172,18 +170,6 @@ export default function Login() {
                 </button>
               </form>
 
-              <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-[2px] text-[#6d5555]/45">
-                <span className="h-px flex-1 bg-[#590f0f]/10" /> or continue with <span className="h-px flex-1 bg-[#590f0f]/10" />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <button type="button" className="flex items-center justify-center gap-2 rounded-full border border-[#590f0f]/12 bg-white py-3 text-sm font-semibold transition hover:border-[#d5b98c] hover:bg-[#fffaf2]">
-                  <FcGoogle size={21} /> Google
-                </button>
-                <button type="button" className="flex items-center justify-center gap-2 rounded-full border border-[#590f0f]/12 bg-white py-3 text-sm font-semibold transition hover:border-[#d5b98c] hover:bg-[#fffaf2]">
-                  <FaApple size={19} /> Apple
-                </button>
-              </div>
 
               <div className="mt-7 flex items-center justify-center gap-2 text-sm text-[#6d5555]">
                 New to Khan Couture?

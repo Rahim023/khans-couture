@@ -37,6 +37,8 @@ import AdminCustomOrders from "./pages/AdminCustomOrders";
 import AdminOrders from "./pages/AdminOrders";
 import AdminDashboard from "./pages/AdminDashboard";
 import CollectionPage from "./pages/CollectionPage";
+import CustomCouture from "./pages/CustomCouture";
+import Account from "./pages/Account";
 
 function ScrollToTop() {
   const { pathname, search, hash, key } = useLocation();
@@ -73,13 +75,13 @@ export default function App() {
             <Route path="/" element={<Home />} />
 
             {/* 🔹 Kurtis */}
-            <Route path="/ready-to-wear" element={<Kurtis />} />
+            <Route path="/ready-to-wear" element={<CollectionPage mode="products" collection="ready-to-wear" />} />
 
             {/* 🔹 Main Sections */}
-            <Route path="/bridals" element={<Wedding />} />
-            <Route path="/luxury-pret" element={<Signature />} />
-            <Route path="/unstitched" element={<Discover />} />
-            <Route path="/custom-order" element={<Discover />} />
+            <Route path="/bridals" element={<CollectionPage mode="products" collection="bridals" />} />
+            <Route path="/luxury-pret" element={<CollectionPage mode="signature" collection="luxury-pret" />} />
+            <Route path="/unstitched" element={<CollectionPage mode="products" collection="unstitched" />} />
+            <Route path="/custom-order" element={<CustomCouture />} />
             
 
             {/* 🔹 Women Subcategories */}
@@ -97,6 +99,7 @@ export default function App() {
 
             {/* ⭐ ORDERS PAGE — FIXED ⭐ */}
             <Route path="/orders" element={<OrderStatus />} />
+            <Route path="/account" element={<Account />} />
 
             {/* 🔹 Detailed order tracking */}
             <Route path="/order-status/:orderId" element={<OrderStatus />} />

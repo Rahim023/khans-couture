@@ -14,8 +14,8 @@ import {
 
 export const sendCustomOrderCustomerEmail = async (order) => {
   try {
-    const transporter = getEmailTransporter();
     const html = customOrderCustomerTemplate(order);
+    const transporter = getEmailTransporter();
 
     await transporter.sendMail({
       from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
@@ -33,9 +33,10 @@ export const sendCustomOrderCustomerEmail = async (order) => {
 
 export const sendCustomOrderAdminEmail = async (order) => {
   try {
-    const transporter = getEmailTransporter();
-    const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || "info.khanscouture@gmail.com";
     const html = customOrderAdminTemplate(order);
+    const transporter = getEmailTransporter();
+    const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || process.env.EMAIL_FROM || process.env.EMAIL_USER;
+    if (!adminEmail) throw new Error("Admin notification email is not configured");
 
     await transporter.sendMail({
       from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
@@ -100,8 +101,8 @@ export const sendOrderConfirmationAdminEmail = async (order, customer) => {
 
 export const sendOTPVerificationEmail = async (email, otp, username) => {
   try {
-    const transporter = getEmailTransporter();
     const html = otpVerificationTemplate(otp, username);
+    const transporter = getEmailTransporter();
 
     await transporter.sendMail({
       from: process.env.EMAIL_FROM || process.env.EMAIL_USER,

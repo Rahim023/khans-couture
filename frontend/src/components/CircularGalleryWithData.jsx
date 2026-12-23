@@ -1,6 +1,6 @@
 // src/components/CircularGalleryWithData.jsx
 import React, { useEffect, useState } from "react";
-import axios from "axios";
+import { api } from "../services/api";
 import CircularGallery from "./CircularGallery";
 
 export default function CircularGalleryWithData({
@@ -17,7 +17,7 @@ export default function CircularGalleryWithData({
   useEffect(() => {
     const fetchProducts = async () => {
       try {
-        const res = await axios.get("http://localhost:5000/api/products"); // Update your backend URL
+        const res = await api.get("/products");
         const formatted = res.data.map((p) => ({
           img: p.img || p.image,
           title: p.title || p.name,

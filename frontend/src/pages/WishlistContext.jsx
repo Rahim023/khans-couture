@@ -1,6 +1,7 @@
 // src/pages/WishlistContext.jsx
 import React, { createContext, useContext, useState, useEffect } from "react";
 import axios from "axios";
+import { API_BASE_URL } from "../services/api";
 
 const WishlistContext = createContext();
 export const useWishlist = () => useContext(WishlistContext);
@@ -10,9 +11,7 @@ export const WishlistProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [showLoginModal, setShowLoginModal] = useState(false);
 
-  const axiosInstance = axios.create({
-    baseURL: "http://localhost:5000/api",
-  });
+  const axiosInstance = axios.create({ baseURL: API_BASE_URL });
 
   axiosInstance.interceptors.request.use((config) => {
     const token = localStorage.getItem("token");

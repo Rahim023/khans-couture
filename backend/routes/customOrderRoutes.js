@@ -7,6 +7,7 @@ import {
   updateCustomOrder,
   deleteCustomOrder,
 } from "../controllers/customOrderController.js";
+import protect, { requireAdmin } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
@@ -22,9 +23,9 @@ const upload = multer({
 });
 
 router.post("/", upload.array("designImages", 8), createCustomOrder);
-router.get("/", getCustomOrders);
-router.get("/:id", getCustomOrderById);
-router.put("/:id", upload.none(), updateCustomOrder);
-router.delete("/:id", deleteCustomOrder);
+router.get("/", protect, requireAdmin, getCustomOrders);
+router.get("/:id", protect, requireAdmin, getCustomOrderById);
+router.put("/:id", protect, requireAdmin, upload.none(), updateCustomOrder);
+router.delete("/:id", protect, requireAdmin, deleteCustomOrder);
 
 export default router;

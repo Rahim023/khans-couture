@@ -8,6 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { useCart } from "./CartContext";
 import { useWishlist } from "./WishlistContext";
 import Footer from "../components/Footer";
+import { API_BASE_URL } from "../services/api";
 
 export default function SignatureSeries() {
   const [products, setProducts] = useState([]);
@@ -20,7 +21,7 @@ export default function SignatureSeries() {
   const { addToCart, showLoginModal: cartLoginModal, setShowLoginModal: setCartLoginModal } = useCart();
   const { addToWishlist, showLoginModal: wishlistLoginModal, setShowLoginModal: setWishlistLoginModal } = useWishlist();
 
-  const API_BASE = (import.meta.env && import.meta.env.VITE_API_BASE) ? import.meta.env.VITE_API_BASE : "http://localhost:5000";
+  const API_BASE = API_BASE_URL.replace(/\/api$/, "");
 
   // Sync login modal state from contexts
   useEffect(() => {

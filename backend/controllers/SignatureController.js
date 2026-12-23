@@ -1,25 +1,10 @@
 // controllers/signature.controller.js
 import Signature from "../models/Signature.js";
-
-const normalizeSignature = (item) => {
-  if (!item) return item;
-
-  const sections = Array.isArray(item.sections) && item.sections.length
-    ? item.sections
-    : [item.section || "signature"];
-
-  const section = ((item.section || sections[0] || "signature")).toString().trim().toLowerCase();
-
-  return {
-    ...item,
-    section,
-    sections: Array.from(new Set(sections.map((entry) => String(entry).trim().toLowerCase()))),
-  };
-};
+import { normalizeSignature } from "../utils/normalizeProduct.js";
 
 export const getAllSignatures = async (req, res) => {
   try {
-    const items = await Signature.find().sort({ createdAt: -1 }).lean();
+    const items = await Signature.find({ isDemo: { $ne: true } }).sort({ createdAt: -1 }).lean();
     res.json(items.map(normalizeSignature));
   } catch (err) {
     console.error("getAllSignatures error:", err);
@@ -32,13 +17,13 @@ export const getSignatureById = async (req, res) => {
   try {
     let item = null;
     if (id && id.match && id.match(/^[0-9a-fA-F]{24}$/)) {
-      item = await Signature.findById(id).lean();
+      item = await Signature.findOne({ _id: id, isDemo: { $ne: true } }).lean();
     }
 
     if (!item) {
       const numeric = Number(id);
       if (!Number.isNaN(numeric)) {
-        item = await Signature.findOne({ id: numeric }).lean();
+        item = await Signature.findOne({ id: numeric, isDemo: { $ne: true } }).lean();
       }
     }
 
@@ -54,7 +39,7 @@ export const getSignatureBySlug = async (req, res) => {
   const { slug } = req.params;
 
   try {
-    const item = await Signature.findOne({ slug }).lean();
+    const item = await Signature.findOne({ slug, isDemo: { $ne: true } }).lean();
     if (!item) return res.status(404).json({ message: "Signature not found" });
 
     res.json(normalizeSignature(item));

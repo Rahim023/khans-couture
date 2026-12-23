@@ -1,111 +1,171 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Gem, Heart, PackageSearch, ShoppingBag, Sparkles } from "lucide-react";
+import { ArrowRight, Heart, Search, SlidersHorizontal } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import { useCurrency } from "../context/CurrencyContext";
+import ProductCardV2 from "../components/ProductCardV2";
+import SectionHeading from "../components/SectionHeading";
+import { EmptyState, Skeleton } from "../components/UI";
+import { api } from "../services/api";
 
-export default function CollectionPage({ mode = "products" }) {
-  const isSignature = mode === "signature";
-  const navigate = useNavigate();
-  const { convertPrice, country } = useCurrency();
+const COPY = {
+  bridals: {
+    eyebrow: "The Bridal Edit",
+    title: "For the moments that become heirlooms",
+    intro: "An intimate presentation of ceremonial silhouettes, hand-finished detail and made-to-order bridal artistry.",
+    heroClass: "kc-collection-hero-bridals",
+  },
+  "ready-to-wear": {
+    eyebrow: "Modern heirlooms",
+    title: "Ready, considered, effortless",
+    intro: "Refined suits and separates for every day, celebrations and everything between.",
+    heroClass: "kc-collection-hero-ready",
+  },
+  unstitched: {
+    eyebrow: "Fabric · Detail · Possibility",
+    title: "Begin with beautiful cloth",
+    intro: "Explore textile-led edits with room to tailor, embroider and make the piece your own.",
+    heroClass: "kc-collection-hero-unstitched",
+  },
+  "luxury-pret": {
+    eyebrow: "Designer stories",
+    title: "An expression of quiet luxury",
+    intro: "Distinctive silhouettes and carefully considered finishes for a polished contemporary wardrobe.",
+    heroClass: "kc-collection-hero-luxury",
+  },
+};
+
+export default function CollectionPage({ mode = "products", collection = null }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const currency = country === "Canada" ? "CA$" : country === "USA" ? "US$" : "₹";
-  const API_BASE = import.meta.env?.VITE_API_BASE || "http://localhost:5000";
-
-  useEffect(() => {
-    const endpoint = isSignature ? "/api/signatures" : "/api/products";
-    fetch(`${API_BASE}${endpoint}`)
-      .then((res) => res.json())
-      .then((data) => setItems(Array.isArray(data) ? data : []))
-      .catch(() => setItems([]))
-      .finally(() => setLoading(false));
-  }, [API_BASE, isSignature]);
-
-  const openItem = (item) => {
-    if (isSignature) navigate(`/signature/${item.slug || item._id || item.id}`);
-    else navigate(`/product/${item._id || item.id}`);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("featured");
+  const copy = COPY[collection] || {
+    eyebrow: mode === "signature" ? "The Signature Edit" : "Khan's Couture",
+    title: mode === "signature" ? "Signature pieces" : "The complete collection",
+    intro: "A considered selection of clothing, colour and craft.",
+    heroClass: "kc-collection-hero-ready",
   };
 
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    api.get(mode === "signature" ? "/signatures" : "/products", {
+      params: collection ? { collection, sort } : { sort },
+    }).then((response) => {
+      if (!active) return;
+      const payload = response.data;
+      setItems(Array.isArray(payload) ? payload : payload?.products || []);
+    }).catch(() => active && setItems([]))
+      .finally(() => active && setLoading(false));
+    return () => { active = false; };
+  }, [mode, collection, sort]);
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return items;
+    return items.filter((item) =>
+      [item.title, item.name, item.category, item.brand]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(needle))
+    );
+  }, [items, query]);
+
+  const isBridal = collection === "bridals";
+  const isReady = collection === "ready-to-wear";
+  const isUnstitched = collection === "unstitched";
+  const isLuxury = collection === "luxury-pret";
+
   return (
-    <div className="min-h-screen bg-[#f8f3ea] font-sansTrend">
+    <div className={`kc-collection kc-collection-${collection || "complete"}`}>
       <Header />
-      <section className="relative overflow-hidden bg-brand-navy px-5 py-16 text-brand-ivory sm:px-8 md:px-16 md:py-20">
-        <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-brand-gold/15 blur-3xl" />
-        <div className="relative mx-auto max-w-7xl">
-          <button onClick={() => navigate(-1)} className="mb-10 inline-flex items-center gap-2 text-sm font-semibold text-brand-gold transition hover:-translate-x-1">
-            <ArrowLeft size={17} /> Back
-          </button>
-          <div className="flex items-end justify-between gap-8">
-            <div>
-              <p className="mb-4 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.32em] text-brand-gold">
-                {isSignature ? <Gem size={16} /> : <Sparkles size={16} />} Khan's Couture
-              </p>
-              <h1 className="max-w-4xl font-serifFancy text-5xl font-bold leading-none md:text-7xl">
-                {isSignature ? "The Signature Collection" : "The Complete Collection"}
-              </h1>
-              <p className="mt-6 max-w-2xl text-base leading-7 text-brand-ivory/75 md:text-lg">
-                {isSignature ? "Rare finishes, considered details and pieces created to be remembered." : "Explore timeless silhouettes designed for every occasion and every personal style."}
-              </p>
-            </div>
-            <PackageSearch className="hidden h-20 w-20 text-brand-gold/30 md:block" />
-          </div>
-        </div>
+      <section className={`kc-collection-hero ${copy.heroClass}`}>
+        <div className="kc-collection-hero-pattern" aria-hidden="true" />
+        <motion.div
+          className="kc-collection-hero-copy"
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.75, ease: "easeOut" }}
+        >
+          <p className="kc-eyebrow">{copy.eyebrow}</p>
+          <h1>{copy.title}</h1>
+          <p>{copy.intro}</p>
+        </motion.div>
+        {isBridal && <div className="kc-bridal-frame" aria-hidden="true" />}
+        {isLuxury && <div className="kc-luxury-mask" aria-hidden="true" />}
       </section>
 
-      <main className="mx-auto max-w-7xl px-5 py-12 sm:px-8 md:px-16 md:py-16">
+      <main className="kc-collection-main">
+        <div className="kc-collection-toolbar">
+          <label className="kc-search-field">
+            <Search size={17} />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search this collection" />
+          </label>
+          <div className="kc-sort-control">
+            <SlidersHorizontal size={16} />
+            <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort collection">
+              <option value="featured">Featured</option>
+              <option value="newest">New arrivals</option>
+              <option value="price-asc">Price: low to high</option>
+              <option value="price-desc">Price: high to low</option>
+              <option value="name">Name</option>
+            </select>
+          </div>
+        </div>
+
         {loading ? (
-          <div className="py-24 text-center text-brand-navy/60">Preparing the collection...</div>
-        ) : items.length === 0 ? (
-          <div className="rounded-3xl border border-brand-gold/20 bg-white py-20 text-center">
-            <h2 className="font-serifFancy text-3xl font-bold text-brand-navy">The collection is resting</h2>
-            <p className="mt-3 text-brand-charcoal/60">Please check back soon.</p>
+          <div className="kc-collection-grid">
+            {[0, 1, 2, 3].map((item) => <Skeleton key={item} className="kc-product-skeleton" />)}
           </div>
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            title="No pieces found"
+            description="Try another search or clear the current filters."
+            action={<button type="button" onClick={() => setQuery("")} className="kc-button kc-button-primary">Clear search</button>}
+          />
         ) : (
-          <div className="space-y-6 md:space-y-8">
-            {items.map((item, index) => {
-              const image = item.images?.[0] || item.img || "";
-              const title = item.title || item.name || "Khan's Couture Piece";
-              return (
-                <motion.article
+          <>
+            {isBridal && (
+              <div className="kc-bridal-story">
+                <SectionHeading eyebrow="Crafted for celebration" title="Ceremony, in every detail" description="Bridal enquiries can be tailored through a personal consultation." />
+              </div>
+            )}
+            {isUnstitched && (
+              <div className="kc-unstitched-note">
+                <span>Fabric · Shirt · Dupatta</span>
+                <p>Custom stitching is available separately after fabric selection.</p>
+              </div>
+            )}
+            <div className={`kc-collection-grid ${isReady ? "kc-grid-ready" : ""} ${isLuxury ? "kc-grid-luxury" : ""}`}>
+              {filtered.map((item, index) => (
+                <motion.div
                   key={item._id || item.id || index}
-                  initial={{ opacity: 0, y: 24 }}
+                  initial={{ opacity: 0, y: 18 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.15 }}
-                  className="group grid overflow-hidden rounded-[28px] border border-[#e7dcc9] bg-white shadow-[0_18px_50px_rgba(62,45,30,.08)] md:grid-cols-[42%_58%]"
+                  viewport={{ once: true, amount: 0.12 }}
+                  transition={{ duration: 0.45, delay: Math.min(index * 0.035, 0.25) }}
+                  className={isLuxury && index % 5 === 0 ? "kc-luxury-feature" : ""}
                 >
-                  <button onClick={() => openItem(item)} className="relative min-h-[360px] overflow-hidden bg-[#eee5d7] text-left md:min-h-[430px]">
-                    <img src={image} alt={title} className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.035]" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
-                    <span className="absolute left-5 top-5 rounded-full bg-brand-ivory/95 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-brand-navy">
-                      {String(index + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")}
-                    </span>
-                  </button>
-                  <div className="flex flex-col justify-center p-7 sm:p-9 md:p-12">
-                    <div className="mb-5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-[#9a805a]">
-                      {isSignature ? <Gem size={14} /> : <Sparkles size={14} />}
-                      {isSignature ? (item.tagline || "Signature Piece") : (item.section || "Khan's Couture")}
-                    </div>
-                    <h2 className="font-serifFancy text-4xl font-bold leading-tight text-brand-navy md:text-5xl">{title}</h2>
-                    <p className="mt-5 line-clamp-3 max-w-xl text-sm leading-7 text-brand-charcoal/70 md:text-base">
-                      {item.description || "A beautifully balanced piece, selected for exceptional fabric, graceful proportion and considered finishing."}
-                    </p>
-                    {Number(item.price) > 0 && (
-                      <p className="mt-6 text-2xl font-bold text-[#a66f2d]">{currency} {convertPrice(item.price)}</p>
-                    )}
-                    <button
-                      onClick={() => openItem(item)}
-                      className="mt-8 inline-flex w-fit items-center gap-3 rounded-full bg-brand-navy px-6 py-3.5 text-sm font-bold text-brand-gold shadow-lg shadow-brand-navy/10 transition hover:-translate-y-0.5 hover:bg-[#5b0c0c]"
-                    >
-                      <ShoppingBag size={17} /> View {isSignature ? "Signature Piece" : "Product"} <ArrowRight size={17} />
-                    </button>
-                  </div>
-                </motion.article>
-              );
-            })}
-          </div>
+                  <ProductCardV2 product={item} variant={isBridal ? "bridal" : isUnstitched ? "textile" : isLuxury ? "luxury" : "ready"} />
+                </motion.div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {isBridal && (
+          <aside className="kc-bridal-consult">
+            <div><p className="kc-eyebrow">Bridal consultation</p><h2>Shape the piece around your ceremony.</h2></div>
+            <button type="button" className="kc-button kc-button-gold" onClick={() => window.location.assign("/custom-order")}>
+              Begin enquiry <ArrowRight size={17} />
+            </button>
+          </aside>
+        )}
+        {isUnstitched && (
+          <aside className="kc-unstitched-consult">
+            <p>Selected a fabric?</p>
+            <button type="button" className="kc-button kc-button-outline" onClick={() => window.location.assign("/custom-order")}>Request custom stitching</button>
+          </aside>
         )}
       </main>
       <Footer />

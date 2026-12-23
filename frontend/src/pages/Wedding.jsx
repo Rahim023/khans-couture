@@ -11,6 +11,7 @@ import { useCurrency } from "../context/CurrencyContext";
 import { Heart, ShoppingBag, Eye, Search, SlidersHorizontal, X, ChevronDown } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import PopupModal from "../components/Popupmodal";
+import { API_BASE_URL } from "../services/api";
 
 export default function Wedding() {
   const [weddingProducts, setWeddingProducts] = useState([]);
@@ -24,7 +25,7 @@ export default function Wedding() {
   const [showPopup, setShowPopup] = useState(false);
   const [popupMessage, setPopupMessage] = useState("");
 
-  const BASE_URL = "http://localhost:5000/api";
+  const BASE_URL = API_BASE_URL;
   const exploreRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();

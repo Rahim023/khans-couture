@@ -11,8 +11,8 @@ export function CurrencyProvider({ children }) {
 
   // Conversion rates (INR → TARGET)
   const rates = {
-    CAD: 1 / 62, // INR → CAD
-    USD: 0.75 / 62, // INR → USD
+    CAD: Number(import.meta.env.VITE_CAD_PER_INR || 1 / 62),
+    USD: Number(import.meta.env.VITE_USD_PER_INR || 1 / 83),
     INR: 1, // INR stays INR
   };
 

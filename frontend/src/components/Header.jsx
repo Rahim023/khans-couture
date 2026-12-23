@@ -115,7 +115,7 @@ export default function Header() {
           py-2
         "
       >
-        Complimentary Shipping on Your First Order
+        Khan's Couture — Fashion as unique as you are
       </motion.div>
 
       {/* HEADER */}

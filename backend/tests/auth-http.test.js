@@ -97,10 +97,10 @@ test("HTTP signup, customer login and admin authorization", async (t) => {
   const signup = await signupResponse.json();
   assert.equal(signupResponse.status, 201);
   assert.equal(signup.email, "customer@example.test");
-  assert.equal(signup.isAdmin, false);
-  assert.ok(signup.token);
+  assert.equal(signup.requiresVerification, true);
   assert.notEqual(users.get(signup.email).password, signupData.password);
-  assert.equal((await accessAdmin(signup.token)).status, 403);
+  assert.equal((await accessAdmin("")).status, 401);
+  users.get(signup.email).emailVerified = true;
 
   const loginResponse = await post("/auth/login", { email: signupData.email, password: signupData.password });
   const login = await loginResponse.json();
@@ -112,11 +112,10 @@ test("HTTP signup, customer login and admin authorization", async (t) => {
   assert.equal((await post("/auth/register", { ...signupData, email: "reserved@example.test" })).status, 400);
   const pendingLoginResponse = await post("/auth/login", { email: pendingCustomer.email, password: "CustomerPassword123" });
   const pendingLogin = await pendingLoginResponse.json();
-  assert.equal(pendingLoginResponse.status, 200);
-  assert.equal(pendingLogin.isAdmin, false);
-  assert.ok(pendingLogin.token);
+  assert.equal(pendingLoginResponse.status, 403);
+  assert.equal(pendingLogin.requiresVerification, true);
   assert.equal((await post("/auth/login", { email: pendingCustomer.email, password: "wrong" })).status, 401);
-  assert.equal((await post("/auth/verify-email", {})).status, 404);
+  assert.equal((await post("/auth/verify-email", {})).status, 400);
 
   const adminResponse = await post("/auth/login", { email: admin.email, password: "AdminPassword123" });
   const adminLogin = await adminResponse.json();

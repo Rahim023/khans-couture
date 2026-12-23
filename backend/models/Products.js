@@ -1,11 +1,85 @@
 import mongoose from "mongoose";
 
+const fabricSchema = new mongoose.Schema({
+  top: String,
+  bottom: String,
+  dupatta: String,
+  lining: String,
+  dyeable: Boolean,
+}, { _id: false });
+
+const embroiderySchema = new mongoose.Schema({
+  type: String,
+  techniques: [String],
+  colour: String,
+  description: String,
+}, { _id: false });
+
+const imageSchema = new mongoose.Schema({
+  url: String,
+  publicId: String,
+  type: { type: String, enum: ["front", "back", "neckline", "sleeve", "border", "embroidery", "dupatta", "bottom", "fabric", "other"] },
+  alt: String,
+  isPrimary: Boolean,
+  displayOrder: Number,
+}, { _id: false });
+
+const customizationSchema = new mongoose.Schema({
+  available: Boolean,
+  colourCustomizable: Boolean,
+  sizeCustomizable: Boolean,
+  embroideryCustomizable: Boolean,
+}, { _id: false });
+
+const madeToOrderSchema = new mongoose.Schema({
+  available: Boolean,
+  estimatedDays: Number,
+}, { _id: false });
+
+const merchandisingSchema = new mongoose.Schema({
+  isFeatured: Boolean,
+  isBestseller: Boolean,
+  isNewArrival: Boolean,
+}, { _id: false });
+
+const seoSchema = new mongoose.Schema({
+  metaTitle: String,
+  metaDescription: String,
+}, { _id: false });
+
 const productSchema = new mongoose.Schema({
   _id: { type: String, required: true }, // UUID compatibility
   title: { type: String, required: true },
+  productCode: { type: String },
+  slug: { type: String },
   description: { type: String, default: "" },
   brand: { type: String, default: "" },
   category: { type: String, required: true },
+  collections: [{ type: String, enum: ["bridals", "ready-to-wear", "unstitched", "luxury-pret"] }],
+  style: String,
+  stitchingType: { type: String, enum: ["stitched", "unstitched", "semi-stitched", "not-applicable"] },
+  fulfillmentType: { type: String, enum: ["in-stock", "made-to-order", "both"] },
+  sellingUnit: { type: String, enum: ["piece", "set", "metre"] },
+  pricingType: { type: String, enum: ["fixed", "starting-from", "quotation"] },
+  salesChannels: {
+    online: { type: Boolean, default: true },
+    showroom: { type: Boolean, default: true },
+  },
+  fabric: fabricSchema,
+  embroidery: embroiderySchema,
+  occasion: [String],
+  includedPieces: [String],
+  careInstructions: [String],
+  sizes: [String],
+  colours: [String],
+  images: [imageSchema],
+  customization: customizationSchema,
+  madeToOrder: madeToOrderSchema,
+  merchandising: merchandisingSchema,
+  status: { type: String, enum: ["draft", "published", "archived"] },
+  isDemo: { type: Boolean, default: false },
+  seo: seoSchema,
+  schemaVersion: { type: Number, min: 1 },
   img: { type: String, default: "" },
   price: { type: Number, required: true },
   stock: { type: Number, default: 0 },

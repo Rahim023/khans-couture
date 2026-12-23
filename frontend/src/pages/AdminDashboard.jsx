@@ -7,10 +7,9 @@ import {
   CheckCircle2, AlertTriangle, Store, Clock3, TrendingUp, UserCircle,
   Phone, Mail, MapPin, Ruler, CalendarDays, Image as ImageIcon, Eye
 } from "lucide-react";
+import { API_BASE_URL } from "../services/api";
 
-const API = import.meta.env.VITE_API_URL
-  ? `${import.meta.env.VITE_API_URL.replace(/\/api\/?$/, "")}/api`
-  : "http://localhost:5000/api";
+const API = API_BASE_URL;
 const BACKEND_ORIGIN = API.replace(/\/api\/?$/, "");
 const resolveUploadUrl = (url) => {
   if (!url) return "";

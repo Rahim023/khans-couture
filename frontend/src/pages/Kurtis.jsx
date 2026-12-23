@@ -11,6 +11,7 @@ import BlurText from "../components/BlurText";
 import ShinyText from "../components/ShinyText";
 import { useCart } from "./CartContext";
 import { useWishlist } from "./WishlistContext";
+import { API_BASE_URL } from "../services/api";
 
 export default function Kurtis() {
   const [products, setProducts] = useState([]);
@@ -23,7 +24,7 @@ export default function Kurtis() {
 
   const navigate = useNavigate();
   const location = useLocation();
-  const BASE_URL = "http://localhost:5000/api";
+  const BASE_URL = API_BASE_URL;
   const filterRef = useRef(null);
   const { showLoginModal: cartLoginModal, setShowLoginModal: setCartLoginModal } = useCart();
   const { showLoginModal: wishlistLoginModal, setShowLoginModal: setWishlistLoginModal } = useWishlist();

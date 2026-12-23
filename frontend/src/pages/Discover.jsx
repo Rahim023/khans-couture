@@ -11,6 +11,7 @@ import { useNavigate } from "react-router-dom";
 import { useCart } from "./CartContext";
 import { useWishlist } from "./WishlistContext";
 import { useCurrency } from "../context/CurrencyContext";
+import { API_BASE_URL } from "../services/api";
 
 export default function Discover() {
   const [products, setProducts] = useState([]);
@@ -28,7 +29,7 @@ export default function Discover() {
 
   const currencySymbol = country === "Canada" ? "CA$" : country === "USA" ? "US$" : "₹";
 
-  const API_BASE = (import.meta.env && import.meta.env.VITE_API_BASE) ? import.meta.env.VITE_API_BASE : "http://localhost:5000";
+  const API_BASE = API_BASE_URL.replace(/\/api$/, "");
 
   useEffect(() => {
     if (cartLoginModal || wishlistLoginModal) {

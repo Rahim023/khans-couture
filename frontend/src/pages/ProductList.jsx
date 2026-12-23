@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
+import { api } from "../services/api";
 import ProductCard from "../components/ProductCard";
 
 export default function ProductList() {
@@ -8,7 +8,7 @@ export default function ProductList() {
   useEffect(() => {
     const fetchProducts = async () => {
       try {
-        const res = await axios.get("http://localhost:5000/api/products");
+        const res = await api.get("/products");
         console.log("📥 Raw response from /api/products:", res.data);
 
         if (!res.data || res.data.length === 0) {

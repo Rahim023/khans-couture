@@ -20,8 +20,9 @@ export const protect = async (req, res, next) => {
 export const requireAdmin = (req, res, next) => {
   const adminEmails = String(process.env.ADMIN_EMAILS || "")
     .split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
+  const isVerified = req.user?.emailVerified !== false;
   const isAdmin = req.user?.role === "admin" ||
-    (req.user?.email && adminEmails.includes(String(req.user.email).toLowerCase()));
+    (isVerified && req.user?.email && adminEmails.includes(String(req.user.email).toLowerCase()));
   if (!isAdmin) return res.status(403).json({ message: "Admin access required" });
   next();
 };

@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import Order from "../models/orders.js";
 import Product from "../models/Products.js";
 import User from "../models/User.js";
@@ -82,14 +82,27 @@ export const createAdminProduct = async (req, res) => {
     const [imageUrl] = await uploadImages([req.file], "khans_couture/products");
     const product = await Product.create({
       _id: cleanText(req.body.id) || crypto.randomUUID(),
+      productCode: cleanText(req.body.productCode),
+      slug: cleanText(req.body.slug),
       title: cleanText(title),
       category: cleanText(category),
       description: cleanText(description),
       img: imageUrl,
+      images: [{
+        url: imageUrl,
+        publicId: "",
+        type: "other",
+        alt: cleanText(title),
+        isPrimary: true,
+        displayOrder: 0,
+      }],
       price: Number(price),
       stock: Math.max(0, Number(stock || 0)),
       rating: Math.max(0, Number(req.body.rating || 0)),
       trending: Boolean(trending),
+      merchandising: { isFeatured: Boolean(trending) },
+      status: ["draft", "published", "archived"].includes(req.body.status) ? req.body.status : "published",
+      schemaVersion: 2,
       section: ["kurti", "wedding", "signature", "discover"].includes(section) ? section : "discover",
       sections: Array.isArray(req.body.sections) ? req.body.sections : [],
       Men: Boolean(req.body.Men),
@@ -116,9 +129,20 @@ export const updateAdminProduct = async (req, res) => {
     if (req.file) {
       const [imageUrl] = await uploadImages([req.file], "khans_couture/products");
       updates.img = imageUrl;
+      updates.images = [{
+        url: imageUrl,
+        publicId: "",
+        type: "other",
+        alt: cleanText(updates.title || ""),
+        isPrimary: true,
+        displayOrder: 0,
+      }];
     }
     if (updates.price !== undefined) updates.price = Number(updates.price);
     if (updates.stock !== undefined) updates.stock = Math.max(0, Number(updates.stock));
+    if (updates.trending !== undefined && updates.merchandising === undefined) {
+      updates.merchandising = { isFeatured: Boolean(updates.trending) };
+    }
     const product = await Product.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
     if (!product) return res.status(404).json({ message: "Product not found" });
     res.json(product);
@@ -221,22 +245,25 @@ export const createAdminOrder = async (req, res) => {
 };
 
 const appendWorkbookSheet = (workbook, sheetName, headers, dataRows, dataType) => {
-  let rows = workbook.Sheets[sheetName]
-    ? XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: "" })
-    : [headers];
-
-  if (rows.length) {
-    const existingHeaders = rows[0].map((header) => cleanText(header));
-    if (existingHeaders.length && existingHeaders.join("\u0000") !== headers.join("\u0000")) {
-      throw new Error(`The "${sheetName}" sheet does not match the ${dataType} format.`);
-    }
-  } else {
-    rows = [headers];
+  let worksheet = workbook.getWorksheet(sheetName);
+  if (!worksheet) {
+    worksheet = workbook.addWorksheet(sheetName);
+    worksheet.addRow(headers);
   }
 
-  const existingKeys = new Set(rows.slice(1).map((row) => dataType === "customer"
-    ? `customer:${cleanText(row[0])}`
-    : `order:${cleanText(row[0])}|${cleanText(row[1])}|${cleanText(row[8])}|${cleanText(row[9])}|${cleanText(row[10])}`));
+  const existingHeaders = worksheet.getRow(1).values.slice(1).map(cleanText);
+  if (existingHeaders.length && existingHeaders.join("\u0000") !== headers.join("\u0000")) {
+    throw new Error(`The "${sheetName}" sheet does not match the ${dataType} format.`);
+  }
+
+  const existingKeys = new Set([]);
+  worksheet.eachRow((row, rowNumber) => {
+    if (rowNumber === 1) return;
+    const values = row.values.slice(1);
+    existingKeys.add(dataType === "customer"
+      ? `customer:${cleanText(values[0])}`
+      : `order:${cleanText(values[0])}|${cleanText(values[1])}|${cleanText(values[8])}|${cleanText(values[9])}|${cleanText(values[10])}`);
+  });
   const newRows = dataRows.filter((row) => {
     const key = dataType === "customer"
       ? `customer:${cleanText(row[0])}`
@@ -245,12 +272,10 @@ const appendWorkbookSheet = (workbook, sheetName, headers, dataRows, dataType) =
     existingKeys.add(key);
     return true;
   });
-  rows.push(...newRows);
-
-  const worksheet = XLSX.utils.aoa_to_sheet(rows);
-  worksheet["!cols"] = headers.map((header) => ({ wch: Math.max(header.length + 2, 16) }));
-  if (!workbook.SheetNames.includes(sheetName)) workbook.SheetNames.push(sheetName);
-  workbook.Sheets[sheetName] = worksheet;
+  newRows.forEach((row) => worksheet.addRow(row));
+  worksheet.columns.forEach((column) => {
+    column.width = Math.max(column.header?.length || 16, 16);
+  });
 };
 
 export const exportNewOrdersToWorkbook = async (req, res) => {
@@ -269,9 +294,10 @@ export const exportNewOrdersToWorkbook = async (req, res) => {
     const requestedName = sheetName || (dataType === "orders" ? "Orders" : dataType === "customers" ? "Customers" : "Customers");
     if (requestedName.length > 31) return res.status(400).json({ message: "Sheet name must be 31 characters or fewer" });
 
-    const workbook = req.file?.buffer
-      ? XLSX.read(req.file.buffer, { type: "buffer", cellDates: true })
-      : XLSX.utils.book_new();
+    const workbook = new ExcelJS.Workbook();
+    if (req.file?.buffer) {
+      await workbook.xlsx.load(req.file.buffer);
+    }
 
     const customerHeaders = ["Customer ID", "Name", "Email", "Phone", "Role", "Country", "Postal Code", "Created At"];
     const customers = await User.find().sort({ createdAt: 1 }).lean();
@@ -322,7 +348,7 @@ export const exportNewOrdersToWorkbook = async (req, res) => {
       appendWorkbookSheet(workbook, "Orders", orderHeaders, orderRows, "order");
     }
 
-    const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+    const buffer = await workbook.xlsx.writeBuffer();
     res.setHeader("Content-Disposition", `attachment; filename="Khan-Couture-${dataType}-${Date.now()}.xlsx"`);
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.send(buffer);

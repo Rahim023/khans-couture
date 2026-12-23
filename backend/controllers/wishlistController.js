@@ -2,6 +2,7 @@ import Wishlist from "../models/Wishlist.js";
 import Product from "../models/Products.js";
 import Signature from "../models/Signature.js";
 import mongoose from "mongoose";
+import { normalizeProduct, normalizeSignature } from "../utils/normalizeProduct.js";
 
 /**
  * Helper: Format wishlist items for frontend
@@ -138,11 +139,14 @@ export const addToWishlist = async (req, res) => {
 
     // Add new product to wishlist with string _id
     const wishlistItemId = String(product._id);
+    const normalizedProduct = product instanceof Signature
+      ? normalizeSignature(product.toObject ? product.toObject() : product)
+      : normalizeProduct(product.toObject ? product.toObject() : product);
     wishlist.items.push({
       id: wishlistItemId,
-      title: product.title,
-      price: product.price,
-      img: product.img,
+      title: normalizedProduct.title,
+      price: normalizedProduct.price,
+      img: normalizedProduct.img,
     });
 
     await wishlist.save();
