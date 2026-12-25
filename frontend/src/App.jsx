@@ -15,10 +15,6 @@ import "slick-carousel/slick/slick-theme.css";
 import ProductPage from "./pages/ProductPage";
 import SignatureProductPage from "./pages/SignatureProductPage";
 import Home from "./pages/Home";
-import Kurtis from "./pages/Kurtis";
-import Wedding from "./pages/Wedding";
-import Signature from "./pages/Signature";
-import Discover from "./pages/Discover";
 import Cart from "./pages/Cart";
 import Checkout from "./pages/Checkout";
 import OrderStatus from "./pages/OrderStatus";
@@ -45,6 +41,8 @@ function ScrollToTop() {
 
   useEffect(() => {
     const scrollToTop = () => {
+      const target = hash && document.getElementById(hash.slice(1));
+      if (target) return target.scrollIntoView();
       window.scrollTo({ top: 0, left: 0, behavior: "instant" });
       document.documentElement.scrollTop = 0;
       document.body.scrollTop = 0;

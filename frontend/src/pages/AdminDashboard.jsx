@@ -1,3 +1,5 @@
+import { AnnouncementEditor } from "../storefront/Announcement";
+import { Megaphone } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
@@ -183,6 +185,7 @@ export default function AdminDashboard() {
 
   const nav = [
     { key: "overview", label: "Overview", icon: LayoutDashboard },
+    { key: "announcement", label: "Announcement", icon: Megaphone },
     { key: "products", label: "Products", icon: Package },
     { key: "orders", label: "Orders", icon: ShoppingBag },
     { key: "custom", label: "Custom Orders", icon: Scissors },
@@ -274,6 +277,7 @@ export default function AdminDashboard() {
           <AnimatePresence mode="wait">
             <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.24 }}>
               {tab === "overview" && <Overview overview={overview} orders={orders} setTab={setTab} />}
+              {tab === "announcement" && <AnnouncementEditor />}
               {tab === "products" && (
                 <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
                   <motion.form onSubmit={saveProduct} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} className="h-fit rounded-[22px] border border-[#dfd5c4] bg-white p-5 shadow-[0_14px_40px_rgba(71,7,7,.05)] sm:p-6">

@@ -1,0 +1,154 @@
+import React, { useState, useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
+import { Heart, ImageOff } from "lucide-react";
+import { useCurrency } from "../context/CurrencyContext";
+import { useWishlist } from "../pages/WishlistContext";
+import { catalogue, primaryImage } from "./catalogue";
+
+const filters = {
+  "New arrivals": () => true,
+  "Best sellers": (p) => p.merchandising?.isBestseller,
+  "Hand embroidered": (p) =>
+    /hand|zardozi|dabka|aari/i.test(
+      [
+        p.embroidery?.type,
+        ...(p.embroidery?.techniques || []),
+        p.embroidery?.description,
+      ].join(" "),
+    ),
+  "Wedding edit": (p) =>
+    p.Wedding ||
+    p.collections?.includes("bridals") ||
+    /wedding|bridal/i.test([p.occasion, p.category].join(" ")),
+};
+function Piece({ product }) {
+  const { currency, convertPrice } = useCurrency();
+  const { wishlist, addToWishlist, removeFromWishlist } = useWishlist();
+  const [broken, setBroken] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const id = product._id;
+  const saved = wishlist.some((item) =>
+    [item.id, item.productId, item._id].includes(id),
+  );
+  const src = primaryImage(product);
+  async function toggle() {
+    setBusy(true);
+    try {
+      const ok = saved
+        ? await removeFromWishlist(id)
+        : await addToWishlist({ ...product, img: src });
+      setMessage(
+        !ok && localStorage.getItem("token") ? "Please try again." : "",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <article className="kc-piece">
+      <Link to={"/product/" + encodeURIComponent(id)}>
+        <div>
+          {src && !broken ? (
+            <img
+              loading="lazy"
+              src={src}
+              alt=""
+              onError={() => setBroken(true)}
+            />
+          ) : (
+            <ImageOff aria-label="Image unavailable" />
+          )}
+        </div>
+        <h3>{product.title || product.name}</h3>
+        {product.price != null
+          ? new Intl.NumberFormat("en-IN", {
+              style: "currency",
+              currency,
+              minimumFractionDigits: 0,
+            }).format(Number(convertPrice(product.price)))
+          : "Price on request"}
+      </Link>
+      <button
+        aria-label={"Save " + product.title}
+        aria-pressed={saved}
+        onClick={toggle}
+        disabled={busy}
+      >
+        <Heart size={18} fill={saved ? "currentColor" : "none"} />
+      </button>
+      {message && <p role="alert">{message}</p>}
+    </article>
+  );
+}
+export function useCatalogue() {
+  const [items, setItems] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [version, refresh] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setFailed(false);
+    catalogue(controller.signal)
+      .then((rows) => {
+        if (!controller.signal.aborted)
+          setItems(
+            rows.filter(
+              (p) =>
+                p._id &&
+                !p.isDemo &&
+                !["draft", "archived"].includes(p.status) &&
+                p.salesChannels?.online !== false,
+            ),
+          );
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [version]);
+  return { items, failed, retry: () => refresh((v) => v + 1) };
+}
+export default function Featured({ items, failed, retry }) {
+  const [active, setActive] = useState("New arrivals");
+  const rail = useRef(null);
+  const rows = items?.filter(filters[active]).slice(0, 4);
+  return (
+    <section className="kc-feature" id="featured">
+      <h2>Featured pieces</h2>
+      <div className="kc-filters">
+        {Object.keys(filters).map((name) => (
+          <button
+            key={name}
+            aria-pressed={name === active}
+            onClick={() => {
+              setActive(name);
+              rail.current?.scrollTo(0, 0);
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {rows?.length ? (
+        <div ref={rail} className="kc-rail">
+          {rows.map((p) => (
+            <Piece product={p} key={p._id} />
+          ))}
+        </div>
+      ) : (
+        <div className="kc-unavailable" role="status">
+          {failed ? (
+            <button onClick={retry}>Couldn’t load pieces. Try again →</button>
+          ) : items ? (
+            "No pieces in this edit yet."
+          ) : (
+            "Loading pieces…"
+          )}
+        </div>
+      )}
+      <Link className="kc-more" to="/products">
+        View all pieces →
+      </Link>
+    </section>
+  );
+}

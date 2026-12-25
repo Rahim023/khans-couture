@@ -7,6 +7,10 @@ const assetSchema = new mongoose.Schema({
     unique: true,
     default: "default",
   },
+  announcement: {
+    text: { type: String, trim: true, maxlength: 120 },
+    visible: Boolean,
+  },
   heroImages: [{ type: String, trim: true }],
   behindTheScenes: [{ type: String, trim: true }],
   collectionImages: [{ type: String, trim: true }],
