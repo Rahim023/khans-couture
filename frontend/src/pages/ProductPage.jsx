@@ -1,3 +1,4 @@
+import { useStockRefresh } from "../storefront/useStockRefresh";
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Heart, Minus, Plus, ShoppingBag } from "lucide-react";
@@ -29,40 +30,58 @@ export default function ProductPage({ signature = false }) {
   const { wishlist, addToWishlist, removeFromWishlist, showLoginModal: wishlistLogin, setShowLoginModal: setWishlistLogin } = useWishlist();
   const { country, currencySymbol, convertPrice } = useCurrency();
 
+  const version = useStockRefresh(!signature);
+  const route = JSON.stringify([id, slug, signature]);
+  const loaded = React.useRef(null);
   useEffect(() => {
-    let active = true;
+    loaded.current = null;
     setProduct(null);
     setLoadError("");
     setQuantity(1);
+  }, [route]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const config = { signal: controller.signal };
     async function load() {
       try {
         let response;
         if (signature) {
-          response = await api.get(`/signatures/slug/${encodeURIComponent(slug)}`);
+          response = await api.get(`/signatures/slug/${encodeURIComponent(slug)}`, config);
         } else {
           try {
-            response = await api.get(`/products/${encodeURIComponent(id)}`);
+            response = await api.get(`/products/${encodeURIComponent(id)}`, config);
           } catch (error) {
             if (error.response?.status !== 404) throw error;
-            response = await api.get(`/signatures/${encodeURIComponent(id)}`);
+            response = await api.get(`/signatures/${encodeURIComponent(id)}`, config);
           }
         }
         if (!response.data || typeof response.data !== "object") throw new Error("Invalid product response");
-        if (!active) return;
+        if (controller.signal.aborted) return;
         const data = response.data;
         const { colours } = getProductOptions(data, "", "", signature);
         setProduct(data);
-        setMainImage(primaryImage(data));
-        setSize("");
-        setColour(colours[0] || "");
+        setLoadError("");
+        if (loaded.current !== route) {
+          loaded.current = route;
+          setMainImage(primaryImage(data));
+          setSize("");
+          setColour(colours[0] || "");
+        }
       } catch (error) {
-        console.error("Product load failed:", error);
-        if (active) setLoadError("This piece could not be loaded. Please try again later.");
+        if (controller.signal.aborted) return;
+        setProduct(null);
+        loaded.current = null;
+        setLoadError("Could not confirm availability. Refresh to try again.");
       }
     }
     load();
-    return () => { active = false; };
-  }, [id, slug, signature]);
+    return () => controller.abort();
+  }, [id, slug, signature, route, version]);
+
+  const options = getProductOptions(product || {}, colour, size, signature);
+  useEffect(() => {
+    setQuantity(q => Math.min(q, Math.max(1, options.stock)));
+  }, [options.stock]);
 
   if (!product) {
     return <>
@@ -76,7 +95,7 @@ export default function ProductPage({ signature = false }) {
   }
 
   const productId = product._id || product.id || product.productId;
-  const { variants, tracked, colours, sizes, sizeRequired, variant, stock } = getProductOptions(product, colour, size, signature);
+  const { variants, tracked, colours, sizes, sizeRequired, variant, stock } = options;
   const available = stock > 0;
   const saved = wishlist.some((item) => String(item.productId || item.id || item._id) === String(productId));
   const images = [...new Set([primaryImage(product), ...asList(product.images).map((image) => primaryImage({ images: [image] }))].filter(Boolean))];
@@ -96,6 +115,23 @@ export default function ProductPage({ signature = false }) {
     if (sizeRequired && !size) { setPopup({ title: "Select a size", message: "Please choose a size before continuing." }); return false; }
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > stock) { setPopup({ title: "Check quantity", message: "Please select an available quantity." }); return false; }
     return true;
+  }
+  async function confirmEnquiry() {
+    if (!validate()) return false;
+    if (!tracked) return true;
+    try {
+      const { data } = await api.get("/products/" + encodeURIComponent(productId));
+      const latest = getProductOptions(data, colour, size);
+      if (!latest.tracked || latest.stock < quantity || Number(data.price) !== Number(product.price)) {
+        setProduct(data);
+        setPopup({ title: "Check availability", message: "Stock or price changed. Review your selection and try again." });
+        return false;
+      }
+      return true;
+    } catch {
+      setPopup({ title: "Unable to confirm stock", message: "Refresh and try again." });
+      return false;
+    }
   }
   async function add() {
     if (!validate()) return;
@@ -146,7 +182,8 @@ export default function ProductPage({ signature = false }) {
           <p className="at-tag">{product.isDemo ? "Demo piece" : signature ? "Signature collection" : product.category || "Khan's Couture"}</p>
           <h1>{product.title}</h1>
           <p className="kc-product-price">{product.priceFrom && "Starting from "}{currencySymbol}{convertPrice(product.price)}</p>
-          <p className={`kc-product-stock ${available ? "" : "unavailable"}`}>{available ? "Available" : "Currently unavailable"}</p>
+          <p aria-live="polite" className={`kc-product-stock ${available ? "" : "unavailable"}`}>{available ? (sizeRequired && !size ? "Choose a size" : stock + " available") : "Out of stock"}</p>
+          {import.meta.env.DEV && product.inventoryMode === "setup" && <p role="alert">Setup mode uses MongoDB stock. Restart the API in postgres mode to use showroom balances.</p>}
           {product.isDemo && <p className="kc-product-hint">Sample piece only. Ordering is unavailable.</p>}
           {product.description && <p className="kc-product-description">{product.description}</p>}
 
@@ -160,11 +197,11 @@ export default function ProductPage({ signature = false }) {
           </div>}
           <div className="kc-product-option">
             <p>Quantity</p>
-            <div className="kc-product-quantity"><button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))}><Minus size={16} /></button><span aria-live="polite">{quantity}</span><button type="button" aria-label="Increase quantity" disabled={!available || quantity >= stock} onClick={() => setQuantity((value) => Math.min(stock, value + 1))}><Plus size={16} /></button></div>
+            <div className="kc-product-quantity"><button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))}><Minus size={16} /></button><span aria-live="polite">{quantity}</span><button type="button" aria-label="Increase quantity" disabled={!available || (sizeRequired && !size) || quantity >= stock} onClick={() => setQuantity((value) => Math.min(stock, value + 1))}><Plus size={16} /></button></div>
           </div>
           <div className="kc-product-actions">
             {available && <button type="button" className="at-btn" disabled={busy} onClick={add}><ShoppingBag size={18} /> Add to bag</button>}
-            <WhatsAppOrderButton disabled={!!product.isDemo} message={available ? message : requestMessage} label={available ? "Enquire on WhatsApp" : "Request on demand"} onBeforeOpen={available ? validate : undefined} className="at-btn line" />
+            <WhatsAppOrderButton disabled={!!product.isDemo} message={available ? message : requestMessage} label={available ? "Enquire on WhatsApp" : "Request on demand"} onBeforeOpen={available ? confirmEnquiry : undefined} className="at-btn line" />
             <button type="button" className="kc-product-save" aria-pressed={saved} disabled={busy} onClick={toggleWishlist}><Heart size={18} fill={saved ? "currentColor" : "none"} /> {saved ? "Remove from wishlist" : "Save to wishlist"}</button>
           </div>
           {details.length > 0 && <details className="kc-product-details" open><summary>Product details</summary><dl>{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></details>}

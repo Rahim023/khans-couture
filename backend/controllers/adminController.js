@@ -1,3 +1,4 @@
+import {enrich,attributes,syncReference} from "../services/catalogueSettings.js";
 import crypto from "crypto";
 import ExcelJS from "exceljs";
 import Order from "../models/orders.js";
@@ -45,7 +46,7 @@ export const getAdminOrders = async (req, res) => {
 export const getAdminProducts = async (req, res) => {
   try {
     const products = await Product.find().sort({ createdAt: -1 }).lean();
-    res.json(await withStock(products,true));
+    res.json(await enrich(await withStock(products,true)));
   } catch { res.status(503).json({message:"Cannot load product inventory."}); }
 };
 
@@ -83,7 +84,8 @@ async function productPhoto(file,title){
 }
 export const createAdminProduct=async(req,res)=>{
  try{
-  const data=fields(req.body,true);
+  const data=fields({...req.body,category:req.body.category||"Garment"},true);
+  if(req.body.attributes)Object.assign(data,attributes(JSON.parse(req.body.attributes)));
   if(!req.file)throw Error("Please upload a product photo");
   if(mode()==="postgres"&&data.stock)throw Error("Set opening balances in Inventory");
   const id=crypto.randomUUID();
@@ -99,6 +101,7 @@ export const createAdminProduct=async(req,res)=>{
 export const updateAdminProduct=async(req,res)=>{
  try{
   const updates=fields(req.body);
+  if(req.body.attributes)Object.assign(updates,attributes(JSON.parse(req.body.attributes)));
   if(mode()==="postgres"&&updates.stock!==undefined)throw Error("Change stock in Inventory");
   const current=await Product.findById(req.params.id).lean();
   if(current?.isDemo)return res.status(409).json({message:"Preview products are read-only. Create a real product separately."});
@@ -111,6 +114,11 @@ export const updateAdminProduct=async(req,res)=>{
    const images=current.images||[];
    const primary=Math.max(0,images.findIndex(i=>i.isPrimary));
    updates.images=[photo,...images.filter((_,i)=>i!==primary).map((img,i)=>({...img,isPrimary:false,displayOrder:i+1}))];
+  }
+  if(req.body.attributes){
+    if(updates.fabric)updates.fabric={...current.fabric,...updates.fabric};
+    if(updates.embroidery)updates.embroidery={...current.embroidery,...updates.embroidery};
+    await syncReference(current,updates,req.body.cost);
   }
   const product=await Product.findByIdAndUpdate(req.params.id,{$set:updates},{new:true,runValidators:true});
   res.json(product);

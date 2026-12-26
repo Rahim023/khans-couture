@@ -9,6 +9,7 @@ const fabricSchema = new mongoose.Schema({
 }, { _id: false });
 
 const embroiderySchema = new mongoose.Schema({
+  enabled: Boolean,
   type: String,
   techniques: [String],
   colour: String,
@@ -83,6 +84,7 @@ const productSchema = new mongoose.Schema({
   schemaVersion: { type: Number, min: 1 },
   img: { type: String, default: "" },
   price: { type: Number, required: true, min: 0 },
+  lowStockThreshold: {type:Number,min:0},
   stock: { type: Number, default: 0, min: 0 },
   rating: { type: Number, default: 0 },
   trending: { type: Boolean, default: false },

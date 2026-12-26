@@ -1,3 +1,4 @@
+import { useBagAvailability } from "../storefront/useBagAvailability";
 import React, { useMemo, useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {api} from "../services/api";
@@ -19,16 +20,10 @@ export default function Checkout() {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [addresses,setAddresses]=useState([]),[address,select]=useState("");
-  const [verified,verify]=useState(null),[issue,report]=useState(""),[attempt,retry]=useState(0);
+  const { ready, issue, refresh } = useBagAvailability(cart);
   useEffect(()=>{
     if(localStorage.getItem("token"))api.get("/auth/profile").then(r=>setAddresses(r.data.addresses||[])).catch(()=>setAddresses([]))
   },[])
-  useEffect(()=>{
-    const c=new AbortController()
-    verify(null);report("")
-    if(cart.length&&!hasDemo(cart))checkBag(cart,c.signal).then(()=>{if(!c.signal.aborted)verify(cart)}).catch(e=>{if(!c.signal.aborted)report(e.isAxiosError?"Could not confirm availability. Check your bag or retry.":e.message)})
-    return ()=>c.abort()
-  },[cart,attempt])
   const total = cart.reduce((sum, item) => sum + getLineMinorUnits(item.price, item.quantity), 0);
   const count = cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
   const message = useMemo(() => {
@@ -39,7 +34,7 @@ export default function Checkout() {
     return summary&&address?summary+"\nDelivery address: "+address:summary;
   }, [cart, country, note,address]);
 
-  function review() {
+  async function review() {
     if (!cart.length) { setError("Your bag is empty. Add a piece before contacting us."); return false; }
     if (cart.some((item) => !Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1)) {
       setError("Every item must have a valid quantity."); return false;
@@ -49,7 +44,14 @@ export default function Checkout() {
     if (cart.some((item) => !item.title || !Number.isFinite(Number(item.price)) || Number(item.price) < 0)) {
       setError("Some product details are missing. Please remove and re-add the affected item."); return false;
     }
-    return true;
+    try {
+      await checkBag(cart);
+      return true;
+    } catch (e) {
+      refresh();
+      setError(e.isAxiosError ? "Could not verify stock. Try again." : e.message);
+      return false;
+    }
   }
 
   return (
@@ -91,8 +93,8 @@ export default function Checkout() {
                 <div className="kc-order-total"><span>Estimated total</span><strong>{currencySymbol}{formatMinorUnits(total)}</strong></div>
                 <p>Delivery, availability and final pricing will be confirmed by our team. This is an enquiry, not a payment or confirmed order.</p>
                 {hasDemo(cart) && <p role="status">Remove demo pieces before ordering.</p>}
-                {issue?<p role="alert">{issue} <button className="cf-link" onClick={()=>retry(attempt+1)}>Retry</button></p>:!hasDemo(cart)&&verified!==cart&&<p role="status">Checking prices and stock…</p>}
-                <WhatsAppOrderButton message={message} label="Continue on WhatsApp" onBeforeOpen={review} disabled={hasDemo(cart)||verified!==cart} className="at-btn" />
+                {issue?<p role="alert">{issue} <button className="cf-link" onClick={refresh}>Retry</button></p>:!hasDemo(cart)&&!ready&&<p role="status">Checking prices and stock…</p>}
+                <WhatsAppOrderButton message={message} label="Continue on WhatsApp" onBeforeOpen={review} disabled={hasDemo(cart)||!ready} className="at-btn" />
               </aside>
             </div>
           )}

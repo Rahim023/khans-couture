@@ -1,3 +1,11 @@
+import {Provider,Settings,Details,Visibility,Profit} from "../intake/Settings";
+import Invoices from "../pos/Invoices";
+import SaleDesk from "../pos/SaleDesk";
+import { emptySale } from "../pos/sale.mjs";
+import {Settings2, ReceiptText} from "lucide-react";
+import Bulk from "../intake/Bulk";
+import { Single } from "../intake/Editor";
+import { CloudUpload } from "lucide-react";
 import InventoryPanel from "../components/InventoryPanel";
 import { collections } from "../storefront/brand";
 import { AnnouncementEditor } from "../storefront/Announcement";
@@ -113,6 +121,7 @@ function Modal({ modal, onClose, onConfirm, confirming }) {
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const [sale, setSale] = useState(emptySale);
   const [inventoryMode, setInventoryMode] = useState("");
   const { pathname, search: query } = useLocation();
   const [menu, expand] = useState(false);
@@ -128,7 +137,8 @@ export default function AdminDashboard() {
         : new URLSearchParams(query).get("tab");
   const tab = [
     "products",
-    "inventory",
+    "upload","settings",
+    "inventory", "pos", "sales",
     "users",
     "custom",
     "orders",
@@ -237,7 +247,7 @@ export default function AdminDashboard() {
     }
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
-      throw new Error(body.message || "Request failed");
+      throw Object.assign(new Error(body.message || "Request failed"),{status:response.status});
     }
     return response;
   };
@@ -278,6 +288,12 @@ export default function AdminDashboard() {
     loadAll();
   }, []);
 
+  const refreshCatalogue = () => {
+    authFetch("/products").then(r=>r.json()).then(setProducts)
+      .catch(()=>showToast("Refresh to see new products","error"));
+    authFetch("/overview").then(r=>r.json()).then(setOverview).catch(()=>{});
+  };
+  const canStock = ["setup","postgres"].includes(inventoryMode);
   const saveProduct = async (event) => {
     event.preventDefault();
     if (working) return;
@@ -290,6 +306,8 @@ export default function AdminDashboard() {
       if (!productForm.collections.length)
         throw Error("Select at least one collection");
       const formData = new FormData();
+      if(productForm.online===false&&productForm.showroom===false)throw Error("Choose a sales channel.");
+      formData.append("attributes",JSON.stringify(productForm));
       Object.entries({
         ...productForm,
         price: Number(productForm.price),
@@ -298,7 +316,7 @@ export default function AdminDashboard() {
         if (key === "collections")
           value.forEach((c) => formData.append("collections", c));
         else if (
-          key !== "img" &&
+          ["title","description","price","stock","section","status","cost"].includes(key) && !(key==="cost"&&value==="") &&
           !(key === "stock" && inventoryMode === "postgres")
         )
           formData.append(key, value);
@@ -342,7 +360,10 @@ export default function AdminDashboard() {
     setEditingProduct(product._id);
     setProductForm({
       title: product.title || "",
-      category: product.category || "",
+      category: product.category==="Garment"?"":product.category||"",
+      cost:product.cost??"",fabric:product.fabric?.top||"",bottom:product.fabric?.bottom||"",dupatta:product.fabric?.dupatta||"",
+      hasEmbroidery:product.embroidery?.enabled??!!product.embroidery?.type,embroidery:product.embroidery?.type||"",techniques:product.embroidery?.techniques||[],
+      online:product.salesChannels?.online!==false,showroom:product.salesChannels?.showroom!==false,threshold:product.lowStockThreshold??"",
       price: product.price ?? "",
       stock: product.stock ?? "",
       collections: product.collections || [],
@@ -437,11 +458,15 @@ export default function AdminDashboard() {
 
   const nav = [
     ["overview", "Overview", LayoutDashboard],
+    ["pos", "New sale", ReceiptText],
+    ["sales", "Sales & invoices", FileSpreadsheet],
     ["orders", "Orders", ShoppingBag],
     ["custom", "Custom orders", Scissors],
     ["products", "Products", Package],
+    ["upload", "Bulk upload", CloudUpload],
     ["inventory", "Inventory", Store],
     ["users", "Customers", Users],
+    ["settings","Product settings",Settings2],
     ["announcement", "Announcement", Megaphone],
     ["excel", "Excel export", FileSpreadsheet],
   ];
@@ -502,7 +527,7 @@ export default function AdminDashboard() {
   };
 
   return (
-    <div className="kc-office">
+    <Provider><div className="kc-office">
       <aside className="ko-side">
         <div className="ko-brand">
           <button onClick={() => navigate("/")}>
@@ -521,9 +546,9 @@ export default function AdminDashboard() {
         <nav aria-label="Administration" className={menu ? "ko-open" : ""}>
           {nav.map(([key, label, Icon], i) => (
             <React.Fragment key={key}>
-              {[0, 3, 6].includes(i) && (
+              {[0, 5, 9].includes(i) && (
                 <small>
-                  {i === 0 ? "Business" : i === 3 ? "Management" : "Tools"}
+                  {i === 0 ? "Business" : i === 5 ? "Management" : "Tools"}
                 </small>
               )}
               <button
@@ -644,9 +669,18 @@ export default function AdminDashboard() {
                 />
               )}
               {tab === "announcement" && <AnnouncementEditor />}
+              {tab === "sales" && <Invoices request={authFetch} onStockChange={refreshCatalogue} />}
+              {tab === "pos" && (
+                <SaleDesk request={authFetch} sale={sale} setSale={setSale} products={products} users={users}
+                  mode={inventoryMode} reload={async () => {
+                    const data = await authFetch("/products", {cache:"no-store"}).then(r => r.json());
+                    setProducts(data);
+                    return data;
+                  }} />
+              )}
               {tab === "inventory" && (
                 <InventoryPanel
-                  products={products}
+                  products={products} editProduct={editProduct} archive={deleteProduct}
                   mode={inventoryMode}
                   onChange={() =>
                     authFetch("/products")
@@ -658,9 +692,13 @@ export default function AdminDashboard() {
                   }
                 />
               )}
+              {tab==="settings"&&<Settings/>}
+              {tab === "upload" && (canStock ?
+                <Bulk owner={user?._id || user?.id || user?.email} exit={()=>setTab("products")} refresh={refreshCatalogue} />
+                : <p>Enable setup or postgres inventory before bulk upload.</p>)}
               {tab === "products" && (
                 <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
-                  <motion.form
+                  {!editingProduct && canStock ? <Single refresh={refreshCatalogue}/> : <motion.form
                     onSubmit={saveProduct}
                     aria-busy={working}
                     initial={{ opacity: 0, x: -12 }}
@@ -698,19 +736,8 @@ export default function AdminDashboard() {
                         }
                         className={inputClass}
                       />
-                      <input
-                        required
-                        aria-label="Category"
-                        placeholder="Category"
-                        value={productForm.category}
-                        onChange={(e) =>
-                          setProductForm({
-                            ...productForm,
-                            category: e.target.value,
-                          })
-                        }
-                        className={inputClass}
-                      />
+                      <div className="bi"><Details r={productForm} update={v=>setProductForm({...productForm,...v})}/>
+                      {canStock&&<><label>Cost (₹)<input type="number" min="0" step=".01" value={productForm.cost??""} onChange={e=>setProductForm({...productForm,cost:e.target.value})}/></label><Profit price={productForm.price} cost={productForm.cost} set={price=>setProductForm({...productForm,price})}/></>}</div>
                       <div>
                         <label className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-[#92703d]">
                           Product photo
@@ -822,39 +849,7 @@ export default function AdminDashboard() {
                           );
                         })}
                       </fieldset>
-                      <label className="block text-sm">
-                        Visibility
-                        <select
-                          className={inputClass}
-                          value={productForm.status}
-                          onChange={(e) =>
-                            setProductForm({
-                              ...productForm,
-                              status: e.target.value,
-                            })
-                          }
-                        >
-                          <option value="draft">Draft</option>
-                          <option value="published">Published</option>
-                          <option value="archived">Archived</option>
-                        </select>
-                      </label>
-                      <select
-                        aria-label="Legacy section"
-                        value={productForm.section}
-                        onChange={(e) =>
-                          setProductForm({
-                            ...productForm,
-                            section: e.target.value,
-                          })
-                        }
-                        className={inputClass}
-                      >
-                        <option value="kurti">Kurti</option>
-                        <option value="wedding">Wedding</option>
-                        <option value="signature">Signature</option>
-                        <option value="discover">Discover</option>
-                      </select>
+                      <div className="bi"><Visibility value={productForm.status} set={status=>setProductForm({...productForm,status})}/></div>
                       <textarea
                         aria-label="Description"
                         placeholder="Description"
@@ -898,12 +893,13 @@ export default function AdminDashboard() {
                         </button>
                       )}
                     </div>
-                  </motion.form>
+                  </motion.form>}
                   <section className="min-w-0 rounded-[22px] border border-[#dfd5c4] bg-white shadow-[0_14px_40px_rgba(71,7,7,.05)]">
+                    {canStock && <button className="bi-btn" style={{margin:16}} onClick={()=>setTab("upload")}><CloudUpload size={18}/> Bulk upload</button>}
                     <TableToolbar
                       value={search}
                       onChange={setSearch}
-                      placeholder="Search by name, code or category"
+                      placeholder="Search by name, code or garment type"
                       count={filteredProducts.length}
                     />
                     <ProductTable
@@ -1056,7 +1052,7 @@ export default function AdminDashboard() {
           />
         )}
       </AnimatePresence>
-    </div>
+    </div></Provider>
   );
 }
 

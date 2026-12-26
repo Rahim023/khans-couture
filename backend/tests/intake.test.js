@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { parseEntry } from "../controllers/intake.js";
+const example = {
+  id: randomUUID(),
+  title: "Noor",
+  category: "Suit",
+  price: "6499",
+  cost: "4000",
+  status: "draft",
+  collections: ["unstitched"],
+  photos: ["a".repeat(64)],
+  variants: [{ quantity: 1, colour: "Wine" }],
+};
+test("Single product opens one piece, keeping costs outside public data", () => {
+  const entry = parseEntry(example);
+  assert.equal(entry.data.stock, 1);
+  assert.deepEqual(entry.data.colours, ["Wine"]);
+  assert.equal(entry.cost, 4000);
+  assert(!("cost" in entry.data));
+});
+test("Invalid variants and untrusted URLs cannot open stock", () => {
+  for (const patch of [
+    { variants: [] },
+    { variants: [{ quantity: -1 }] },
+    { variants: [{ quantity: 2.5 }] },
+    { variants: [...example.variants, { quantity: 3, colour: "wine" }] },
+    { variants: [{ size: "M", quantity: 2 }, { quantity: 1 }] },
+    { photos: ["https://example.test/p.jpg"] },
+    { cost: "-1" },
+    { price: "0" },
+    { collections: [] },
+    { status: "unknown" },
+    { cost: "" },
+    { cost: 0 },
+    { online: false, showroom: false },
+    {
+      variants: [
+        { quantity: 1, size: "medium", colour: "Gray" },
+        { quantity: 1, size: "M", colour: "Grey" },
+      ],
+    },
+  ])
+    assert.throws(() => parseEntry({ ...example, ...patch }));
+});
+test("Optional garment, embroidery and standard forms", () => {
+  const e = parseEntry({
+    ...example,
+    category: "",
+    variants: [{ quantity: 1, size: "mEDiuM", colour: "NAVY blue" }],
+    fabric: "silk",
+    bottom: "cotton",
+    dupatta: "net",
+    hasEmbroidery: false,
+    embroidery: "Hand",
+    online: false,
+  });
+  assert.deepEqual(e.options, [
+    { quantity: 1, size: "M", colour: "Navy Blue" },
+  ]);
+  assert.equal(e.data.embroidery.type, "");
+  assert.equal(e.data.fabric.dupatta, "Net");
+  assert.equal(e.data.salesChannels.online, false);
+  assert.equal(e.data.category, "Garment");
+});

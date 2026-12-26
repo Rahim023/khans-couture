@@ -110,7 +110,7 @@ const selectStock = `SELECT r."sourceId",i.id,v.sku,v.size,v.colour,i.quantity::
 export async function withStock(products, admin = false) {
   const m = mode();
   if (m !== "postgres" || !products.length)
-    return admin ? products.map((p) => ({ ...p, inventoryMode: m })) : products;
+    return admin || m === "setup" ? products.map((p) => ({ ...p, inventoryMode: m })) : products;
   const { rows } = await database().query(selectStock, [
     products.map((p) => String(p._id)),
   ]);
@@ -154,7 +154,7 @@ export async function detail(sourceId) {
   return { rows, history: history.rows };
 }
 
-async function openVariant(client, p, op) {
+export async function openVariant(client, p, op) {
   check(
     p.sellingUnit !== "metre",
     "This inventory panel supports pieces and sets only",

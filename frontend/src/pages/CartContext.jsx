@@ -153,6 +153,10 @@ export const CartProvider = ({ children }) => {
           String(item.size || "") === String(product.size || "") &&
           String(item.colour || item.color || "") === String(product.colour || product.color || "")
         );
+        // Guest additions bypass the authenticated server-side selection endpoint.
+        const { checkBag } = await import("../storefront/Selection");
+        await checkBag([...guest.filter(line => resolveProductId(line) === String(productId)), guestItem]);
+        if (JSON.stringify(guest) !== JSON.stringify(getGuestCart())) return false;
         if (existing) existing.quantity = Number(existing.quantity || 1) + guestItem.quantity;
         else guest.push(guestItem);
         saveGuestCart(guest);

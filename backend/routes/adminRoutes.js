@@ -1,3 +1,6 @@
+import pos from "./posRoutes.js";
+import {configure} from "../services/catalogueSettings.js";
+import {receivePhoto,saveEntry,previewCodes} from "../controllers/intake.js";
 import {inventory} from "../controllers/inventoryController.js";
 import express from "express";
 import multer from "multer";
@@ -31,6 +34,11 @@ const productUpload = multer({
 });
 
 router.use(protect, requireAdmin);
+router.use("/pos",pos);
+router.route("/product-settings").get(configure).put(configure);
+router.get("/intake/preview",previewCodes);
+router.post("/intake/photo",productUpload.single("image"),receivePhoto);
+router.post("/intake",saveEntry);
 router.get("/inventory",inventory);
 router.get("/inventory/:id",inventory);
 router.post("/inventory/:id",inventory);

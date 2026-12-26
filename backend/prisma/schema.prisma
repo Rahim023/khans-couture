@@ -52,6 +52,7 @@ enum PaymentMethod {
   cash
   upi
   split
+  card
 }
 
 enum PaymentStatus {
@@ -200,6 +201,8 @@ model MeasurementProfile {
 }
 
 model Sale {
+  cashierId       String?
+  requestHash     String?
   id              String @id @default(cuid())
   invoiceNumber   String @unique
   idempotencyKey  String @unique
@@ -215,6 +218,7 @@ model Sale {
   invoice         Invoice?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+  @@index([createdAt, id])
 }
 
 model SaleItem {
@@ -253,6 +257,7 @@ model Payment {
 }
 
 model Invoice {
+  snapshot      Json?
   id          String @id @default(cuid())
   saleId      String @unique
   sale        Sale @relation(fields: [saleId], references: [id])

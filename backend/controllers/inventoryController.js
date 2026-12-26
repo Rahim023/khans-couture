@@ -1,3 +1,4 @@
+import {clean} from "../services/catalogueSettings.js";
 import {previewItem} from "../services/demoCatalogue.js";
 import Product from "../models/Products.js";
 import { mode, detail, record, StockError } from "../services/inventory.js";
@@ -15,10 +16,11 @@ export async function inventory(req, res) {
       return res
         .status(404)
         .json({ message: "Catalogue product unavailable." });
+    if(req.body?.type==="sale"&&(product.status==="draft"||product.status==="archived"||product.salesChannels?.showroom===false))throw new StockError("Only published showroom products can be sold.")
     if (req.method === "POST")
       return res
         .status(201)
-        .json(await record(product, req.body || {}, String(req.user._id)));
+        .json(await record(product, {...req.body,size:clean("size",req.body?.size),colour:clean("colour",req.body?.colour)}, String(req.user._id)));
     res.set("Cache-Control", "no-store");
     res.json(await detail(String(product._id)));
   } catch (e) {

@@ -1,3 +1,4 @@
+import { useStockRefresh } from "../storefront/useStockRefresh";
 import React, { useEffect, useState, useRef, useLayoutEffect } from "react";
 import {
   Link,
@@ -43,7 +44,7 @@ const colours = (p) => list(p.colours || p.colors);
 const available = (p) =>
   Number(p.stock) > 0 || p.variants?.some((v) => v.stock > 0);
 const fields = {
-  Category: (p) => list(p.category),
+  "Garment type": (p) => list(p.category==="Garment"?"":p.category),
   Fabric: (p) =>
     list(
       typeof p.fabric === "string"
@@ -438,9 +439,12 @@ function Catalogue({ collection }) {
   const { convertPrice } = useCurrency(),
     format = usePrice();
   const close = () => show(null);
+  const refresh = useStockRefresh(true, 30000);
+  const currentPiece = dialog?._id && rows?.find(row => row._id === dialog._id);
   useEffect(() => {
     const ac = new AbortController(),
       signal = ac.signal;
+    fail("");
     async function load() {
       let result = [];
       for (let page = 1; !signal.aborted; page++) {
@@ -482,7 +486,7 @@ function Catalogue({ collection }) {
       }
     });
     return () => ac.abort();
-  }, [collection, version]);
+  }, [collection, version, refresh]);
   useLayoutEffect(() => {
     if (!rows) {
       window.scrollTo(0, 0);
@@ -504,7 +508,7 @@ function Catalogue({ collection }) {
     }
     window.addEventListener("scroll", save);
     return () => window.removeEventListener("scroll", save);
-  }, [key, rows]);
+  }, [key, !!rows]);
   const found = (rows || []).filter((p) => matches(p, q, convertPrice)),
     sort = sorts[q.get("sort")];
   if (typeof sort === "function" && Object.hasOwn(sorts, q.get("sort")))
@@ -666,6 +670,7 @@ function Catalogue({ collection }) {
                     {p.title}
                   </h3>
                   {format(p)}
+                  {!available(p) && <small>Out of stock</small>}
                 </button>
               </article>
             ))}
@@ -727,11 +732,11 @@ function Catalogue({ collection }) {
             </form>
           </Dialog>
         )}
-        {dialog?._id && (
+        {currentPiece && (
           <Quick
-            p={dialog}
+            p={currentPiece}
             close={close}
-            cloth={cloth || dialog.collections?.includes("unstitched")}
+            cloth={cloth || currentPiece.collections?.includes("unstitched")}
           />
         )}
       </main>

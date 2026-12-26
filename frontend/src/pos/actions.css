@@ -1,0 +1,107 @@
+.kc-action {
+  border: 1px solid var(--sand);
+  background: white;
+  padding: clamp(15px, 3vw, 26px);
+  margin: 0 auto 18px;
+  max-width: 800px;
+  border-radius: 9px;
+}
+.kc-action h3 {
+  font: 600 27px var(--serif);
+  color: var(--wine);
+  margin: 0;
+}
+.kc-action fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.kc-action p {
+  margin: 10px 0;
+}
+.kc-af {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+  align-items: center;
+  gap: 14px;
+  margin: 15px 0;
+}
+.kc-action label {
+  display: block;
+  min-width: 0;
+  font-size: 13px;
+}
+.kc-action input:not([type="checkbox"]),
+.kc-action select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--sand);
+  padding: 10px;
+  background: white;
+  display: block;
+  font-size: 16px;
+  box-sizing: border-box;
+  margin-top: 5px;
+  color: var(--ink);
+}
+.kc-action .kc-ack {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--paper);
+  padding: 12px;
+  margin-top: 12px;
+}
+.kc-action .kc-ack input {
+  min-width: 17px;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--wine);
+}
+.kc-invoices .kc-pay,
+.kc-invoices button[aria-pressed="true"] {
+  background: var(--wine);
+  color: white;
+}
+.kc-invoices .kc-pay:hover,
+.kc-invoices button[aria-pressed="true"]:hover {
+  background: #702638;
+}
+.kc-invoices .kc-act {
+  max-width: 800px;
+  margin: 14px auto;
+}
+.kc-ledger {
+  margin: 16px 0;
+}
+.kc-ledger > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  border-bottom: 1px solid #e8dfd4;
+  padding: 7px 0;
+  font-size: 12px;
+  break-inside: avoid;
+}
+.kc-ledger time {
+  color: #795f50;
+  font-size: 11px;
+}
+.kc-ledger > div > span {
+  flex: 1;
+  min-width: 130px;
+}
+.kc-ledger > div > b {
+  margin-left: auto;
+}
+.kc-invoices [role="alert"] {
+  color: var(--wine);
+  font-weight: 600;
+}
+.kc-invoices [role="status"] {
+  padding: 12px;
+  background: #eaf5ee;
+  color: #205338;
+}

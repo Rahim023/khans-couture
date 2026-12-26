@@ -1,3 +1,4 @@
+import Stock from "../intake/Stock";
 import React, { useEffect, useState } from "react";
 import { api } from "../services/api";
 
@@ -5,7 +6,7 @@ const input =
   "mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
 const button =
   "rounded-lg bg-[#551927] px-5 py-2 text-white disabled:opacity-50";
-export default function InventoryPanel({ products, mode, onChange }) {
+export default function InventoryPanel({ products, mode, onChange, editProduct,archive }) {
   const [id, setId] = useState("");
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
@@ -13,6 +14,15 @@ export default function InventoryPanel({ products, mode, onChange }) {
   const [notice, setNotice] = useState("");
   const [rowId, setRowId] = useState("");
   const [action, setAction] = useState("purchase");
+  const focus=React.useRef(null)
+  function manage(p,b,a){
+    setId(p._id);setNotice("");setAction(["opening","history"].includes(a)?"purchase":a)
+    setRowId(a==="opening"?"":b.id||"")
+    refresh()
+    requestAnimationFrame(()=>focus.current?.scrollIntoView({behavior:"smooth",block:"start"}))
+  }
+  const chosen=products.find(p=>p._id===id)
+  const canSell=chosen?.status!=="draft"&&chosen?.status!=="archived"&&chosen?.salesChannels?.showroom!==false
   const url = "/admin/inventory/" + encodeURIComponent(id);
   useEffect(() => {
     if (!id) return;
@@ -46,8 +56,10 @@ export default function InventoryPanel({ products, mode, onChange }) {
     setBusy(true);
     try {
       await api.post(url, data);
+      try { localStorage.setItem("kc-stock-change", String(Date.now())); }
+      catch { /* Other tabs also refresh on focus and on a timer. */ }
       setNotice("Movement recorded.");
-      setRowId("");
+      setRowId("");setAction("purchase");
       refresh();
       onChange();
     } catch (error) {
@@ -78,29 +90,10 @@ export default function InventoryPanel({ products, mode, onChange }) {
               : "Live mode. The shop shows on-hand stock minus reservations."}{" "}
             Record a sale only after it’s confirmed.
           </p>
-          <label className="block">
-            Catalogue product
-            <select
-              className={input}
-              disabled={busy}
-              value={id}
-              onChange={(e) => {
-                setId(e.target.value);
-                setRowId("");
-                setResult(null);
-                setNotice("");
-              }}
-            >
-              <option value="">Choose a product</option>
-              {products
-                .filter((p) => !p.isDemo && p.status !== "archived")
-                .map((p) => (
-                  <option key={p._id} value={p._id}>
-                    {p.title} · {p.productCode || p._id}
-                  </option>
-                ))}
-            </select>
-          </label>
+          <Stock {...{products,manage,editProduct,archive,busy}}/>
+          <div ref={focus} style={{scrollMarginTop:90}}>
+            {id&&<h2 className="font-serif text-2xl">{products.find(p=>p._id===id)?.title} · Stock and history</h2>}
+          </div>
           {id && (
             <button
               className="underline"
@@ -156,6 +149,7 @@ export default function InventoryPanel({ products, mode, onChange }) {
               </div>
               <form onSubmit={save} key={rowId + ":" + version}>
                 <fieldset disabled={busy} className="grid gap-4 md:grid-cols-2">
+                  <p className="md:col-span-2">Add stock increases the count. A return puts a piece back. Sale and damage remove units. Correction replaces the total on hand. {!canSell&&"Showroom sales are disabled for this product."}</p>
                   <label>
                     Stock item
                     <select
@@ -190,7 +184,7 @@ export default function InventoryPanel({ products, mode, onChange }) {
                           "return",
                           "damage",
                           "correction",
-                        ].map((a) => (
+                        ].filter(a=>a!=="sale"||canSell).map((a) => (
                           <option key={a} value={a}>
                             {a}
                           </option>

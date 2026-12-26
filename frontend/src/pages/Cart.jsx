@@ -1,3 +1,4 @@
+import { useBagAvailability } from "../storefront/useBagAvailability";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { Minus, Plus, Trash2 } from "lucide-react";
@@ -16,6 +17,7 @@ export default function Cart() {
   const [confirmClear, setConfirmClear] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const { ready, issue, refresh } = useBagAvailability(cart);
   const total = cart.reduce((sum, item) => sum + getLineMinorUnits(item.price, item.quantity), 0);
   const count = cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
 
@@ -87,7 +89,11 @@ export default function Cart() {
                 <div><span>Items ({count})</span><strong>{currencySymbol}{formatMinorUnits(total)}</strong></div>
                 <div className="kc-order-total"><span>Estimated total</span><strong>{currencySymbol}{formatMinorUnits(total)}</strong></div>
                 <p>Delivery, availability and final pricing will be confirmed by our team.</p>
-                <Link className="at-btn" to="/checkout">Review order</Link>
+                {hasDemo(cart) ? <p role="status">Remove demo pieces before ordering.</p>
+                  : issue ? <p role="alert">{issue} <button className="cf-link" onClick={refresh}>Retry</button></p>
+                  : !ready && <p role="status">Checking prices and stock…</p>}
+                {ready && !busy ? <Link className="at-btn" to="/checkout">Review order</Link>
+                  : <button type="button" className="at-btn" disabled>Review order</button>}
               </aside>
             </div>
           )}

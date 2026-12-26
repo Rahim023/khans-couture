@@ -78,9 +78,12 @@ function init(item, p) {
 }
 export async function checkBag(cart, signal) {
   const totals = new Map();
+  const requests = new Map();
   await Promise.all(
     cart.map(async (i) => {
-      const p = await liveProduct(i, signal),
+      const id = itemId(i);
+      if (!requests.has(id)) requests.set(id, liveProduct(i, signal));
+      const p = await requests.get(id),
         shade = i.colour || i.color || "",
         size = i.size || "";
       const { stock, sizes, colours, requiresSize } = options(p, shade, size);
@@ -90,9 +93,11 @@ export async function checkBag(cart, signal) {
       ]);
       const amount = (totals.get(key) || 0) + Number(i.quantity);
       totals.set(key, amount);
+      if (!available(p) || stock <= 0)
+        throw Error(i.title + " is out of stock for this selection. Remove it or choose another option.");
+      if (amount > stock)
+        throw Error(i.title + " has only " + stock + " available. Reduce the quantity in your bag.");
       if (
-        !available(p) ||
-        amount > stock ||
         (requiresSize && !size) ||
         (size && !sizes.includes(size)) ||
         (colours.length && !colours.includes(shade))

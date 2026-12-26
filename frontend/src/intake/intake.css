@@ -1,0 +1,323 @@
+.bi {
+  color: #39251f;
+  min-width: 0;
+  font:
+    14px/1.55 Manrope,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.bi h2 {
+  font:
+    500 30px/1.2 "Cormorant Garamond",
+    Georgia,
+    serif;
+  color: #551927;
+  margin: 14px 0;
+}
+.bi p {
+  font-size: 13px;
+  color: #78685e;
+  margin: 9px 0 15px;
+}
+.bi button,
+.bi-btn {
+  color: #551927;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 13px;
+}
+.bi button:disabled,
+.bi fieldset:disabled .bi-btn {
+  opacity: 0.48;
+  cursor: default;
+}
+.bi button svg,
+.bi-btn svg {
+  display: inline;
+  vertical-align: middle;
+}
+.bi-btn,
+.bi .bi-btn {
+  display: inline-flex;
+  position: relative;
+  max-width: 100%;
+  overflow: hidden;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 41px;
+  padding: 9px 16px;
+  border-radius: 6px;
+  border: 1px solid #d7cbbc;
+  background: white;
+}
+.bi .bi-btn.main,
+.bi-drop .bi-btn:first-child {
+  background: #551927;
+  color: white;
+  border-color: #551927;
+}
+.bi-card,
+.bi-steps,
+.bi-drop {
+  display: block;
+  background: white;
+  border: 1px solid #dfd4c5;
+  border-radius: 11px;
+  padding: 20px;
+  margin: 18px 0;
+  min-width: 0;
+}
+.bi-card.bi {
+  margin: 0;
+  align-self: start;
+}
+.bi dialog.bi {
+  position: fixed;
+  margin: auto;
+  width: min(94vw, 610px);
+  max-height: 88dvh;
+  overflow: auto;
+  padding: 26px;
+}
+.bi dialog::backdrop {
+  background: #29151470;
+}
+.bi-drop {
+  text-align: center;
+  padding: 48px 15px;
+  border: 1px dashed #ad865d;
+}
+.bi-drop > svg {
+  margin: auto;
+  color: #551927;
+}
+.bi-steps,
+.bi-line,
+.bi-tools,
+.bi-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.bi-steps > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #756b60;
+  font-weight: 700;
+}
+.bi-steps b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  background: #f2ede7;
+}
+.bi-steps .reached b {
+  background: #551927;
+  color: white;
+}
+.bi-steps .reached {
+  color: #551927;
+}
+.bi-tools {
+  justify-content: flex-start;
+  gap: 13px;
+}
+.bi-tools select {
+  max-width: 114px;
+}
+.bi-drop .bi-tools {
+  justify-content: center;
+}
+.bi-line {
+  margin: 12px 0;
+}
+.bi-grid,
+.bi-fields {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  margin: 16px 0;
+}
+.bi-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.bi-grid > .bi-card {
+  margin: 0;
+  text-align: left;
+  font-size: 15px;
+  padding: 16px;
+}
+.bi-grid .bi-card > b {
+  display: block;
+  margin-top: 20px;
+}
+.bi-grid .bi-card[aria-pressed="true"] {
+  border-color: #551927;
+  background: #fffaf6;
+}
+.bi-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  align-items: end;
+}
+.bi label:not(.bi-btn) {
+  display: block;
+  font-size: 13px;
+  min-width: 0;
+}
+.bi :is(input:not([type="checkbox"], [type="file"]), select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #d7cbbc;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 400;
+  padding: 10px 9px;
+  background: white;
+  margin-top: 4px;
+}
+.bi fieldset > label,
+.bi dialog > label {
+  margin: 12px 0;
+}
+.bi label input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+.bi .bi-btn:focus-within {
+  outline: 2px solid #945e29;
+}
+.bi-options {
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.bi-options label {
+  flex: 1;
+}
+.bi-pics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin: 14px 0;
+}
+.bi-pics button {
+  position: relative;
+  width: 100%;
+  font-size: 11px;
+}
+.bi-pics img {
+  width: 100%;
+  object-fit: cover;
+  aspect-ratio: 3/4;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.bi-pics svg {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  border-radius: 50%;
+  color: white;
+  background: #551927;
+  padding: 3px;
+  pointer-events: none;
+}
+.bi-pics [aria-pressed="true"] {
+  outline: 3px solid #945e29;
+  outline-offset: 1px;
+}
+.bi-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 22px 54px 1.6fr 1fr 1fr 1fr 0.75fr 28px;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid #eee6da;
+}
+.bi-row img {
+  width: 52px;
+  height: 66px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.bi-row small {
+  grid-column: 3/-1;
+  color: #9b392e;
+}
+.bi progress {
+  accent-color: #551927;
+  width: 100%;
+  display: block;
+  margin: 20px 0;
+}
+.bi .bi-note,
+.bi [role="alert"] {
+  background: #f9efdf;
+  color: #743c1f;
+  padding: 12px;
+  display: block;
+}
+@media (max-width: 1240px) {
+  .bi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 850px) {
+  .bi-row {
+    grid-template-columns: 24px 54px 1fr 1fr;
+  }
+  .bi-row label:nth-child(3) {
+    grid-column: span 2;
+  }
+  .bi-row label:nth-child(5) {
+    grid-column: span 2;
+  }
+  .bi-steps {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    font-size: 12px;
+    padding: 12px;
+  }
+  .bi-steps b {
+    width: 22px;
+    height: 22px;
+  }
+}
+@media (max-width: 640px) {
+  .bi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bi-card {
+    padding: 12px;
+  }
+  .bi-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .bi-row label {
+    flex: 1 1 90px;
+  }
+  .bi .bi-btn {
+    padding: 8px 10px;
+  }
+  .bi-tools {
+    gap: 9px;
+  }
+  .bi-steps > div {
+    gap: 5px;
+  }
+  .bi-row button {
+    padding: 8px;
+  }
+}

@@ -19,15 +19,20 @@ export default function WhatsAppOrderButton({
   const [copyFallback, setCopyFallback] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  const [checking, setChecking] = useState(false);
   const handleClick = async () => {
-    if (disabled) return;
+    if (disabled || checking) return;
     if (!validateWhatsAppNumber(getWhatsAppNumber())) {
       setShowConfigError(true);
       return;
     }
     if (onBeforeOpen) {
-      const allowed = onBeforeOpen();
-      if (allowed === false) return;
+      setChecking(true);
+      try {
+        if (await onBeforeOpen() === false) return;
+      } finally {
+        setChecking(false);
+      }
     }
     if (!message) {
       setCopyFallback(true);
@@ -50,7 +55,7 @@ export default function WhatsAppOrderButton({
       <button
         type="button"
         onClick={handleClick}
-        disabled={disabled}
+        disabled={disabled || checking}
         className={className || "inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#25D366] px-6 py-4 font-bold text-white transition hover:bg-[#1DA851] disabled:cursor-not-allowed disabled:opacity-50"}
       >
         <MessageCircle size={20} />
