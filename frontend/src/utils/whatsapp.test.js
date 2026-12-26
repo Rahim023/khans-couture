@@ -27,7 +27,17 @@ test("generates encoded WhatsApp URLs", () => {
 test("formats INR, CAD and USD estimates", () => {
   assert.equal(formatEstimatedPrice(5999, "India"), "INR 5,999.00");
   assert.equal(formatEstimatedPrice(5999, "Canada"), "CA$96.76");
-  assert.equal(formatEstimatedPrice(5999, "USA"), "US$72.57");
+  assert.equal(formatEstimatedPrice(5999, "USA"), "US$72.28");
+});
+
+test("uses the displayed USD rate in cart enquiries", () => {
+  const message = buildCartOrderMessage({
+    items: [{ id: "KC-001", title: "Suit", price: 5999, quantity: 2 }],
+    country: "USA",
+    origin: "",
+  });
+  assert.match(message, /2 × US\$72\.28 = \*US\$144\.56\*/);
+  assert.match(message, /Estimated Total: US\$144\.56/);
 });
 
 test("rounds converted unit price before calculating a line total", () => {

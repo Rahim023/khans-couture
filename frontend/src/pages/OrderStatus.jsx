@@ -5,7 +5,7 @@ import Footer from "../components/Footer";
 import { useCurrency } from "../context/CurrencyContext";
 import { motion, AnimatePresence } from "framer-motion";
 import { Package, Clock, CheckCircle, AlertCircle, Trash2, XCircle, MapPin, Calendar } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../services/api";
 import { API_BASE_URL } from "../services/api";
 
@@ -20,6 +20,7 @@ export default function OrderStatus() {
 
   const { currencySymbol, convertPrice } = useCurrency();
   const navigate = useNavigate();
+  const { orderId } = useParams();
 
   const cancellationReasons = [
     "Ordered by mistake",
@@ -53,9 +54,9 @@ export default function OrderStatus() {
           const safeHistory = Array.isArray(history) ? history : [];
           setOrders(safeHistory);
 
-          const currentOrderId = localStorage.getItem("lastOrderId");
+          const currentOrderId = orderId || localStorage.getItem("lastOrderId");
           const existingSelected = currentOrderId
-            ? safeHistory.find((entry) => entry._id === currentOrderId)
+            ? safeHistory.find((entry) => entry._id === currentOrderId || entry.orderId === currentOrderId)
             : null;
 
           const selectedOrder = existingSelected || safeHistory[0] || null;
@@ -97,7 +98,7 @@ export default function OrderStatus() {
     }
 
     fetchOrder();
-  }, []);
+  }, [orderId]);
 
   // ⭐ Cancel order in backend
   const handleCancelOrder = async () => {

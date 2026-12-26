@@ -15,6 +15,7 @@ import { useWishlist } from "../pages/WishlistContext";
 import { useCurrency } from "../context/CurrencyContext";
 import SupportChat from "./SupportChat";
 import SearchModal from "./SearchModal.jsx";
+import CountrySelect from "./CountrySelect";
 import { Announcement } from "../storefront/Announcement";
 import { collections, logo } from "../storefront/brand";
 import "../storefront/storefront.css";
@@ -33,21 +34,10 @@ export function Monogram() {
     />
   );
 }
-function Currency() {
+function Currency({ id }) {
   const { country, setCountry } = useCurrency();
   return (
-    <label className="kc-money">
-      <select
-        aria-label="Currency"
-        value={country}
-        onChange={(e) => setCountry(e.target.value)}
-      >
-        <option value="India">INR</option>
-        <option value="Canada">CAD</option>
-        <option value="USA">USD</option>
-      </select>
-      <ChevronDown size={13} />
-    </label>
+    <CountrySelect id={id} value={country} onChange={setCountry} countries={["India", "Canada", "USA"]} currency />
   );
 }
 export default function Header() {
@@ -58,8 +48,15 @@ export default function Header() {
   const { pathname } = useLocation();
   const ref = useRef(null);
   const signed = !!localStorage.getItem("token");
+  let user = null;
+  try {
+    user = JSON.parse(localStorage.getItem("user") || "null");
+  } catch {
+    user = null;
+  }
+  const isAdmin = signed && (user?.isAdmin || user?.role === "admin");
   const mobile = panel === "mobile";
-  const openMenu = mobile || panel === "collections" || panel === "account";
+  const openMenu = mobile || panel === "collections" || panel === "account" || panel === "search";
   useEffect(() => setPanel(""), [pathname]);
   useEffect(() => {
     function escape(e) {
@@ -97,7 +94,7 @@ export default function Header() {
             >
               {mobile ? <X /> : <Menu />}
             </button>
-            <button aria-label="Search" onClick={() => setPanel("search")}>
+            <button aria-label="Search" aria-expanded={panel === "search"} onClick={() => toggle("search")}>
               <Search />
             </button>
           </div>
@@ -123,8 +120,8 @@ export default function Header() {
           </Link>
           <div className="kc-tools">
             <div className="kc-desktop">
-              <Currency />
-              <button aria-label="Search" onClick={() => setPanel("search")}>
+              <Currency id="desktop-country" />
+              <button aria-label="Search" aria-expanded={panel === "search"} onClick={() => toggle("search")}>
                 <Search />
               </button>
               <button
@@ -144,7 +141,7 @@ export default function Header() {
               {total > 0 && <sup>{total}</sup>}
             </Link>
           </div>
-          {openMenu && (
+          {openMenu && panel !== "search" && (
             <div className={"kc-fly " + panel}>
               {panel !== "account" && (
                 <>
@@ -163,6 +160,7 @@ export default function Header() {
                     {signed ? "My account" : "Sign in"}
                   </Link>
                   <Link to="/orders">My orders</Link>
+                  {isAdmin && <Link to="/admin">Admin dashboard</Link>}
                   <button onClick={() => setPanel("chat")}>Chat with us</button>
                   {signed && (
                     <button
@@ -175,14 +173,14 @@ export default function Header() {
                       Sign out
                     </button>
                   )}
-                  {mobile && <Currency />}
+                  {mobile && <Currency id="mobile-country" />}
                 </>
               )}
             </div>
           )}
+          {panel === "search" && <SearchModal onClose={() => setPanel("")} />}
         </nav>
       </header>
-      {panel === "search" && <SearchModal onClose={() => setPanel("")} />}
       {panel === "chat" && <SupportChat onClose={() => setPanel("")} />}
     </>
   );

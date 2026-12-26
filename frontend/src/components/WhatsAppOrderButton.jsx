@@ -25,13 +25,13 @@ export default function WhatsAppOrderButton({
       setShowConfigError(true);
       return;
     }
-    if (!message) {
-      setCopyFallback(true);
-      return;
-    }
     if (onBeforeOpen) {
       const allowed = onBeforeOpen();
       if (allowed === false) return;
+    }
+    if (!message) {
+      setCopyFallback(true);
+      return;
     }
     openWhatsApp(message);
   };

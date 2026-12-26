@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Header from "../components/Header";
 import { api } from "../services/api";
+import CountrySelect from "../components/CountrySelect";
 
 const EMAIL_PATTERN = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 const HERO_IMAGE = "https://res.cloudinary.com/divypkla0/image/upload/v1780204546/lhnga_lurrsq.jpg";
@@ -173,8 +174,10 @@ export default function Signup() {
     <div>
       <label className="mb-2 block text-[11px] font-bold uppercase tracking-[1.5px] text-[#590f0f]/70">{label}</label>
       <div className="relative">
-        {Icon && <Icon className="absolute left-4 top-1/2 -translate-y-1/2 text-[#590f0f]/40" size={17} />}
-        {options ? (
+        {Icon && name !== "country" && <Icon className="absolute left-4 top-1/2 -translate-y-1/2 text-[#590f0f]/40" size={17} />}
+        {options && name === "country" ? (
+          <CountrySelect id="signup-country" value={formData.country} countries={options} invalid={!!errors.country} onChange={(country) => handleChange({ target: { name: "country", value: country } })} />
+        ) : options ? (
           <select
             name={name}
             value={formData[name]}

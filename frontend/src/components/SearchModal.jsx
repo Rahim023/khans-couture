@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { catalogue } from "../storefront/catalogue";
 
 export default function SearchModal({ onClose }) {
@@ -9,8 +9,7 @@ export default function SearchModal({ onClose }) {
   const [items, setItems] = useState([]);
   const [status, setStatus] = useState("Loading…");
   useEffect(() => {
-    const dialog = ref.current;
-    dialog.showModal();
+    ref.current?.focus();
     const controller = new AbortController();
     async function load() {
       try {
@@ -27,7 +26,6 @@ export default function SearchModal({ onClose }) {
     load();
     return () => {
       controller.abort();
-      dialog.close();
     };
   }, []);
   const needle = query.trim().toLowerCase();
@@ -41,30 +39,23 @@ export default function SearchModal({ onClose }) {
       )
     : [];
   return (
-    <dialog
-      aria-label="Search products"
-      ref={ref}
-      onCancel={onClose}
-      className="kc-search"
-    >
-      <div className="flex items-center justify-between">
-        <h2>Search products</h2>
-        <button aria-label="Close search" onClick={onClose}>
-          <X />
-        </button>
-      </div>
+    <div className="kc-search" role="search" aria-label="Search products">
+      <div className="kc-search-field">
+      <Search size={20} aria-hidden="true" />
       <input
-        autoFocus
+        ref={ref}
         type="search"
         placeholder="Search by name, category or code"
         aria-label="Search products"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      <p role="status">
+      <button type="button" aria-label="Close search" onClick={onClose}><X size={20} /></button>
+      </div>
+      {(status || needle) && <div className="kc-search-results"><p role="status">
         {status || (needle && !matches.length ? "No results found." : "")}
       </p>
-      {matches.map((p) => (
+      {matches.slice(0, 8).map((p) => (
         <Link
           key={p._id}
           onClick={onClose}
@@ -72,7 +63,7 @@ export default function SearchModal({ onClose }) {
         >
           {p.isDemo && "Demo · "}{p.title || p.name}
         </Link>
-      ))}
-    </dialog>
+      ))}</div>}
+    </div>
   );
 }

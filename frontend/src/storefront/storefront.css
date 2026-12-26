@@ -133,29 +133,53 @@
 .kc-more:hover {
   color: var(--gold);
 }
-dialog.kc-search {
-  width: min(92%, 540px);
-  padding: 28px;
-  max-height: 78dvh;
-  border: 0;
+.kc-search {
+  position: absolute;
+  z-index: 3;
+  right: 4%;
+  top: 100%;
+  width: min(520px, 92vw);
+  padding: 14px;
+  background: var(--paper);
+  box-shadow: 0 16px 35px #33121c24;
+  transform-origin: right top;
+  animation: kc-search-expand .25s ease-out both;
 }
-.kc-search::backdrop {
-  background: #270c1680;
+@keyframes kc-search-expand {
+  from { opacity: 0; transform: scaleX(.35); }
+  to { opacity: 1; transform: scaleX(1); }
 }
-.kc-search h2 {
-  font: 500 30px var(--title);
+.kc-search-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  background: white;
+  border: 1px solid #dccbb8;
 }
 .kc-search input {
   width: 100%;
-  padding: 12px;
+  min-width: 0;
+  padding: 14px 0;
   background: white;
-  margin: 14px 0;
-  border: 1px solid #dccbb8;
+  outline: none;
+}
+.kc-search-results {
+  max-height: min(50dvh, 360px);
+  overflow: auto;
+  padding: 4px 8px;
+}
+.kc-search-results p {
+  color: #806b5e;
+  font-size: 13px;
 }
 .kc-search a {
   display: block;
   padding: 10px;
   border-bottom: 1px solid #dccbb8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kc-search { animation: none; }
 }
 .kc-home {
   text-align: center;

@@ -167,8 +167,7 @@ export const CartProvider = ({ children }) => {
         else guest.push(guestItem);
         saveGuestCart(guest);
         setCart(guest.map(normalizeItem));
-        setShowLoginModal(true);
-        return false; // return false so UI can also prompt login if needed
+        return true;
       } catch (e) {
         console.error("Guest cart save failed:", e);
         return false;
@@ -203,10 +202,19 @@ export const CartProvider = ({ children }) => {
   const removeFromCart = async (id, size, colour) => {
     const token = localStorage.getItem("token");
     if (!isValidToken(token)) {
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
-      setShowLoginModal(true);
-      return false;
+      try {
+        const next = getGuestCart().filter((item) => !(
+          resolveProductId(item) === String(id) &&
+          String(item.size || "") === String(size || "") &&
+          String(item.colour || item.color || "") === String(colour || "")
+        ));
+        saveGuestCart(next);
+        setCart(next.map(normalizeItem));
+        return true;
+      } catch (error) {
+        console.error("Guest cart remove failed:", error);
+        return false;
+      }
     }
 
     try {
@@ -235,10 +243,14 @@ export const CartProvider = ({ children }) => {
   const clearCart = async () => {
     const token = localStorage.getItem("token");
     if (!isValidToken(token)) {
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
-      setShowLoginModal(true);
-      return false;
+      try {
+        clearGuestCart();
+        setCart([]);
+        return true;
+      } catch (error) {
+        console.error("Guest cart clear failed:", error);
+        return false;
+      }
     }
 
     try {
@@ -251,9 +263,28 @@ export const CartProvider = ({ children }) => {
     }
   };
 
+  const updateGuestQuantity = (id, size, colour, quantity) => {
+    if (isValidToken(localStorage.getItem("token")) || !Number.isSafeInteger(quantity) || quantity < 1) return false;
+    try {
+      const next = getGuestCart().map((item) =>
+        resolveProductId(item) === String(id) &&
+        String(item.size || "") === String(size || "") &&
+        String(item.colour || item.color || "") === String(colour || "")
+          ? { ...item, quantity }
+          : item
+      );
+      saveGuestCart(next);
+      setCart(next.map(normalizeItem));
+      return true;
+    } catch (error) {
+      console.error("Guest cart quantity update failed:", error);
+      return false;
+    }
+  };
+
   return (
     <CartContext.Provider
-      value={{ cart, addToCart, removeFromCart, clearCart, showLoginModal, setShowLoginModal }}
+      value={{ cart, addToCart, removeFromCart, clearCart, updateGuestQuantity, showLoginModal, setShowLoginModal }}
     >
       {children}
     </CartContext.Provider>

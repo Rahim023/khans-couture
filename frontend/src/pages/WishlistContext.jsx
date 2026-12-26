@@ -135,11 +135,12 @@ export const WishlistProvider = ({ children }) => {
     if (!token) {
       try {
         const guest = getGuestWishlist();
-        guest.push({ productId: String(productId), title: product.title, img: product.img, price: product.price });
+        if (!guest.some((item) => resolveId(item) === String(productId))) {
+          guest.push({ ...product, productId: String(productId) });
+        }
         saveGuestWishlist(guest);
         setWishlist((guest || []).map(normalize));
-        setShowLoginModal(true);
-        return false;
+        return true;
       } catch (e) {
         console.error("Guest wishlist save failed:", e);
         return false;
@@ -168,8 +169,7 @@ export const WishlistProvider = ({ children }) => {
         const guest = getGuestWishlist().filter((g) => (g.productId || g.id || g._id) !== String(id));
         saveGuestWishlist(guest);
         setWishlist((guest || []).map(normalize));
-        setShowLoginModal(true);
-        return false;
+        return true;
       } catch (e) {
         console.error("Guest wishlist remove failed:", e);
         return false;

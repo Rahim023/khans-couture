@@ -4,10 +4,10 @@ const CurrencyContext = createContext();
 
 export function CurrencyProvider({ children }) {
   const [country, setCountry] = useState(
-    localStorage.getItem("country") || "Canada"
+    localStorage.getItem("country") || "India"
   );
 
-  const [currency, setCurrency] = useState("CAD");
+  const currency = { India: "INR", Canada: "CAD", USA: "USD" }[country] || "INR";
 
   // Conversion rates (INR → TARGET)
   const rates = {
@@ -24,10 +24,6 @@ export function CurrencyProvider({ children }) {
   };
 
   useEffect(() => {
-    if (country === "Canada") setCurrency("CAD");
-    else if (country === "USA") setCurrency("USD");
-    else if (country === "India") setCurrency("INR");
-
     localStorage.setItem("country", country);
   }, [country]);
 

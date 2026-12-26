@@ -1,0 +1,69 @@
+.kc-country {
+  position: relative;
+}
+.kc-country-trigger,
+.kc-country-options button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+}
+.kc-country-trigger {
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid #e5dac8;
+  background: white;
+  font-size: 13px;
+}
+.kc-country-trigger span {
+  flex: 1;
+}
+.kc-country-currency .kc-country-trigger {
+  min-height: auto;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  white-space: nowrap;
+}
+.kc-country-trigger[aria-invalid="true"] {
+  border-color: #ef4444;
+}
+.kc-country-flag {
+  width: 20px;
+  height: 14px;
+  flex: none;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px #39251f20;
+}
+.kc-country-options {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 5px);
+  left: 0;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(280px, 85vw);
+  max-height: 300px;
+  overflow: auto;
+  padding: 6px;
+  background: #fcf8f1;
+  border: 1px solid #e5dac8;
+  box-shadow: 0 12px 30px #33121c24;
+}
+.kc-country-options button {
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.kc-country-currency .kc-country-options {
+  left: auto;
+  right: 0;
+}
+.kc-country-options button:hover,
+.kc-country-options button[aria-pressed="true"] {
+  background: #f0e5d9;
+}
+.kc-country :focus-visible {
+  outline: 2px solid #945e29;
+  outline-offset: 2px;
+}

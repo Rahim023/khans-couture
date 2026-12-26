@@ -34,8 +34,8 @@ const inrToMinorUnits = (priceINR, country = "India") => {
   const numericPrice = Number(priceINR || 0);
   if (!Number.isFinite(numericPrice)) return 0;
   let converted;
-  if (country === "Canada") converted = numericPrice / 62;
-  else if (country === "USA") converted = numericPrice * 0.75 / 62;
+  if (country === "Canada") converted = numericPrice * Number(import.meta.env?.VITE_CAD_PER_INR || 1 / 62);
+  else if (country === "USA") converted = numericPrice * Number(import.meta.env?.VITE_USD_PER_INR || 1 / 83);
   else converted = numericPrice;
   return Math.round(converted * 100);
 };
