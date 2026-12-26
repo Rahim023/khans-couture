@@ -5,7 +5,9 @@ import Product from "../models/Products.js";
 import User from "../models/User.js";
 import CustomOrder from "../models/CustomOrder.js";
 import { nextCustomerId, nextOrderId } from "../services/idService.js";
-import { uploadImages } from "../services/imageUpload.js";
+import {mode,withStock} from "../services/inventory.js";
+import {fields} from "../services/productFields.js";
+import { uploadImageDetails } from "../services/imageUpload.js";
 
 const cleanText = (value) => String(value ?? "").trim();
 
@@ -41,8 +43,10 @@ export const getAdminOrders = async (req, res) => {
 };
 
 export const getAdminProducts = async (req, res) => {
-  const products = await Product.find().sort({ createdAt: -1 });
-  res.json(products);
+  try {
+    const products = await Product.find().sort({ createdAt: -1 }).lean();
+    res.json(await withStock(products,true));
+  } catch { res.status(503).json({message:"Cannot load product inventory."}); }
 };
 
 export const getAdminCustomOrders = async (req, res) => {
@@ -72,91 +76,53 @@ export const deleteAdminUser = async (req, res) => {
   res.json({ success: true });
 };
 
-export const createAdminProduct = async (req, res) => {
-  try {
-    const { title, category, price, stock, description, section, trending } = req.body;
-    if (!cleanText(title) || !cleanText(category) || Number(price) < 0) {
-      return res.status(400).json({ message: "Title, category, and a valid price are required" });
-    }
-    if (!req.file) return res.status(400).json({ message: "Please upload a product photo" });
-    const [imageUrl] = await uploadImages([req.file], "khans_couture/products");
-    const product = await Product.create({
-      _id: cleanText(req.body.id) || crypto.randomUUID(),
-      productCode: cleanText(req.body.productCode),
-      slug: cleanText(req.body.slug),
-      title: cleanText(title),
-      category: cleanText(category),
-      description: cleanText(description),
-      img: imageUrl,
-      images: [{
-        url: imageUrl,
-        publicId: "",
-        type: "other",
-        alt: cleanText(title),
-        isPrimary: true,
-        displayOrder: 0,
-      }],
-      price: Number(price),
-      stock: Math.max(0, Number(stock || 0)),
-      rating: Math.max(0, Number(req.body.rating || 0)),
-      trending: Boolean(trending),
-      merchandising: { isFeatured: Boolean(trending) },
-      status: ["draft", "published", "archived"].includes(req.body.status) ? req.body.status : "published",
-      schemaVersion: 2,
-      section: ["kurti", "wedding", "signature", "discover"].includes(section) ? section : "discover",
-      sections: Array.isArray(req.body.sections) ? req.body.sections : [],
-      Men: Boolean(req.body.Men),
-      Women: Boolean(req.body.Women),
-      Wedding: Boolean(req.body.Wedding),
-      Signature: Boolean(req.body.Signature),
-      Discover: Boolean(req.body.Discover),
-      Western: Boolean(req.body.Western),
-      Indian: Boolean(req.body.Indian),
-      kurti: Boolean(req.body.kurti),
-    });
-    res.status(201).json(product);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
+
+async function productPhoto(file,title){
+ const [image]=await uploadImageDetails([file],"khans_couture/products");
+ return {...image,type:"front",alt:title,isPrimary:true,displayOrder:0};
+}
+export const createAdminProduct=async(req,res)=>{
+ try{
+  const data=fields(req.body,true);
+  if(!req.file)throw Error("Please upload a product photo");
+  if(mode()==="postgres"&&data.stock)throw Error("Set opening balances in Inventory");
+  const id=crypto.randomUUID();
+  const product=new Product({...data,_id:id,productCode:data.productCode||id,
+   status:data.status||"draft",schemaVersion:2,merchandising:{isFeatured:!!data.trending}});
+  await product.validate();
+  const photo=await productPhoto(req.file,product.title);
+  product.img=photo.url;product.images=[photo];
+  await product.save();
+  res.status(201).json(product);
+ }catch(e){res.status(400).json({message:e.message})}
+};
+export const updateAdminProduct=async(req,res)=>{
+ try{
+  const updates=fields(req.body);
+  if(mode()==="postgres"&&updates.stock!==undefined)throw Error("Change stock in Inventory");
+  const current=await Product.findById(req.params.id).lean();
+  if(current?.isDemo)return res.status(409).json({message:"Preview products are read-only. Create a real product separately."});
+  if(!current)return res.status(404).json({message:"Product not found"});
+  if(mode()!=="mongo"&&["productCode","sellingUnit","fulfillmentType","pricingType"].some(k=>k in updates&&updates[k]!==current[k]))throw Error("Reference fields are locked during inventory management");
+  if(updates.trending!==undefined)updates["merchandising.isFeatured"]=updates.trending;
+  if(req.file){
+   const photo=await productPhoto(req.file,updates.title||current.title);
+   updates.img=photo.url;
+   const images=current.images||[];
+   const primary=Math.max(0,images.findIndex(i=>i.isPrimary));
+   updates.images=[photo,...images.filter((_,i)=>i!==primary).map((img,i)=>({...img,isPrimary:false,displayOrder:i+1}))];
   }
+  const product=await Product.findByIdAndUpdate(req.params.id,{$set:updates},{new:true,runValidators:true});
+  res.json(product);
+ }catch(e){res.status(400).json({message:e.message})}
 };
-
-export const updateAdminProduct = async (req, res) => {
-  try {
-    const updates = { ...req.body };
-    delete updates._id;
-    delete updates.id;
-    delete updates.img;
-    if (req.file) {
-      const [imageUrl] = await uploadImages([req.file], "khans_couture/products");
-      updates.img = imageUrl;
-      updates.images = [{
-        url: imageUrl,
-        publicId: "",
-        type: "other",
-        alt: cleanText(updates.title || ""),
-        isPrimary: true,
-        displayOrder: 0,
-      }];
-    }
-    if (updates.price !== undefined) updates.price = Number(updates.price);
-    if (updates.stock !== undefined) updates.stock = Math.max(0, Number(updates.stock));
-    if (updates.trending !== undefined && updates.merchandising === undefined) {
-      updates.merchandising = { isFeatured: Boolean(updates.trending) };
-    }
-    const product = await Product.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
-    if (!product) return res.status(404).json({ message: "Product not found" });
-    res.json(product);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
+export const deleteAdminProduct=async(req,res)=>{
+ try{
+  const product=await Product.findOneAndUpdate({_id:req.params.id,isDemo:{$ne:true}},{$set:{status:"archived"}},{new:true});
+  if(!product)return res.status(404).json({message:"Product not found"});
+  res.json({success:true});
+ }catch{res.status(500).json({message:"Unable to archive product."})}
 };
-
-export const deleteAdminProduct = async (req, res) => {
-  const product = await Product.findByIdAndDelete(req.params.id);
-  if (!product) return res.status(404).json({ message: "Product not found" });
-  res.json({ success: true });
-};
-
 export const updateAdminOrder = async (req, res) => {
   const allowed = ["Ordered", "Processing", "Shipped", "Delivered"];
   const status = cleanText(req.body.status);

@@ -20,7 +20,7 @@ export default function ProductCardV2({ product, variant = "standard" }) {
       <div className="kc-product-copy">
         <div>
           <p className="kc-product-category">{product.category || ""}</p>
-          <h3>{product.title || "Untitled piece"}</h3>
+          <h3>{product.isDemo && "Demo · "}{product.title || "Untitled piece"}</h3>
         </div>
         <button type="button" className="kc-product-view" onClick={open} aria-label={`View ${product.title}`}><Eye size={16} /> View</button>
       </div>

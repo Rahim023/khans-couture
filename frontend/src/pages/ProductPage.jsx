@@ -19,6 +19,7 @@ export default function ProductPage() {
   const { id } = useParams(); 
   const navigate = useNavigate();
   const [product, setProduct] = useState(null);
+  const [loadError,setLoadError]=useState("");
   const [mainImage, setMainImage] = useState("");
   const [selectedSize, setSelectedSize] = useState("");
   const [selectedColour, setSelectedColour] = useState("");
@@ -36,6 +37,7 @@ export default function ProductPage() {
   const [redirectTo, setRedirectTo] = useState("/");
 
   useEffect(() => {
+    let active=true; setProduct(null);setQty(1);setLoadError("");
     async function loadProduct() {
       try {
         // First try to fetch from products endpoint
@@ -43,7 +45,8 @@ export default function ProductPage() {
         try {
           const res = await api.get(`/products/${encodeURIComponent(id)}`);
           data = res.data;
-        } catch {
+        } catch (error) {
+          if(error.response?.status!==404)throw error;
           const res = await api.get(`/signatures/${encodeURIComponent(id)}`);
           data = res.data;
         }
@@ -53,16 +56,19 @@ export default function ProductPage() {
           return;
         }
 
+        if(!active)return;
         setProduct(data);
         setMainImage(data.img);
         setSelectedSize("");
         setSelectedColour(data.colours?.[0] || data.colors?.[0] || "");
       } catch (err) {
-        console.error("Error loading product", err);
+        if(active)setLoadError("This piece is currently unavailable. Please try again later.");
       }
     }
     loadProduct();
+    return ()=>{active=false};
   }, [id]);
+  if(loadError)return <><Header/><p className="p-12 text-center" role="alert">{loadError}</p></>;
 
   if (!product)
     return (
@@ -80,8 +86,11 @@ export default function ProductPage() {
 const isUnstitched = ["unstitched", "discover"].includes(String(product.section || product.category || "").toLowerCase());
 const sizeOptions = Array.isArray(product.sizes) ? product.sizes : [];
 const colourOptions = Array.isArray(product.colours) ? product.colours : Array.isArray(product.colors) ? product.colors : [];
-const sizeRequired = !isUnstitched && sizeOptions.length > 0;
-const available = Number(product.stock) > 0;
+const tracked=product.inventoryMode==="postgres";
+const sizeRequired=(tracked||!isUnstitched)&&sizeOptions.length>0;
+const variant=tracked?product.variants.find(v=>v.colour===selectedColour&&v.size===selectedSize):null;
+const stock=tracked?product.variants.filter(v=>v.colour===selectedColour&&(!selectedSize||v.size===selectedSize)).reduce((sum,v)=>sum+v.stock,0):Number(product.stock);
+const available=stock>0;
 
 const handleAddToCart = async () => {
   if (!available) {
@@ -98,7 +107,7 @@ const handleAddToCart = async () => {
     setShowPopup(true);
     return;
   }
-  if (!Number.isInteger(qty) || qty < 1) {
+  if (!Number.isInteger(qty) || qty < 1 || qty > stock) {
     setPopupMessage("Please select a valid quantity.");
     setPopupTitle("Quantity required");
     setRedirectTo("");
@@ -114,12 +123,13 @@ const handleAddToCart = async () => {
     quantity: qty,
     size: selectedSize,
     colour: selectedColour,
-    sku: product.sku || product.skuCode || product.productCode || product.code || "",
+    sku: variant?.sku || product.sku || product.skuCode || product.productCode || product.code || "",
     requiresSize: sizeRequired,
   });
 
   if (!result) {
     if (!localStorage.getItem("token")) setShowLoginModal(true);
+    else {setPopupTitle("Unable to add");setPopupMessage("Check the quantity already in your bag and try again.");setRedirectTo("");setShowPopup(true)}
     return;
   }
 
@@ -160,7 +170,7 @@ const validateOrderOptions = () => {
     setShowPopup(true);
     return false;
   }
-  if (!Number.isInteger(qty) || qty < 1) {
+  if (!Number.isInteger(qty) || qty < 1 || qty > stock) {
     setPopupMessage("Please select a valid quantity.");
     setPopupTitle("Quantity required");
     setRedirectTo("");
@@ -207,7 +217,7 @@ function validateOrderOptionsForMessage() {
   return available
     && (!sizeRequired || Boolean(selectedSize))
     && Number.isInteger(qty)
-    && qty >= 1;
+    && qty >= 1 && qty <= stock;
 }
 
   // ⭐ Currency symbol based on selected country
@@ -257,6 +267,7 @@ function validateOrderOptionsForMessage() {
         >
           {/* Title */}
           <div>
+            {product.isDemo && <p className="font-semibold text-amber-800">Demo product · Sample stock only</p>}
             <h1 className="text-4xl md:text-5xl font-serifFancy font-bold text-brand-navy mb-2">{product.title}</h1>
             <div className="h-1 w-24 bg-gradient-to-r from-brand-gold to-brand-purple rounded-full"></div>
           </div>
@@ -293,7 +304,7 @@ function validateOrderOptionsForMessage() {
           >
             <div className="bg-white rounded-xl p-4 border border-brand-gold/20 text-center">
               <p className="text-xs text-brand-charcoal/70 mb-1">Stock</p>
-              <p className="text-2xl font-bold text-brand-navy">{product.stock}</p>
+              <p className="text-2xl font-bold text-brand-navy">{stock}</p>
             </div>
             <div className="bg-white rounded-xl p-4 border border-brand-gold/20 text-center">
               <p className="text-xs text-brand-charcoal/70 mb-1">Rating</p>
@@ -314,7 +325,7 @@ function validateOrderOptionsForMessage() {
             {sizeOptions.length > 0 && (
               <>
             <label className="text-sm font-semibold text-brand-navy mb-3 block">
-              {isUnstitched ? "Preferred Size (optional)" : "Select Size"}
+              {!sizeRequired ? "Preferred Size (optional)" : "Select Size"}
             </label>
             <div className="flex gap-3 flex-wrap">
               {sizeOptions.map((s) => (
@@ -322,7 +333,7 @@ function validateOrderOptionsForMessage() {
                   key={s}
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => setSelectedSize(s)}
+                  onClick={() => {setSelectedSize(s);setQty(1)}}
                   className={`px-5 py-3 rounded-xl font-bold transition-all duration-300 border-2 ${
                     selectedSize === s
                       ? "bg-brand-gold text-brand-navy border-brand-gold shadow-lg shadow-brand-gold/30"
@@ -345,7 +356,7 @@ function validateOrderOptionsForMessage() {
                   <button
                     key={colour}
                     type="button"
-                    onClick={() => setSelectedColour(colour)}
+                    onClick={() => {setSelectedColour(colour);setQty(1)}}
                     className={`rounded-xl border-2 px-5 py-3 font-bold transition ${
                       selectedColour === colour
                         ? "border-brand-gold bg-brand-gold text-brand-navy"
@@ -375,7 +386,7 @@ function validateOrderOptionsForMessage() {
               </button>
               <div className="px-8 py-3 bg-white rounded-full border-2 border-brand-gold text-center font-bold text-2xl text-brand-navy min-w-20">{qty}</div>
               <button
-                onClick={() => setQty((q) => q + 1)}
+                disabled={qty>=stock} onClick={() => setQty((q) => Math.min(stock,q + 1))}
                 className="px-4 py-3 rounded-full bg-brand-navy text-brand-ivory hover:bg-brand-purple transition font-bold"
               >
                 +
@@ -400,7 +411,7 @@ function validateOrderOptionsForMessage() {
               Add to Cart
             </button>
 
-            <WhatsAppOrderButton
+            <WhatsAppOrderButton disabled={!!product.isDemo}
               message={singleProductMessage}
               label="Order on WhatsApp"
               onBeforeOpen={validateOrderOptions}
@@ -422,7 +433,7 @@ function validateOrderOptionsForMessage() {
                 <div className="rounded-2xl border-2 border-red-200 bg-red-50 px-5 py-4 text-center text-lg font-bold text-red-700">
                   Out of Stock
                 </div>
-                <WhatsAppOrderButton
+                <WhatsAppOrderButton disabled={!!product.isDemo}
                   message={specialRequestMessage}
                   label="Request on Demand"
                   className="flex w-full items-center justify-center gap-2 rounded-full bg-brand-gold px-6 py-4 font-bold text-brand-navy hover:shadow-lg"

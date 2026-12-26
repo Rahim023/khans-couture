@@ -1,3 +1,4 @@
+import {hasDemo} from "../storefront/demo";
 // src/pages/Wishlist.jsx
 import React from "react";
 import Header from "../components/Header";
@@ -224,7 +225,7 @@ export default function Wishlist() {
                       transition={{ delay: 0.1 }}
                       className="text-lg font-bold text-brand-navy line-clamp-2 mb-2"
                     >
-                      {item.title}
+                      {hasDemo([item]) && "Demo · "}{item.title}
                     </motion.h3>
 
                     <motion.p

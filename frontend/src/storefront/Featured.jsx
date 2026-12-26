@@ -60,7 +60,7 @@ function Piece({ product }) {
             <ImageOff aria-label="Image unavailable" />
           )}
         </div>
-        <h3>{product.title || product.name}</h3>
+        <h3>{product.isDemo && "Demo · "}{product.title || product.name}</h3>
         {product.price != null
           ? new Intl.NumberFormat("en-IN", {
               style: "currency",
@@ -95,7 +95,6 @@ export function useCatalogue() {
             rows.filter(
               (p) =>
                 p._id &&
-                !p.isDemo &&
                 !["draft", "archived"].includes(p.status) &&
                 p.salesChannels?.online !== false,
             ),

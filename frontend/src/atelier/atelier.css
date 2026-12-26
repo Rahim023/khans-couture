@@ -1,0 +1,974 @@
+.at {
+  --w: #551927;
+  --p: #fcf8f1;
+  --d: #d9cdbd;
+  --i: #39251f;
+  --g: #945e29;
+  --s: "Cormorant Garamond", Georgia, serif;
+  --pad: 4.45vw;
+  color: var(--i);
+  font:
+    400 15px/1.55 Manrope,
+    sans-serif;
+  background: white;
+  min-height: 100vh;
+  accent-color: var(--w);
+}
+.at * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.at :is(h1, h2, h3, em) {
+  font: 500 42px/1.1 var(--s);
+  color: var(--w);
+  letter-spacing: 0;
+  margin: 0;
+}
+.at h1 {
+  font-size: clamp(44px, 5vw, 68px);
+}
+.at h3 {
+  font-size: 25px;
+}
+.at em {
+  display: block;
+  font-style: italic;
+  font-size: 25px;
+}
+.at a {
+  text-decoration: none;
+  color: inherit;
+}
+.at button {
+  cursor: pointer;
+}
+.at button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.at :focus-visible {
+  outline: 2px solid var(--g);
+  outline-offset: 3px;
+}
+.at svg {
+  stroke-width: 1.55;
+  flex: none;
+}
+.at .at-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 13px 27px;
+  min-height: 48px;
+  background: var(--w);
+  border: 1px solid var(--w);
+  font:
+    700 14px/1.35 Manrope,
+    sans-serif;
+  color: white;
+  text-align: center;
+  border-radius: 0;
+}
+.at .at-btn.line,
+.at .at-btn.white {
+  color: var(--w);
+  background: transparent;
+}
+.at .at-btn.white {
+  color: white;
+  border-color: white;
+}
+.at .at-btn.ivory {
+  color: var(--w);
+  background: var(--p);
+  border-color: var(--p);
+}
+.at .at-btn:hover {
+  background: #75424a;
+  color: white;
+}
+.at-actions,
+.at-next,
+.at-row,
+.at-tools,
+.at-tools > *,
+.at-pages div,
+.at-chips,
+.at-link,
+.at-selected {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.at-next,
+.at-row {
+  justify-content: space-between;
+}
+.at-actions {
+  margin-top: 34px;
+}
+.at-tag {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--g);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.at-ceremony,
+.at-intro,
+.at-order,
+.at-explore,
+.at-grid,
+.at-pages {
+  text-align: center;
+}
+.at-ceremony {
+  min-height: clamp(535px, 40vw, 810px);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  color: white;
+  background:
+    linear-gradient(90deg, #240e0833, #240e08a8 48%, #240e080a),
+    url(/kc/ceremony.webp) center / cover;
+}
+.at-ceremony :is(h1, em, .at-tag) {
+  color: inherit;
+}
+.at-ceremony h1 {
+  font-size: clamp(48px, 6vw, 100px);
+  margin: 18px 0;
+}
+.at-ceremony em {
+  font-size: 34px;
+}
+.at-ceremony p {
+  margin: 20px auto 5px;
+}
+.at-consult {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3vw;
+  padding: 25px var(--pad);
+  background: var(--p);
+}
+.at-consult img {
+  width: 16vw;
+  height: 146px;
+  object-fit: cover;
+}
+.at-consult div {
+  flex: 1;
+}
+.at-consult p {
+  margin-top: 14px;
+}
+.at .at-explore {
+  margin: 56px 0 35px;
+  font-size: 52px;
+}
+.at-intro {
+  padding: 22px var(--pad) 44px;
+}
+.at-intro > div:first-child {
+  text-align: left;
+  font-size: 12px;
+  margin-bottom: 22px;
+}
+.at-intro h1 {
+  margin: 14px auto 19px;
+}
+.at-intro p {
+  font-size: 17px;
+  color: #78685e;
+}
+.at-gridwrap {
+  margin: 0 var(--pad);
+  scroll-margin-top: 148px;
+  min-height: 350px;
+}
+.at-tools {
+  gap: 36px;
+  border-block: 1px solid var(--d);
+  height: 64px;
+  position: relative;
+  margin-bottom: 28px;
+}
+.at-tools > * {
+  gap: 9px;
+  position: relative;
+}
+.at-tools > button:first-child {
+  margin-right: auto;
+}
+.at-tools span {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.at-tools svg,
+.at-link svg {
+  width: 19px;
+}
+.at-tools select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.at-tools label:focus-within {
+  outline: 2px solid var(--w);
+}
+.at-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 38px 1.55vw;
+  margin-bottom: 48px;
+}
+.at-grid h3 {
+  margin: 14px 0 7px;
+  overflow-wrap: anywhere;
+}
+.at-grid article > button {
+  font-size: 14px;
+}
+.at-photo {
+  position: relative;
+  aspect-ratio: 1/1.265;
+  overflow: hidden;
+  background: var(--p);
+  touch-action: pan-y pinch-zoom;
+}
+.at-photo > button:first-child,
+.at-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.at img.at-missing {
+  object-fit: contain;
+  padding: 25%;
+  background: var(--p);
+}
+.at-heart,
+.at-left,
+.at-right,
+.at-eye,
+.at-close {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  top: 12px;
+  right: 12px;
+  background: #fffdf9ef;
+  border-radius: 50%;
+  color: var(--w);
+}
+.at-left,
+.at-right {
+  top: 48%;
+}
+.at-left {
+  left: 12px;
+}
+.at-eye {
+  inset: auto 12px 12px;
+  width: calc(100% - 24px);
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  font-size: 13px;
+  border-radius: 0;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.at-photo:hover .at-eye,
+.at-eye:focus-visible {
+  opacity: 1;
+}
+.at-pages {
+  padding: 26px 0 48px;
+  border-top: 1px solid var(--d);
+  font-size: 13px;
+}
+.at-pages div {
+  margin-top: 18px;
+  gap: 8px;
+}
+.at-pages button {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+}
+.at-pages button[aria-current],
+.at-chips button[aria-pressed="true"] {
+  background: var(--w);
+  color: white;
+}
+.at-foot {
+  padding: 34px var(--pad) 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--p);
+  border-top: 1px solid var(--d);
+  gap: 24px;
+  font-size: 13px;
+}
+.at-foot div a {
+  font: 500 21px var(--s);
+  letter-spacing: 3px;
+  color: var(--w);
+}
+.at-foot p {
+  margin-top: 12px;
+}
+.at-foot nav {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px 3vw;
+}
+.at-foot small {
+  width: 100%;
+  border-top: 1px solid var(--d);
+  padding-top: 19px;
+}
+.at-dialog {
+  color: inherit;
+  background: white;
+  margin: auto;
+  padding: 0;
+  width: min(94vw, 600px);
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+}
+.at-dialog::backdrop {
+  background: #21151080;
+}
+.at-dialog > div {
+  padding: 42px 34px;
+  position: relative;
+}
+.at-close {
+  top: 7px;
+  right: 8px;
+  z-index: 1;
+}
+.at-dialog h2 {
+  margin-bottom: 26px;
+}
+.at .at-under {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: var(--w);
+}
+.at-drawer {
+  margin: 0 auto 0 0;
+  width: min(100vw, 490px);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+}
+.at-drawer > div {
+  min-height: 100%;
+  padding-bottom: 0;
+}
+.at-drawer .at-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 18px 0;
+  background: white;
+}
+.at-dialog .at-btn {
+  width: 100%;
+  margin: 9px 0;
+}
+.at-dialog section {
+  position: relative;
+  display: grid;
+  gap: 13px;
+  align-content: center;
+  padding: 28px 0;
+}
+.at-quick {
+  width: min(94vw, 1040px);
+}
+.at-quick > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+}
+.at-quick h2 {
+  margin: 0;
+}
+.at-quick .at-heart {
+  top: 6px;
+  right: 0;
+}
+.at-quick hr {
+  border-color: var(--d);
+  margin: 12px 0;
+}
+.at-chips {
+  flex-wrap: wrap;
+  justify-content: start;
+  gap: 9px;
+  margin-bottom: 18px;
+}
+.at-chips button {
+  border: 1px solid var(--d);
+  padding: 9px 16px;
+  font-size: 13px;
+}
+.at details {
+  border-top: 1px solid var(--d);
+  padding: 17px 0;
+}
+.at summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: bold;
+}
+.at-guide {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 13px;
+  margin: 20px 0;
+}
+.at-guide img {
+  width: 36%;
+}
+.at-guide p {
+  margin-bottom: 10px;
+}
+.at table {
+  width: 100%;
+  text-align: center;
+  margin: 16px 0;
+  font-size: 13px;
+}
+.at :is(td, th) {
+  padding: 9px;
+  border-bottom: 1px solid var(--d);
+}
+.at-order {
+  padding: 38px 0 72px;
+}
+.at-order h1 {
+  font-size: 56px;
+  margin-bottom: 11px;
+}
+.at-order > em {
+  color: #78685e;
+}
+.at-order ol {
+  display: flex;
+  justify-content: center;
+  margin: 40px auto 52px;
+  max-width: 1068px;
+}
+.at-order li {
+  flex: 1;
+  position: relative;
+}
+.at-order ol button {
+  opacity: 1;
+  font-size: 14px;
+}
+.at-order ol b {
+  display: grid;
+  place-items: center;
+  margin: 0 auto 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--d);
+  background: white;
+  position: relative;
+  z-index: 1;
+}
+.at-order li:not(:last-child):after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 15px;
+  height: 2px;
+  width: 100%;
+  background: var(--d);
+}
+.at-order li.done:after,
+.at-order li.done b,
+.at-order li[aria-current] b {
+  background: var(--w);
+  color: white;
+  border-color: var(--w);
+}
+.at-order li[aria-current] {
+  font-weight: 700;
+  color: var(--w);
+}
+.at-mobile {
+  display: none;
+}
+.at-columns {
+  width: min(81%, 1180px);
+  margin: auto;
+  display: grid;
+  grid-template-columns: 38% 55%;
+  justify-content: space-between;
+  text-align: left;
+  align-items: start;
+}
+.at-columns aside {
+  position: sticky;
+  top: 150px;
+}
+.at-columns aside img {
+  width: 100%;
+  height: min(535px, 56vh);
+  object-fit: cover;
+  margin-bottom: 26px;
+}
+.at-columns aside em {
+  margin-top: 16px;
+}
+.at-columns form {
+  display: grid;
+  gap: 21px;
+  font-size: 14px;
+}
+.at-columns form p,
+.at small {
+  color: #75645c;
+}
+.at-columns .at-ceremony p {
+  color: white;
+}
+.at-pair,
+.at-parts,
+.at-fabrics {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px 16px;
+}
+.at-drawer .at-pair {
+  margin: 16px 0 22px;
+}
+.at :is(form, .at-dialog) label {
+  display: block;
+  font-weight: 600;
+  font-size: 13px;
+}
+.at
+  :is(form, .at-dialog)
+  :is(
+    input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"]),
+    select
+  ) {
+  display: block;
+  border: 1px solid var(--d);
+  border-radius: 0;
+  height: 48px;
+  width: 100%;
+  background: #fffdf9;
+  padding: 0 13px;
+  font-weight: 400;
+  font-size: 14px;
+  margin-top: 8px;
+}
+.at input:is([type="radio"], [type="checkbox"]) {
+  width: 17px;
+  height: 17px;
+  vertical-align: middle;
+  margin-right: 7px;
+}
+.at-next {
+  padding-top: 24px;
+  border-top: 1px solid var(--d);
+  margin-top: 11px;
+}
+.at-next .at-btn:last-child {
+  margin-left: auto;
+  min-width: 46%;
+}
+.at-link {
+  justify-content: start;
+  gap: 10px;
+  color: var(--w);
+  font-weight: 700;
+}
+.at-options {
+  display: grid;
+  gap: 10px;
+}
+.at-options label,
+.at-parts button,
+.at-fabrics button {
+  padding: 14px;
+  border: 1px solid var(--d);
+}
+.at-options label:has(:checked),
+.at-parts button[aria-pressed="true"],
+.at-fabrics button[aria-pressed="true"] {
+  border-color: var(--w);
+  background: var(--p);
+}
+.at label.at-drop {
+  display: grid;
+  gap: 10px;
+  place-items: center;
+  background: var(--p);
+  color: var(--w);
+  padding: 22px;
+  border: 1px dashed var(--g);
+  position: relative;
+}
+.at-drop input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.at-drop:focus-within {
+  outline: 2px solid var(--w);
+}
+.at-thumb {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.at-thumb img {
+  width: 62px;
+  height: 65px;
+  object-fit: cover;
+}
+.at-fabrics {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.at-fabrics button {
+  min-height: 94px;
+  font: 500 23px var(--s);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.at-parts button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+.at-parts i,
+.at dd i {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--d);
+}
+.at-tone {
+  height: 200px;
+  position: relative;
+  cursor: crosshair;
+  touch-action: none;
+  background-image:
+    linear-gradient(transparent, #000),
+    linear-gradient(90deg, #fff, transparent);
+}
+.at-tone i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 18px;
+  height: 18px;
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 2px black;
+  pointer-events: none;
+}
+.at input[type="range"] {
+  display: block;
+  width: 100%;
+}
+.at-hue {
+  appearance: none;
+  height: 16px;
+  background: linear-gradient(90deg, red, #ff0, #0f0, #0ff, #00f, #f0f, red);
+  cursor: pointer;
+}
+.at-hue::-webkit-slider-thumb {
+  appearance: none;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: transparent;
+  border: 4px solid white;
+  box-shadow: 0 0 3px black;
+}
+.at-selected {
+  justify-content: start;
+}
+.at-selected img {
+  width: 90px;
+  height: 112px;
+  object-fit: cover;
+}
+.at dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 14px 0;
+  border-top: 1px solid var(--d);
+}
+.at dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+  max-width: 64%;
+}
+.at pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+.at-draft,
+.at p[role="status"] {
+  background: var(--p);
+  padding: 15px;
+}
+@media (max-width: 1100px) {
+  .at-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .at-columns {
+    width: 91%;
+  }
+  .at-consult img {
+    display: none;
+  }
+  .at-foot {
+    justify-content: center;
+    text-align: center;
+  }
+}
+@media (max-width: 760px) {
+  .at {
+    font-size: 13px;
+    --pad: 18px;
+  }
+  .at h2 {
+    font-size: 33px;
+  }
+  .at h3 {
+    font-size: 21px;
+  }
+  .at .at-btn {
+    font-size: 12px;
+    padding: 10px 12px;
+  }
+  .at-actions {
+    gap: 9px;
+  }
+  .at-ceremony {
+    background-position: right center;
+    background-image:
+      linear-gradient(#240e081a, #240e08a8 50%, #240e08d1),
+      url(/kc/ceremony.webp);
+    min-height: 515px;
+    padding: 152px 12px 0;
+  }
+  .at-ceremony h1 {
+    font-size: clamp(33px, 10vw, 52px);
+  }
+  .at-ceremony em {
+    font-size: 21px;
+  }
+  .at-ceremony .at-actions,
+  .at-intro .at-actions {
+    width: 100%;
+  }
+  .at-actions .at-btn {
+    flex: 1;
+    padding: 9px 6px;
+  }
+  .at-consult {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 30px;
+    padding: 38px 12px;
+  }
+  .at-consult p {
+    font-size: 11px;
+  }
+  .at-consult .at-btn {
+    padding-inline: 26px;
+  }
+  .at .at-explore {
+    font-size: 36px;
+    margin: 35px auto 25px;
+  }
+  .at-intro {
+    padding-block: 32px;
+  }
+  .at-intro > div:first-child,
+  .at-tools span,
+  .at-order li span,
+  .at-columns aside,
+  .at-eye span {
+    display: none;
+  }
+  .at-intro p {
+    font-size: 13px;
+  }
+  .at-gridwrap {
+    scroll-margin-top: 110px;
+  }
+  .at-tools {
+    height: 52px;
+    gap: 21px;
+    margin-bottom: 19px;
+  }
+  .at-tools > * {
+    gap: 6px;
+  }
+  .at-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 26px 12px;
+  }
+  .at-grid h3 {
+    font-size: 18px;
+    margin: 11px 0 5px;
+  }
+  .at-grid article > button {
+    font-size: 12px;
+  }
+  .at-heart {
+    width: 32px;
+    height: 32px;
+    right: 7px;
+    top: 7px;
+  }
+  .at-eye {
+    display: none;
+  }
+  .at-order {
+    padding: 24px 0 42px;
+  }
+  .at-order h1 {
+    font-size: 39px;
+  }
+  .at-order > em {
+    font-size: 18px;
+  }
+  .at-order ol {
+    margin: 30px 10px 0;
+  }
+  .at-mobile {
+    display: block;
+    margin: 3px 0 32px;
+    color: var(--w);
+  }
+  .at-columns {
+    width: auto;
+    margin: 0 var(--pad);
+    display: block;
+  }
+  .at-columns.at-bridal aside {
+    position: static;
+    display: block;
+    margin: -24px -18px 25px;
+  }
+  .at-bridal aside img {
+    height: 220px;
+    object-position: center 27%;
+  }
+  .at-bridal aside :is(em, span) {
+    display: none;
+  }
+  .at-pair:not(.compact, .at-drawer .at-pair) {
+    grid-template-columns: 1fr;
+  }
+  .at-dialog > div {
+    padding: 46px 20px 24px;
+  }
+  .at-quick > div {
+    display: block;
+  }
+  .at-quick .at-photo {
+    max-width: 340px;
+    margin: auto;
+  }
+  .at-parts {
+    gap: 11px;
+  }
+  .at-parts button {
+    padding: 12px 7px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .at-fabrics button {
+    font-size: 17px;
+    padding: 5px;
+  }
+  .at-tone {
+    height: 172px;
+  }
+  .at form input,
+  .at form select {
+    font-size: 16px !important;
+  }
+}
+.at .at-fabrics button {
+  position: relative;
+  display: block;
+  padding: 2px 2px 8px;
+  font:
+    400 14px Manrope,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.at-fabrics span {
+  display: block;
+  aspect-ratio: 1.85;
+  background: url(/kc/atelier-swatches.webp) 0 0/300% 300%;
+  margin-bottom: 8px;
+}
+.at-fabrics svg {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  border-radius: 50%;
+  background: var(--w);
+  color: white;
+  padding: 3px;
+  width: 22px;
+  height: 22px;
+}
+.at-order ol button:disabled {
+  opacity: 1;
+}
+.at .at-columns img.at-missing {
+  padding: 4px;
+}
+.at .at-row small {
+  max-width: 80%;
+}
+.at-gridwrap .at-mobile {
+  text-align: center;
+  margin-bottom: 16px;
+}
+.at .at-quick section > .at-heart {
+  top: 8px;
+}

@@ -1,3 +1,4 @@
+import {visibility,visibleSavedItems,previewItem,showDemos} from "../services/demoCatalogue.js";
 import Wishlist from "../models/Wishlist.js";
 import Product from "../models/Products.js";
 import Signature from "../models/Signature.js";
@@ -8,7 +9,7 @@ import { normalizeProduct, normalizeSignature } from "../utils/normalizeProduct.
  * Helper: Format wishlist items for frontend
  */
 const formatWishlistItems = (items) => {
-  return items.map(item => {
+  return visibleSavedItems(items).map(item => {
     const id = item.id ? (typeof item.id === 'string' ? item.id : item.id.toString()) : String(item._id || '');
     return {
       id: id,
@@ -88,9 +89,10 @@ export const addToWishlist = async (req, res) => {
 
     console.log("🔍 Searching for product with ID:", searchId);
 
-    let product = await Product.findOne({ _id: searchId });
+    if(previewItem(productId)&&!showDemos())return res.status(404).json({message:"Sample unavailable"});
+    let product = await Product.findOne({ _id: searchId, $and:[visibility()],status:{$nin:["archived","draft"]},"salesChannels.online":{$ne:false} });
     
-    if (!product) {
+    if (!product && mongoose.Types.ObjectId.isValid(productId)) {
       // Try Signature collection if not found in Product
       product = await Signature.findOne({ _id: searchId });
     }

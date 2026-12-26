@@ -33,13 +33,16 @@ import AdminCustomOrders from "./pages/AdminCustomOrders";
 import AdminOrders from "./pages/AdminOrders";
 import AdminDashboard from "./pages/AdminDashboard";
 import CollectionPage from "./pages/CollectionPage";
-import CustomCouture from "./pages/CustomCouture";
+import Shop from "./atelier/Shop";
+import Order from "./atelier/Order";
 import Account from "./pages/Account";
 
 function ScrollToTop() {
   const { pathname, search, hash, key } = useLocation();
 
   useEffect(() => {
+    // The catalogue restores the grid after its async product request.
+    if (["/bridals","/luxury-pret","/unstitched","/ready-to-wear","/products"].includes(pathname)) return;
     const scrollToTop = () => {
       const target = hash && document.getElementById(hash.slice(1));
       if (target) return target.scrollIntoView();
@@ -73,13 +76,14 @@ export default function App() {
             <Route path="/" element={<Home />} />
 
             {/* 🔹 Kurtis */}
-            <Route path="/ready-to-wear" element={<CollectionPage mode="products" collection="ready-to-wear" />} />
+            <Route path="/ready-to-wear" element={<Shop collection="ready-to-wear" />} />
 
             {/* 🔹 Main Sections */}
-            <Route path="/bridals" element={<CollectionPage mode="products" collection="bridals" />} />
-            <Route path="/luxury-pret" element={<CollectionPage mode="signature" collection="luxury-pret" />} />
-            <Route path="/unstitched" element={<CollectionPage mode="products" collection="unstitched" />} />
-            <Route path="/custom-order" element={<CustomCouture />} />
+            <Route path="/bridals" element={<Shop collection="bridals" />} />
+            <Route path="/luxury-pret" element={<Shop collection="luxury-pret" />} />
+            <Route path="/unstitched" element={<Shop collection="unstitched" />} />
+            <Route path="/bridal-enquiry" element={<Order key="bridal" bridal />} />
+            <Route path="/custom-order" element={<Order key="custom" />} />
             
 
             {/* 🔹 Women Subcategories */}
@@ -125,7 +129,7 @@ export default function App() {
 
 
             {/* 🔹 Signature Series */}
-            <Route path="/products" element={<CollectionPage mode="products" />} />
+            <Route path="/products" element={<Shop />} />
             <Route path="/signature-collection" element={<CollectionPage mode="signature" />} />
             <Route path="/signature-series" element={<CollectionPage mode="signature" />} />
             <Route path="/signature/:slug" element={<SignatureProductPage />} />

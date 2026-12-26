@@ -50,13 +50,22 @@ export default function CollectionPage({ mode = "products", collection = null })
   useEffect(() => {
     let active = true;
     setLoading(true);
-    api.get(mode === "signature" ? "/signatures" : "/products", {
-      params: collection ? { collection, sort } : { sort },
-    }).then((response) => {
-      if (!active) return;
-      const payload = response.data;
-      setItems(Array.isArray(payload) ? payload : payload?.products || []);
-    }).catch(() => active && setItems([]))
+    async function load(){
+      const rows=[];
+      if(mode!=="signature"||collection==="luxury-pret"){
+        for(let page=1;active;page++){
+          const {data}=await api.get("/products",{params:{collection:collection||undefined,sort,page,limit:100}});
+          rows.push(...(Array.isArray(data)?data:data.products));
+          if(!(page<data.pagination?.pages))break;
+        }
+      }
+      if(mode==="signature"){
+        const {data}=await api.get("/signatures",{params:{sort}});
+        rows.push(...(Array.isArray(data)?data:data.products||[]));
+      }
+      if(active)setItems(rows);
+    }
+    load().catch(() => active && setItems([]))
       .finally(() => active && setLoading(false));
     return () => { active = false; };
   }, [mode, collection, sort]);

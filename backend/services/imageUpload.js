@@ -21,7 +21,7 @@ const hasCloudinaryConfig = () => {
   );
 };
 
-export const uploadImages = async (files = [], folder = "khans_couture/custom_orders") => {
+export const uploadImageDetails = async (files = [], folder = "khans_couture/custom_orders") => {
   if (!files.length) return [];
   configureCloudinary();
 
@@ -40,7 +40,7 @@ export const uploadImages = async (files = [], folder = "khans_couture/custom_or
         },
         (error, result) => {
           if (error) return reject(error);
-          resolve(result.secure_url);
+          resolve({url:result.secure_url, publicId:result.public_id});
         }
       );
 
@@ -51,3 +51,6 @@ export const uploadImages = async (files = [], folder = "khans_couture/custom_or
   const urls = await Promise.all(uploadPromises);
   return urls;
 };
+
+export const uploadImages = async (files,folder) =>
+  (await uploadImageDetails(files,folder)).map(image=>image.url);

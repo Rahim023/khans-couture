@@ -1,3 +1,5 @@
+import {visibility} from "../services/demoCatalogue.js";
+import {withStock} from "../services/inventory.js";
 import Product from "../models/Products.js";
 import { normalizeProduct, normalizeSection } from "../utils/normalizeProduct.js";
 
@@ -8,7 +10,7 @@ export const getAllProducts = async (req, res) => {
     const { western, indian, men, women, wedding, signature, discover, section, collection, category, sort, page, limit } = req.query;
 
     const filter = {
-      isDemo: { $ne: true },
+      $and: [visibility()],
       status: { $nin: ["draft", "archived"] },
       "salesChannels.online": { $ne: false },
     };
@@ -43,7 +45,7 @@ export const getAllProducts = async (req, res) => {
       Product.countDocuments(filter),
     ]);
     return res.json({
-      products: products.map((p) => formatProduct(p)),
+      products: await withStock(products.map(formatProduct)),
       pagination: {
         page: safePage,
         limit: safeLimit,
@@ -61,11 +63,11 @@ export const getTrendingProducts = async (req, res) => {
   try {
     const products = await Product.find({
       trending: true,
-      isDemo: { $ne: true },
+      $and: [visibility()],
       status: { $nin: ["draft", "archived"] },
       "salesChannels.online": { $ne: false },
     }).lean();
-    return res.json(products.map((p) => formatProduct(p)));
+    return res.json(await withStock(products.map(formatProduct)));
   } catch (err) {
     console.error("❌ Error in getTrendingProducts:", err);
     return res.status(500).json({ message: "Server Error" });
@@ -77,7 +79,7 @@ export const getProductById = async (req, res) => {
     const { id } = req.params;
     const product = await Product.findOne({
       _id: id,
-      isDemo: { $ne: true },
+      $and: [visibility()],
       status: { $nin: ["draft", "archived"] },
       "salesChannels.online": { $ne: false },
     }).lean();
@@ -86,7 +88,7 @@ export const getProductById = async (req, res) => {
       return res.status(404).json({ message: "Product not found" });
     }
 
-    return res.json(formatProduct(product));
+    return res.json((await withStock([formatProduct(product)]))[0]);
   } catch (err) {
     console.error("❌ Error in getProductById:", err);
     return res.status(500).json({ message: "Server Error" });

@@ -70,7 +70,7 @@ export default function SearchModal({ onClose }) {
           onClick={onClose}
           to={"/product/" + encodeURIComponent(p._id)}
         >
-          {p.title || p.name}
+          {p.isDemo && "Demo · "}{p.title || p.name}
         </Link>
       ))}
     </dialog>

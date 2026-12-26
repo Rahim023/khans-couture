@@ -1,3 +1,4 @@
+import {inventory} from "../controllers/inventoryController.js";
 import express from "express";
 import multer from "multer";
 import protect, { requireAdmin } from "../middleware/authMiddleware.js";
@@ -30,6 +31,9 @@ const productUpload = multer({
 });
 
 router.use(protect, requireAdmin);
+router.get("/inventory",inventory);
+router.get("/inventory/:id",inventory);
+router.post("/inventory/:id",inventory);
 router.get("/overview", getAdminOverview);
 router.get("/orders", getAdminOrders);
 router.get("/products", getAdminProducts);

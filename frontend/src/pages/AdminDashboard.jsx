@@ -1,3 +1,5 @@
+import InventoryPanel from "../components/InventoryPanel";
+import {collections} from "../storefront/brand";
 import { AnnouncementEditor } from "../storefront/Announcement";
 import { Megaphone } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
@@ -42,6 +44,7 @@ function Modal({ modal, onClose, onConfirm }) {
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const [inventoryMode,setInventoryMode]=useState("");
   const [tab, setTab] = useState("overview");
   const [overview, setOverview] = useState({});
   const [products, setProducts] = useState([]);
@@ -53,7 +56,7 @@ export default function AdminDashboard() {
   const [toast, setToast] = useState(null);
   const [modal, setModal] = useState(null);
   const [search, setSearch] = useState("");
-  const [productForm, setProductForm] = useState({ title: "", category: "", price: "", stock: "", img: "", description: "", section: "discover" });
+  const [productForm, setProductForm] = useState({ title: "", category: "", price: "", stock: "", img: "", description: "", section: "discover", collections:[],status:"draft" });
   const [editingProduct, setEditingProduct] = useState(null);
   const [productImageFile, setProductImageFile] = useState(null);
   const [productImagePreview, setProductImagePreview] = useState("");
@@ -93,6 +96,8 @@ export default function AdminDashboard() {
     if (!token) { navigate("/login", { replace: true }); return; }
     setLoading(true); setError("");
     try {
+      const settings=await authFetch("/inventory").then(r=>r.json());
+      setInventoryMode(settings.mode);
       const requests = [
         authFetch("/overview"), authFetch("/products"), authFetch("/orders"),
         authFetch("/custom-orders"), authFetch("/users")
@@ -114,9 +119,11 @@ export default function AdminDashboard() {
         showToast("Please upload a product photo", "error");
         return;
       }
+      if(!productForm.collections.length)throw Error("Select at least one collection");
       const formData = new FormData();
       Object.entries({ ...productForm, price: Number(productForm.price), stock: Number(productForm.stock || 0) }).forEach(([key, value]) => {
-        if (key !== "img") formData.append(key, value);
+        if(key==="collections")value.forEach(c=>formData.append("collections",c));
+        else if(key!=="img" && !(key==="stock" && inventoryMode==="postgres"))formData.append(key,value);
       });
       if (productImageFile) formData.append("image", productImageFile);
       await authFetch(editingProduct ? `/products/${editingProduct}` : "/products", {
@@ -124,7 +131,7 @@ export default function AdminDashboard() {
         body: formData,
       });
       showToast(editingProduct ? "Product updated successfully" : "Product created successfully");
-      setProductForm({ title: "", category: "", price: "", stock: "", img: "", description: "", section: "discover" });
+      setProductForm({ title: "", category: "", price: "", stock: "", img: "", description: "", section: "discover", collections:[],status:"draft" });
       setEditingProduct(null); loadAll();
       setProductImageFile(null);
       setProductImagePreview("");
@@ -133,7 +140,7 @@ export default function AdminDashboard() {
 
   const editProduct = (product) => {
     setEditingProduct(product._id);
-    setProductForm({ title: product.title || "", category: product.category || "", price: product.price || "", stock: product.stock || "", img: product.img || "", description: product.description || "", section: product.section || "discover" });
+    setProductForm({ title: product.title || "", category: product.category || "", price: product.price ?? "", stock: product.stock ?? "",collections:product.collections||[],status:product.status||"published", img: product.img || "", description: product.description || "", section: product.section || "discover" });
     setProductImageFile(null);
     setProductImagePreview(product.img || "");
     setTab("products");
@@ -141,10 +148,10 @@ export default function AdminDashboard() {
   };
 
   const deleteProduct = (product) => setModal({
-    type: "danger", title: "Delete product?", message: `"${product.title}" will be permanently removed from the catalogue.`,
-    confirmLabel: "Delete product", action: async () => {
+    type: "danger", title: "Archive product?", message: `"${product.title}" will be hidden from the shop. Inventory and history will be retained.`,
+    confirmLabel: "Archive product", action: async () => {
       await authFetch(`/products/${product._id}`, { method: "DELETE" });
-      showToast("Product deleted"); loadAll();
+      showToast("Product archived"); loadAll();
     }
   });
 
@@ -186,6 +193,7 @@ export default function AdminDashboard() {
   const nav = [
     { key: "overview", label: "Overview", icon: LayoutDashboard },
     { key: "announcement", label: "Announcement", icon: Megaphone },
+    {key:"inventory",label:"Inventory",icon:Store},
     { key: "products", label: "Products", icon: Package },
     { key: "orders", label: "Orders", icon: ShoppingBag },
     { key: "custom", label: "Custom Orders", icon: Scissors },
@@ -278,6 +286,7 @@ export default function AdminDashboard() {
             <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.24 }}>
               {tab === "overview" && <Overview overview={overview} orders={orders} setTab={setTab} />}
               {tab === "announcement" && <AnnouncementEditor />}
+              {tab==="inventory" && <InventoryPanel products={products} mode={inventoryMode} onChange={()=>authFetch("/products").then(r=>r.json()).then(setProducts).catch(()=>showToast("Reload products to refresh stock","error"))}/>}
               {tab === "products" && (
                 <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
                   <motion.form onSubmit={saveProduct} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} className="h-fit rounded-[22px] border border-[#dfd5c4] bg-white p-5 shadow-[0_14px_40px_rgba(71,7,7,.05)] sm:p-6">
@@ -300,11 +309,18 @@ export default function AdminDashboard() {
                         </label>
                         {productImageFile && <button type="button" onClick={()=>{setProductImageFile(null);setProductImagePreview(editingProduct?productForm.img:"")}} className="mt-2 text-xs font-bold text-red-600">Remove selected photo</button>}
                       </div>
-                      <div className="grid grid-cols-2 gap-3"><input type="number" min="0" required placeholder="Price" value={productForm.price} onChange={(e)=>setProductForm({...productForm,price:e.target.value})} className={inputClass}/><input type="number" min="0" placeholder="Stock" value={productForm.stock} onChange={(e)=>setProductForm({...productForm,stock:e.target.value})} className={inputClass}/></div>
-                      <select value={productForm.section} onChange={(e)=>setProductForm({...productForm,section:e.target.value})} className={inputClass}><option value="kurti">Kurti</option><option value="wedding">Wedding</option><option value="signature">Signature</option><option value="discover">Discover</option></select>
+                      <div className="grid grid-cols-2 gap-3"><input type="number" min="0" required step="0.01" placeholder="Price in INR" value={productForm.price} onChange={(e)=>setProductForm({...productForm,price:e.target.value})} className={inputClass}/>{inventoryMode==="postgres"?<span className="text-sm">Stock managed in Inventory</span>:<input type="number" min="0" placeholder="Stock" value={productForm.stock} onChange={(e)=>setProductForm({...productForm,stock:e.target.value})} className={inputClass}/>}</div>
+                      <fieldset className="grid gap-1 text-sm"><legend className="mb-1 font-bold">Collections</legend>
+                      {collections.map(([name,path])=>{
+                        const code=path.slice(1);
+                        const checked=productForm.collections.includes(code);
+                        return <label key={code}><input type="checkbox" checked={checked} onChange={()=>setProductForm({...productForm,collections:checked?productForm.collections.filter(c=>c!==code):[...productForm.collections,code]})}/> {name}</label>
+                      })}</fieldset>
+                      <label className="block text-sm">Visibility<select className={inputClass} value={productForm.status} onChange={e=>setProductForm({...productForm,status:e.target.value})}><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></label>
+                      <select aria-label="Legacy section" value={productForm.section} onChange={(e)=>setProductForm({...productForm,section:e.target.value})} className={inputClass}><option value="kurti">Kurti</option><option value="wedding">Wedding</option><option value="signature">Signature</option><option value="discover">Discover</option></select>
                       <textarea placeholder="Description" value={productForm.description} onChange={(e)=>setProductForm({...productForm,description:e.target.value})} className={`${inputClass} min-h-24 resize-none`}/>
                       <button className="w-full rounded-xl bg-brand-navy py-3.5 text-sm font-bold text-white shadow-lg shadow-[#470707]/10 transition hover:-translate-y-0.5 hover:bg-[#5b0c0c]">{editingProduct ? "Save changes" : "Create product"}</button>
-                      {editingProduct && <button type="button" onClick={()=>{setEditingProduct(null);setProductForm({title:"",category:"",price:"",stock:"",img:"",description:"",section:"discover"});setProductImageFile(null);setProductImagePreview("")}} className="w-full rounded-xl border border-[#d9d0c2] py-3 text-sm font-bold">Cancel editing</button>}
+                      {editingProduct && <button type="button" onClick={()=>{setEditingProduct(null);setProductForm({title:"",category:"",price:"",stock:"",img:"",description:"",section:"discover",collections:[],status:"draft"});setProductImageFile(null);setProductImagePreview("")}} className="w-full rounded-xl border border-[#d9d0c2] py-3 text-sm font-bold">Cancel editing</button>}
                     </div>
                   </motion.form>
                   <section className="min-w-0 rounded-[22px] border border-[#dfd5c4] bg-white shadow-[0_14px_40px_rgba(71,7,7,.05)]">
@@ -369,7 +385,7 @@ function TableToolbar({ value, onChange, placeholder, count }) {
 }
 
 function ProductTable({products,editProduct,deleteProduct}) {
-  return <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-sm"><thead className="bg-[#faf7f1] text-left text-[10px] uppercase tracking-wider text-[#928778]"><tr><th className="px-5 py-3">Product</th><th className="px-5 py-3">Section</th><th className="px-5 py-3">Price</th><th className="px-5 py-3">Stock</th><th className="px-5 py-3 text-right">Actions</th></tr></thead><tbody className="divide-y divide-[#f0ebe2]">{products.map((product)=><tr key={product._id} className="transition hover:bg-[#fcfaf6]"><td className="px-5 py-4"><div className="flex items-center gap-3">{product.img?<img src={product.img} alt="" className="h-12 w-12 rounded-xl object-cover"/>:<div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#f1eadf]"><Package size={18}/></div>}<span className="font-bold">{product.title}</span></div></td><td className="px-5 py-4 capitalize">{product.section}</td><td className="px-5 py-4 font-bold">{money(product.price)}</td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${Number(product.stock)>0?"bg-emerald-50 text-emerald-700":"bg-red-50 text-red-700"}`}>{product.stock||0}</span></td><td className="px-5 py-4"><div className="flex justify-end gap-1"><button onClick={()=>editProduct(product)} className="rounded-lg p-2 text-[#92703d] transition hover:bg-[#f3ecdf]" title="Edit"><Pencil size={16}/></button><button onClick={()=>deleteProduct(product)} className="rounded-lg p-2 text-red-600 transition hover:bg-red-50" title="Delete"><Trash2 size={16}/></button></div></td></tr>)}</tbody></table></div>;
+  return <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-sm"><thead className="bg-[#faf7f1] text-left text-[10px] uppercase tracking-wider text-[#928778]"><tr><th className="px-5 py-3">Product</th><th className="px-5 py-3">Section</th><th className="px-5 py-3">Price</th><th className="px-5 py-3">Stock</th><th className="px-5 py-3 text-right">Actions</th></tr></thead><tbody className="divide-y divide-[#f0ebe2]">{products.map((product)=><tr key={product._id} className="transition hover:bg-[#fcfaf6]"><td className="px-5 py-4"><div className="flex items-center gap-3">{product.img?<img src={product.img} alt="" className="h-12 w-12 rounded-xl object-cover"/>:<div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#f1eadf]"><Package size={18}/></div>}<span className="font-bold">{product.isDemo && "Demo · "}{product.title}<small className="block font-normal">{product.status||"published"}</small></span></div></td><td className="px-5 py-4 capitalize">{product.section}</td><td className="px-5 py-4 font-bold">{money(product.price)}</td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${Number(product.stock)>0?"bg-emerald-50 text-emerald-700":"bg-red-50 text-red-700"}`}>{product.stock||0}</span></td><td className="px-5 py-4"><div className="flex justify-end gap-1">{!product.isDemo && <><button onClick={()=>editProduct(product)} className="rounded-lg p-2 text-[#92703d] transition hover:bg-[#f3ecdf]" title="Edit"><Pencil size={16}/></button><button onClick={()=>deleteProduct(product)} className="rounded-lg p-2 text-red-600 transition hover:bg-red-50" title="Archive"><Trash2 size={16}/></button></>}</div></td></tr>)}</tbody></table></div>;
 }
 
 function OrderTable({orders,updateStatus}) {

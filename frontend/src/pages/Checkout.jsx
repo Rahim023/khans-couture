@@ -1,3 +1,4 @@
+import {hasDemo} from "../storefront/demo";
 import React from "react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
@@ -156,11 +157,12 @@ export default function Checkout() {
               >
                 Clear Cart
               </button>
+              {hasDemo(cart)&&<p role="status">Remove demo products before ordering.</p>}
               <WhatsAppOrderButton
                 message={message}
                 label="Continue on WhatsApp"
                 onBeforeOpen={handleReview}
-                disabled={cart.length === 0}
+                disabled={cart.length === 0 || hasDemo(cart)}
                 className="flex items-center justify-center gap-2 rounded-full bg-[#25D366] px-8 py-3 font-bold text-white hover:bg-[#1DA851]"
               />
             </div>

@@ -1,3 +1,4 @@
+import {hasDemo} from "../storefront/demo";
 import React from "react";
 import Header from "../components/Header";
 import { useCart } from "./CartContext";
@@ -40,6 +41,7 @@ export default function Cart() {
   );
 
   const handleContinueOnWhatsApp = async () => {
+    if(hasDemo(cart)){setCartError("Remove demo items before continuing on WhatsApp.");setShowCartError(true);return}
     const invalidItem = cart.find((item) =>
       !Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1
     );
@@ -199,7 +201,7 @@ export default function Cart() {
                       />
                     </div>
                     <div className="flex-1">
-                      <h3 className="font-semibold text-lg text-brand-navy font-serifFancy">{item.title}</h3>
+                      <h3 className="font-semibold text-lg text-brand-navy font-serifFancy">{hasDemo([item]) && "Demo · "}{item.title}</h3>
                       {item.size && (
                         <p className="text-sm text-brand-charcoal/70">Size: <span className="font-semibold text-brand-gold">{item.size}</span></p>
                       )}

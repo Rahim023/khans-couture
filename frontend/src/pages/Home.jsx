@@ -88,7 +88,7 @@ function Atelier() {
 }
 export default function Home() {
   const products = useCatalogue();
-  const available = products.items?.filter((p) => Number(p.stock) > 0).length;
+  const available = products.items?.filter((p) => !p.isDemo && Number(p.stock) > 0).length;
   return (
     <>
       <Header />
