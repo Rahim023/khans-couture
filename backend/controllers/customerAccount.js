@@ -1,0 +1,67 @@
+import User from "../models/User.js";
+const fields = ["username", "phone", "country", "postalCode"];
+const addressKeys = [
+  "label",
+  "recipient",
+  "street",
+  "city",
+  "region",
+  "postalCode",
+  "country",
+];
+const clean = (value) => (typeof value === "string" ? value.trim() : "");
+const valid = (v) => v.length > 0 && v.length <= 150;
+const profile = (user) => ({
+  ...Object.fromEntries(fields.map((k) => [k, user[k]])),
+  email: user.email,
+  customerId: user.customerId,
+  addresses: user.addresses || [],
+});
+export async function getProfile(req, res) {
+  try {
+    const u = await User.findById(req.user.id).select("+addresses");
+    return u ? res.json(profile(u)) : res.sendStatus(404);
+  } catch {
+    return res.status(500).json({ message: "Could not load account." });
+  }
+}
+export async function editProfile(req, res) {
+  const patch = Object.fromEntries(
+    fields.map((k) => [k, clean(req.body?.[k])]),
+  );
+  if (
+    !Object.values(patch).every(valid) ||
+    !/^\+?[\d() .-]+$/.test(patch.phone) ||
+    !/^\d{7,15}$/.test(patch.phone.replace(/\D/g, ""))
+  )
+    return res
+      .status(400)
+      .json({
+        message: "Check your name, country, postal code and phone number.",
+      });
+  const addresses = req.body.addresses;
+  if (!Array.isArray(addresses) || addresses.length > 8)
+    return res.status(400).json({ message: "Save up to eight addresses." });
+  patch.addresses = addresses.map((a) =>
+    Object.fromEntries(addressKeys.map((k) => [k, clean(a?.[k])])),
+  );
+  if (
+    patch.addresses.some((a) =>
+      addressKeys.some((k) =>
+        k === "region" ? a[k].length > 150 : !valid(a[k]),
+      ),
+    )
+  )
+    return res.status(400).json({ message: "Complete the delivery address." });
+  try {
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { $set: patch },
+      { new: true, runValidators: true },
+    ).select("+addresses");
+    if (!user) return res.sendStatus(404);
+    return res.json(profile(user));
+  } catch {
+    return res.status(500).json({ message: "Unable to save your changes." });
+  }
+}

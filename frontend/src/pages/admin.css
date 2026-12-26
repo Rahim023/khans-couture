@@ -1,0 +1,696 @@
+.kc-office {
+  --wine: #551927;
+  --ink: #39251f;
+  --sand: #dfd4c5;
+  --gold: #945e29;
+  --paper: #fcf8f1;
+  --serif: "Cormorant Garamond", Georgia, serif;
+  display: flex;
+  background: #faf8f4;
+  color: var(--ink);
+  min-height: 100dvh;
+  font:
+    400 14px/1.5 Manrope,
+    Arial,
+    sans-serif;
+}
+.kc-office svg {
+  stroke-width: 1.65;
+  flex: none;
+}
+.kc-office button:focus-visible,
+.kc-office select:focus-visible,
+.kc-office input:focus-visible,
+.kc-office textarea:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.kc-office button:disabled {
+  opacity: 0.55;
+}
+.ko-side {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  width: 248px;
+  height: 100dvh;
+  overflow: auto;
+  flex: none;
+  border-right: 1px solid var(--sand);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  padding: 0 19px;
+}
+.ko-brand {
+  padding: 34px 0 29px;
+  text-align: center;
+  border-bottom: 1px solid var(--sand);
+}
+.ko-brand button:first-child {
+  font: 500 17px var(--serif);
+  letter-spacing: 2.4px;
+  color: var(--wine);
+}
+.ko-brand img {
+  width: 100px;
+  margin: 0 auto 10px;
+}
+.ko-side nav {
+  flex: 1;
+  padding-bottom: 22px;
+}
+.ko-side nav small,
+.ko-head small {
+  display: block;
+  color: var(--gold);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.9px;
+  text-transform: uppercase;
+}
+.ko-side nav small {
+  margin: 26px 14px 10px;
+}
+.ko-side nav button,
+.ko-head button,
+.ko-identity,
+.ko-actions button,
+.ko-stats span,
+.ko-title,
+.ko-title button,
+.ko-view-order,
+.ko-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.ko-side nav button {
+  width: 100%;
+  text-align: left;
+  padding: 13px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  margin: 2px 0;
+  border-radius: 5px;
+}
+.ko-side nav button:hover,
+.ko-head button:hover,
+.ko-sale:hover,
+.ko-actions button:hover {
+  background: #f6eee4;
+}
+.ko-side nav button[aria-current] {
+  color: white;
+  background: var(--wine);
+}
+.ko-side nav b {
+  margin-left: auto;
+  background: #ebd9bc;
+  color: var(--wine);
+  padding: 1px 8px;
+  border-radius: 20px;
+  font-size: 11px;
+}
+.ko-side .ko-shop,
+.ko-mobile,
+.ko-head .ko-mobile {
+  display: none;
+}
+.ko-identity {
+  border-top: 1px solid var(--sand);
+  padding: 22px 0;
+  font-size: 12px;
+}
+.ko-identity > span {
+  background: #efdfc8;
+  color: var(--wine);
+  border-radius: 50%;
+  font: 500 22px/38px var(--serif);
+  width: 38px;
+  flex: none;
+  text-align: center;
+}
+.ko-identity div {
+  min-width: 0;
+  flex: 1;
+  font-weight: 700;
+}
+.ko-identity small,
+.ko-sale small,
+.ko-view td small,
+.ko-info small {
+  display: block;
+  font:
+    400 12px/1.55 Manrope,
+    sans-serif;
+  color: #76675f;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 4px;
+}
+.ko-identity button {
+  padding: 8px;
+}
+.ko-main {
+  min-width: 0;
+  width: 100%;
+  max-width: 1700px;
+  margin-inline: auto;
+  padding: 44px clamp(22px, 3.6vw, 68px);
+}
+.ko-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--sand);
+  padding-bottom: 24px;
+  margin-bottom: 28px;
+}
+.ko-head h1 {
+  font: 500 50px/1.12 var(--serif);
+  color: var(--wine);
+  margin-top: 9px;
+}
+.ko-head div + div {
+  display: flex;
+  gap: 10px;
+}
+.ko-head button,
+.ko-retry {
+  justify-content: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--sand);
+  height: 42px;
+  border-radius: 4px;
+  background: white;
+  font-weight: 600;
+  font-size: 13px;
+}
+.ko-stats {
+  display: grid;
+  grid-template-columns: 1.22fr repeat(3, 1fr);
+  gap: 16px;
+}
+.ko-stats button,
+.ko-split section,
+.ko-view > section,
+.ko-view > form,
+.ko-products > div > section,
+.ko-products form,
+.ko-custom-list article {
+  border: 1px solid #e5dbcf;
+  border-radius: 9px;
+  background: white;
+  box-shadow: 0 3px 9px #46291903;
+  overflow: hidden;
+}
+.ko-stats button {
+  padding: 23px;
+  text-align: left;
+  transition: border-color 0.18s;
+  position: relative;
+}
+.ko-stats button:hover {
+  border-color: #b08a5b;
+}
+.ko-stats button:first-child {
+  background: var(--wine);
+  color: var(--paper);
+  border-color: var(--wine);
+}
+.ko-stats span {
+  font-size: 13px;
+  font-weight: 600;
+  gap: 9px;
+}
+.ko-stats svg,
+.ko-actions svg:first-child,
+.ko-sale svg {
+  color: var(--gold);
+}
+.ko-stats strong {
+  display: block;
+  font: 500 clamp(29px, 2.9vw, 48px)/1.15 var(--serif);
+  margin: 21px 0 5px;
+  color: var(--wine);
+  overflow-wrap: anywhere;
+}
+.ko-stats small {
+  color: #75655b;
+  font-size: 12px;
+}
+.ko-stats button:first-child strong {
+  color: white;
+}
+.ko-stats button:first-child :is(svg, small) {
+  color: #f0d1a1;
+}
+.ko-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(265px, 1fr);
+  gap: 22px;
+  margin-top: 25px;
+}
+.ko-title,
+.ko-actions h2 {
+  justify-content: space-between;
+  padding: 23px 24px;
+  border-bottom: 1px solid #eee5da;
+}
+.kc-office h2,
+.kc-office .font-serifFancy {
+  color: var(--wine);
+  font: 500 29px/1.15 var(--serif);
+}
+.ko-title button,
+.ko-view-order {
+  font-size: 12px;
+  color: var(--wine);
+  font-weight: 700;
+  gap: 6px;
+}
+.ko-sale,
+.ko-actions button {
+  width: 100%;
+  text-align: left;
+  min-height: 74px;
+  padding: 15px 24px;
+  font-size: 13px;
+  border-bottom: 1px solid #f0e9df;
+}
+.ko-sale:last-child,
+.ko-actions button:last-child {
+  border-bottom: 0;
+}
+.ko-sale {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(80px, auto) 15px;
+}
+.ko-sale b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.ko-sale > b {
+  text-align: right;
+}
+.ko-actions button {
+  gap: 16px;
+  font-weight: 600;
+}
+.ko-actions span {
+  flex: 1;
+  text-align: right;
+  font-weight: 400;
+  color: #78675c;
+}
+.ko-badge {
+  background: #f7ecd6;
+  color: #80501b;
+  padding: 5px 10px;
+  border-radius: 30px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.ko-badge[data-state="Delivered"] {
+  background: #e3eee7;
+  color: #355642;
+}
+.ko-badge[data-state="Shipped"] {
+  background: #eceaf4;
+  color: #514b76;
+}
+.ko-badge[data-state="Cancelled"] {
+  background: #f6e5e5;
+  color: var(--wine);
+}
+.ko-empty {
+  padding: 36px 24px;
+  text-align: center;
+  color: #776353;
+}
+.ko-view :is(input:not([type="checkbox"]), select, textarea) {
+  font-family: inherit;
+  border-radius: 4px;
+  border-color: var(--sand);
+  max-width: 100%;
+}
+.ko-view :is(button, input, select) {
+  accent-color: var(--wine);
+}
+.ko-view :is(button, .rounded-xl, .rounded-2xl, .rounded-3xl) {
+  border-radius: 5px;
+  box-shadow: none;
+}
+.ko-view .bg-brand-navy {
+  background: var(--wine);
+}
+.ko-view table {
+  width: 100%;
+  font-size: 13px;
+  text-align: left;
+}
+.ko-view th {
+  background: var(--paper);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 10px;
+  color: #795332;
+  white-space: nowrap;
+}
+.ko-view :is(th, td) {
+  padding: 16px 14px;
+  border-bottom: 1px solid #f0e9df;
+}
+.ko-view td small {
+  max-width: 195px;
+}
+.ko-view td select {
+  background: white;
+  padding: 9px;
+  border: 1px solid var(--sand);
+}
+.ko-view td button {
+  padding: 8px;
+  color: var(--wine);
+}
+.ko-view tbody tr:hover {
+  background: #fdfaf6;
+}
+.ko-tabs {
+  display: flex;
+  overflow: auto;
+  gap: 6px;
+  padding: 12px;
+}
+.ko-tabs button {
+  white-space: nowrap;
+  padding: 9px 13px;
+  font-size: 12px;
+}
+.ko-tabs [aria-pressed="true"] {
+  background: var(--wine);
+  color: white;
+}
+.ko-custom-list {
+  padding: 18px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 18px;
+}
+.ko-custom-list article {
+  max-width: 510px;
+  overflow-wrap: anywhere;
+}
+.ko-custom-list article > div > div:last-child {
+  flex-wrap: wrap;
+}
+.ko-info {
+  margin: auto;
+  padding: 0;
+  width: min(540px, 94vw);
+  background: white;
+  color: var(--ink);
+  border-radius: 9px;
+  max-height: 90dvh;
+  overflow-wrap: anywhere;
+}
+.ko-info::backdrop {
+  background: #22100fb0;
+}
+.ko-info section {
+  padding: 28px;
+}
+.ko-info .ko-title {
+  padding: 0 0 17px;
+  margin-bottom: 18px;
+}
+.ko-info h3 {
+  font-weight: bold;
+  margin: 22px 0 5px;
+  color: var(--wine);
+}
+.ko-item {
+  justify-content: space-between;
+  border-top: 1px solid var(--sand);
+  padding: 14px 0;
+}
+.ko-view .overflow-x-auto {
+  max-width: 100%;
+}
+.ko-view :is(section, form, fieldset) {
+  min-width: 0;
+}
+.ko-products form[aria-busy="true"] {
+  opacity: 0.7;
+}
+@media (max-width: 1200px) {
+  .ko-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ko-side {
+    width: 220px;
+  }
+  .ko-split {
+    grid-template-columns: 1fr;
+  }
+  .ko-actions button {
+    min-height: 55px;
+  }
+  .ko-products > div {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .ko-products form {
+    width: 100%;
+  }
+}
+@media (max-width: 940px) {
+  .kc-office {
+    display: block;
+  }
+  .ko-side {
+    width: 100%;
+    height: auto;
+    position: sticky;
+    max-height: 90dvh;
+    border: 0;
+    border-bottom: 1px solid var(--sand);
+    padding: 0 18px;
+  }
+  .ko-side nav,
+  .ko-head .ko-desktop,
+  .ko-identity {
+    display: none;
+  }
+  .ko-side nav.ko-open {
+    display: block;
+  }
+  .ko-mobile,
+  .ko-head .ko-mobile,
+  .ko-side nav button.ko-shop {
+    display: flex;
+  }
+  .ko-brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    border: none;
+  }
+  .ko-brand button:first-child {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 15px;
+  }
+  .ko-brand img {
+    width: 66px;
+    margin: 0;
+  }
+  .ko-mobile {
+    padding: 8px;
+  }
+  .ko-main {
+    padding: 24px 16px;
+  }
+  .ko-head {
+    padding-bottom: 18px;
+    margin-bottom: 19px;
+  }
+  .ko-head h1 {
+    font-size: 36px;
+  }
+  .ko-head small {
+    font-size: 9px;
+    letter-spacing: 1.3px;
+  }
+  .ko-head button {
+    padding: 0;
+    width: 39px;
+    height: 39px;
+  }
+  .ko-stats {
+    gap: 10px;
+  }
+  .ko-stats button {
+    padding: 16px 12px;
+  }
+  .ko-stats span {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .ko-stats small {
+    font-size: 10px;
+  }
+  .ko-stats strong {
+    margin: 14px 0 4px;
+  }
+  .ko-title,
+  .ko-actions h2 {
+    padding: 19px 16px;
+  }
+  .ko-sale {
+    padding: 14px 16px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px;
+  }
+  .ko-sale > div {
+    grid-row: 1/3;
+  }
+  .ko-sale > b {
+    grid-area: 1/2;
+  }
+  .ko-sale svg {
+    display: none;
+  }
+  .ko-badge {
+    justify-self: end;
+    padding: 2px 7px;
+    font-size: 10px;
+  }
+  .ko-sale small {
+    font-size: 11px;
+  }
+  .ko-products > div {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .ko-custom-list {
+    padding: 10px;
+  }
+}
+@media (max-width: 520px) {
+  .ko-head h1 {
+    font-size: 30px;
+  }
+  .ko-view table {
+    min-width: 640px;
+  }
+  .ko-orders table {
+    min-width: 780px;
+  }
+  .ko-custom-list article > div {
+    padding: 14px;
+  }
+  .ko-view section > div:first-child {
+    max-width: 100%;
+  }
+  .ko-view section > div:first-child > span {
+    white-space: nowrap;
+  }
+  .ko-view .ko-title {
+    gap: 6px;
+  }
+  .ko-side nav small {
+    margin-top: 12px;
+  }
+}
+.ko-bar {
+  gap: 12px;
+}
+.ko-bar span {
+  white-space: nowrap;
+}
+.ko-view .ko-custom-list button[title="Delete custom order"] {
+  padding: 9px;
+}
+@media (max-width: 760px) {
+  .ko-view table:has(td[data-label]),
+  .ko-view table:has(td[data-label]) tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .ko-view table:has(td[data-label]) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ko-view tr:has(td[data-label]) {
+    display: block;
+    padding: 12px 18px;
+    border-top: 1px solid var(--sand);
+  }
+  .ko-view td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    text-align: right;
+    overflow-wrap: anywhere;
+    padding: 6px 0;
+    border: 0;
+  }
+  .ko-view td[data-label]::before {
+    content: attr(data-label);
+    color: #856344;
+    font-size: 12px;
+    flex: none;
+  }
+  .ko-view td[data-label] > small {
+    display: none;
+  }
+  .ko-view td[data-label="Customer"],
+  .ko-view td[data-label="Order"] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1px 14px;
+  }
+  .ko-view td[data-label] > small:not(:empty) {
+    display: block;
+    grid-column: 2;
+    max-width: none;
+    white-space: normal;
+  }
+  .ko-view td[data-label="Product"] img {
+    flex: none;
+  }
+  .ko-view .ko-bar {
+    flex-wrap: wrap;
+    padding: 14px 16px;
+  }
+  .ko-view .ko-bar > div {
+    max-width: none;
+  }
+  .ko-view .ko-bar > span {
+    display: block;
+  }
+  .ko-tabs {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .ko-tabs button {
+    padding: 7px 10px;
+  }
+}

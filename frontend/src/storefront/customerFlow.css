@@ -1,0 +1,259 @@
+.cf-wrap {
+  max-width: 1170px;
+  margin: auto;
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: 24px 68px;
+}
+.cf-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+  gap: 24px;
+}
+.cf-panel {
+  background: white;
+  border: 1px solid #e6daca;
+  padding: clamp(18px, 3vw, 34px);
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-size: 14px;
+  color: #362928;
+}
+.at .cf-panel h2 {
+  font:
+    500 clamp(26px, 2.3vw, 36px)/1.15 "Cormorant Garamond",
+    serif;
+  color: #551927;
+  margin: 0 0 18px;
+}
+.cf-panel p,
+.cf-selection p,
+.cf-share span {
+  color: #695d54;
+  line-height: 1.65;
+  margin: 5px 0 10px;
+}
+.cf-panel hr {
+  margin: 20px 0;
+  border-color: #e6daca;
+}
+.cf-panel small {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #805525;
+  margin-block: 6px;
+}
+.cf-hero {
+  background: linear-gradient(105deg, #fcf8f1, white);
+  border-top: 2px solid #956934;
+}
+.cf-hero strong {
+  background: #551927;
+  color: #fff9ef;
+  padding: 8px 17px;
+  border-radius: 30px;
+  font-size: 13px;
+}
+.cf-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cf-bar b {
+  font-size: 16px;
+  color: #551927;
+}
+.at .cf-link {
+  display: inline-block;
+  color: #611c2e;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding-block: 9px;
+  cursor: pointer;
+}
+.cf-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+.cf-progress {
+  display: flex;
+  margin: 26px 0 8px;
+  list-style: none;
+  padding: 0;
+}
+.cf-progress li {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  align-content: start;
+  gap: 10px;
+  position: relative;
+  color: #766d65;
+  font-size: 13px;
+}
+.cf-progress li + li:before {
+  content: "";
+  position: absolute;
+  width: 100%;
+  right: 50%;
+  top: 20px;
+  background: #dfd6ca;
+  height: 2px;
+}
+.cf-progress span {
+  z-index: 1;
+  border: 1px solid #dfd6ca;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: white;
+  width: 42px;
+  height: 42px;
+}
+.cf-progress .reached {
+  color: #551927;
+  font-weight: 600;
+}
+.cf-progress li.reached:before,
+.cf-progress .reached span {
+  background: #551927;
+  border-color: #551927;
+  color: white;
+}
+.cf-progress [aria-current] span {
+  box-shadow: 0 0 0 4px #ebdecc;
+}
+.cf-item,
+.cf-row {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding-block: 18px;
+  border-top: 1px solid #eee6da;
+}
+.cf-item img,
+.cf-item > :first-child {
+  width: 64px;
+  height: 82px;
+  object-fit: cover;
+  background: #fcf8f1;
+}
+.cf-item:last-of-type {
+  margin-bottom: 14px;
+}
+.cf-row {
+  grid-template-columns: 2fr 1.4fr 1fr auto;
+}
+.cf-row:hover {
+  background: #fcf8f1;
+}
+.cf-fields {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
+  margin: 18px 0;
+}
+.cf-fields label,
+.cf-share {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.cf-share {
+  margin-top: 20px;
+}
+.cf-share select,
+.cf-bar select,
+.at-dialog .cf-fields :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #cbb9a4;
+  padding: 10px;
+  background: white;
+  color: #362928;
+}
+.cf-bar select {
+  width: auto;
+  max-width: 100%;
+}
+.cf-selection {
+  border-top: 1px solid #e6daca;
+  padding: 14px 0;
+}
+.at .cf-selection input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #551927;
+  vertical-align: middle;
+  margin-right: 9px;
+}
+.kc-wishlist-grid small {
+  display: block;
+  color: #695d54;
+  font-size: 13px;
+  margin: 6px auto 12px;
+}
+.kc-wishlist-grid article {
+  text-align: center;
+  min-width: 0;
+}
+.at .cf-move {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 4px;
+  font-size: 12px;
+}
+.at .cf-panel .at-btn {
+  min-width: 0;
+  white-space: normal;
+}
+@media (max-width: 800px) {
+  .cf-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cf-progress {
+    display: grid;
+    gap: 0;
+    margin-bottom: 0;
+  }
+  .cf-progress li {
+    display: flex;
+    align-items: center;
+    padding-block: 6px;
+    gap: 16px;
+  }
+  .cf-progress li + li:before {
+    top: -50%;
+    left: 20px;
+    height: 100%;
+    width: 2px;
+  }
+  .cf-item {
+    gap: 10px;
+    grid-template-columns: 48px 1fr auto;
+    font-size: 13px;
+  }
+  .cf-item > :first-child {
+    width: 48px;
+    height: 64px;
+  }
+  .cf-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .cf-row > :nth-child(even) {
+    text-align: right;
+  }
+  .cf-fields {
+    grid-template-columns: 1fr;
+  }
+}

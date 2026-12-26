@@ -1,5 +1,8 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import {api} from "../services/api";
+import {displayAddress} from "../storefront/Profile";
+import {checkBag} from "../storefront/Selection";
 import Header from "../components/Header";
 import PopupModal from "../components/PopupModal";
 import WhatsAppOrderButton from "../components/WhatsAppOrderButton";
@@ -15,14 +18,26 @@ export default function Checkout() {
   const { country, currencySymbol, getLineMinorUnits, formatMinorUnits } = useCurrency();
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
+  const [addresses,setAddresses]=useState([]),[address,select]=useState("");
+  const [verified,verify]=useState(null),[issue,report]=useState(""),[attempt,retry]=useState(0);
+  useEffect(()=>{
+    if(localStorage.getItem("token"))api.get("/auth/profile").then(r=>setAddresses(r.data.addresses||[])).catch(()=>setAddresses([]))
+  },[])
+  useEffect(()=>{
+    const c=new AbortController()
+    verify(null);report("")
+    if(cart.length&&!hasDemo(cart))checkBag(cart,c.signal).then(()=>{if(!c.signal.aborted)verify(cart)}).catch(e=>{if(!c.signal.aborted)report(e.isAxiosError?"Could not confirm availability. Check your bag or retry.":e.message)})
+    return ()=>c.abort()
+  },[cart,attempt])
   const total = cart.reduce((sum, item) => sum + getLineMinorUnits(item.price, item.quantity), 0);
   const count = cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
   const message = useMemo(() => {
     let user = null;
     try { user = JSON.parse(localStorage.getItem("user") || "null"); } catch { user = null; }
     const text = buildCartOrderMessage({ items: cart, country, origin: getPublicSiteUrl(), customerName: getCustomerName(user) });
-    return text && note.trim() ? `${text}\n\nCustomer note: ${note.trim()}` : text;
-  }, [cart, country, note]);
+    const summary=text && note.trim() ? `${text}\n\nCustomer note: ${note.trim()}` : text;
+    return summary&&address?summary+"\nDelivery address: "+address:summary;
+  }, [cart, country, note,address]);
 
   function review() {
     if (!cart.length) { setError("Your bag is empty. Add a piece before contacting us."); return false; }
@@ -66,6 +81,7 @@ export default function Checkout() {
                     <strong>{currencySymbol}{formatMinorUnits(getLineMinorUnits(item.price, item.quantity))}</strong>
                   </article>
                 ))}
+                {!!addresses.length&&<label className="cf-share">Include an address in WhatsApp (optional)<select value={address} onChange={e=>select(e.target.value)}><option value="">Do not share an address</option>{addresses.map((a,i)=><option value={displayAddress(a)} key={i}>{a.label} · {a.street}</option>)}</select>{address&&<span>{address}</span>}</label>}
                 <label htmlFor="order-note" className="kc-note-label">Message to the boutique <span>(optional)</span></label>
                 <textarea id="order-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} rows={4} placeholder="Share any questions or special requests" className="kc-order-note" />
               </div>
@@ -75,7 +91,8 @@ export default function Checkout() {
                 <div className="kc-order-total"><span>Estimated total</span><strong>{currencySymbol}{formatMinorUnits(total)}</strong></div>
                 <p>Delivery, availability and final pricing will be confirmed by our team. This is an enquiry, not a payment or confirmed order.</p>
                 {hasDemo(cart) && <p role="status">Remove demo pieces before ordering.</p>}
-                <WhatsAppOrderButton message={message} label="Continue on WhatsApp" onBeforeOpen={review} disabled={hasDemo(cart)} className="at-btn" />
+                {issue?<p role="alert">{issue} <button className="cf-link" onClick={()=>retry(attempt+1)}>Retry</button></p>:!hasDemo(cart)&&verified!==cart&&<p role="status">Checking prices and stock…</p>}
+                <WhatsAppOrderButton message={message} label="Continue on WhatsApp" onBeforeOpen={review} disabled={hasDemo(cart)||verified!==cart} className="at-btn" />
               </aside>
             </div>
           )}

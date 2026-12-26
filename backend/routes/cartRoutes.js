@@ -8,7 +8,10 @@ import {
 } from "../controllers/cartController.js";
 import { protect } from "../middleware/authMiddleware.js";
 
+import {saveSelection} from "../controllers/cartSelection.js"
 const router = express.Router();
+router.patch("/quantity",protect,saveSelection)
+router.post("/selection",protect,saveSelection)
 
 router.post("/add", protect, addToCart);
 router.get("/", protect, getCart);

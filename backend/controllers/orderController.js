@@ -123,10 +123,11 @@ export const getOrder = async (req, res) => {
 export const cancelOrder = async (req, res) => {
   try {
     const userId = req.user.id;
-    const reason = req.body.reason || "No reason provided";
+    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 300) : "";
+    if (!reason) return res.status(400).json({message:"Please enter a cancellation reason."});
 
     const updated = await Order.findOneAndUpdate(
-      { _id: req.params.id, user: userId },
+      { _id: req.params.id, user: userId, status: {$in:["Ordered","Processing"]} },
       {
         status: "Cancelled",
         cancelledReason: reason,
@@ -135,6 +136,7 @@ export const cancelOrder = async (req, res) => {
       { new: true }
     );
 
+    if (!updated) return res.status(409).json({message:"This order can no longer be cancelled."});
     res.json(updated);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -145,11 +147,13 @@ export const deleteOrder = async (req, res) => {
   try {
     const userId = req.user.id;
 
-    await Order.findOneAndDelete({
+    const removed = await Order.findOneAndDelete({
+      status:"Cancelled",
       _id: req.params.id,
       user: userId
     });
 
+    if(!removed)return res.status(409).json({message:"Only cancelled orders can be deleted."});
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ message: err.message });

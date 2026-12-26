@@ -33,6 +33,8 @@ const orderSchema = new mongoose.Schema({
       price: Number,
       quantity: Number,
       size: String,
+      colour: String,
+      sku: String,
       img: String
     }
   ],

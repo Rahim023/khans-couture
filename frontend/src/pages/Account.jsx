@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
+import {Profile} from "../storefront/Profile";
 import Header from "../components/Header";
 import { Foot } from "../atelier/Common";
 import "../storefront/customer.css";
@@ -14,13 +15,25 @@ export default function Account() {
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [ordersError, setOrdersError] = useState("");
 
-  useEffect(() => {
-    try {
-      setUser(JSON.parse(localStorage.getItem("user") || "null"));
-    } catch {
-      setUser(null);
-    }
-  }, []);
+  const [profileError, fail] = useState(false);
+  const [attempt,retry]=useState(0);
+  const signed=!!localStorage.getItem("token");
+  useEffect(()=>{
+    if(!signed)return;
+    const c=new AbortController();
+    fail(false);
+    api.get("/auth/profile",{signal:c.signal}).then(({data})=>{
+      const cached=JSON.parse(localStorage.getItem("user")||"{}")||{};
+      setUser({...cached,...data});
+    }).catch(()=>{if(!c.signal.aborted)fail(true)});
+    return ()=>c.abort()
+  },[signed,attempt]);
+  function saved(data){
+    const next={...user,...data};
+    setUser(next);
+    const {addresses,...cached}=next;
+    localStorage.setItem("user",JSON.stringify(cached));
+  }
 
   useEffect(() => {
     if (!localStorage.getItem("token")) { setOrdersLoading(false); return; }
@@ -38,8 +51,8 @@ export default function Account() {
           <section className="at-intro">
             <div><Link to="/">Home</Link> / Account</div>
             <h1>Account</h1>
-            <p>Sign in to view your orders and membership details.</p>
-            <button type="button" onClick={() => navigate("/login")} className="at-btn mt-6">Sign in</button>
+            {signed ? profileError ? <p role="alert">Could not load profile. <button className="cf-link" onClick={()=>retry(attempt+1)}>Try again</button></p> : <p>Loading profile…</p> : <><p>Sign in to view your orders and membership details.</p>
+            <button type="button" onClick={() => navigate("/login")} className="at-btn mt-6">Sign in</button></>}
           </section>
         </main>
         <Foot />
@@ -78,14 +91,7 @@ export default function Account() {
           </section>
 
           <section className="grid gap-5 sm:grid-cols-2">
-            <article className="rounded-2xl border border-[#e5dac8] bg-white p-6">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9a805a]">Customer information</p>
-              <dl className="mt-5 space-y-3 text-sm">
-                <div><dt className="text-[#8a817c]">Email</dt><dd className="mt-1 font-semibold text-[#242020]">{user.email || "Not provided"}</dd></div>
-                <div><dt className="text-[#8a817c]">Name</dt><dd className="mt-1 font-semibold text-[#242020]">{user.username || "Not provided"}</dd></div>
-                <div><dt className="text-[#8a817c]">Customer ID</dt><dd className="mt-1 font-semibold text-[#242020]">{customerId}</dd></div>
-              </dl>
-            </article>
+            <Profile user={user} onSave={saved}/>
             <article className="rounded-2xl border border-[#e5dac8] bg-white p-6">
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9a805a]">Recent orders</p>
               {ordersLoading ? <p className="mt-5 text-sm text-[#756d69]">Loading orders...</p> : ordersError ? <p role="alert" className="mt-5 text-sm text-red-700">{ordersError}</p> : orders.length === 0 ? (
@@ -104,15 +110,7 @@ export default function Account() {
               )}
               <Link to="/orders" className="mt-4 inline-block text-sm font-semibold text-[#470707]">View all orders →</Link>
             </article>
-            <article className="rounded-2xl border border-[#e5dac8] bg-white p-6">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9a805a]">Tailoring</p>
-              <p className="mt-5 text-sm text-[#756d69]">Custom enquiries and approved measurements appear here after an account lookup is linked.</p>
-              <Link to="/custom-order" className="mt-4 inline-block font-semibold text-[#470707]">Start a custom enquiry</Link>
-            </article>
-            <article className="rounded-2xl border border-[#e5dac8] bg-white p-6">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9a805a]">Membership benefits</p>
-              <p className="mt-5 text-sm text-[#756d69]">Loyalty stamps and referral rewards will appear after confirmed qualifying purchases.</p>
-            </article>
+            <Link to="/custom-order" className="cf-link">Start a custom enquiry →</Link>
           </section>
         </div>
         </div>

@@ -1,22 +1,22 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import { Heart } from "lucide-react";
+import { WishCard } from "../storefront/Selection";
 import Header from "../components/Header";
 import PopupModal from "../components/PopupModal";
-import { Foot, Photo } from "../atelier/Common";
-import { useCurrency } from "../context/CurrencyContext";
-import { hasDemo } from "../storefront/demo";
+import { Foot } from "../atelier/Common";
 import { useWishlist } from "./WishlistContext";
 import "../storefront/customer.css";
 
 export default function Wishlist() {
   const { wishlist, loading, removeFromWishlist } = useWishlist();
-  const { currencySymbol, convertPrice } = useCurrency();
   const [error, setError] = useState("");
-  async function remove(item) {
-    if (!await removeFromWishlist(item.id)) setError("Could not remove this piece. Please try again.");
+  const [added,notify]=useState(false);
+  async function remove(id,quiet=false) {
+    const ok=await removeFromWishlist(id);
+    if(!ok&&!quiet)setError("Could not remove this piece. Please try again.");
+    if(ok&&quiet)notify(true);
+    return ok;
   }
-
   return (
     <>
       <Header />
@@ -29,6 +29,7 @@ export default function Wishlist() {
         </section>
         <section className="at-gridwrap kc-customer-content">
           <div className="kc-customer-bar"><span>{loading ? "Loading pieces…" : `${wishlist.length} ${wishlist.length === 1 ? "piece" : "pieces"}`}</span><Link to="/products">Explore collection</Link></div>
+          {added&&<p role="status">Added to your bag. <Link className="cf-link" to="/cart">Review bag</Link></p>}
           {!loading && !wishlist.length ? (
             <div className="kc-customer-empty">
               <h2>No saved pieces yet</h2>
@@ -37,20 +38,7 @@ export default function Wishlist() {
             </div>
           ) : (
             <div className="at-grid kc-wishlist-grid">
-              {wishlist.map((item) => {
-                const path = item.slug ? `/signature/${encodeURIComponent(item.slug)}` : `/product/${encodeURIComponent(item.id)}`;
-                return (
-                  <article key={item.id}>
-                    <div className="at-photo">
-                      <Link to={path} aria-label={`View ${item.title}`}><Photo src={item.img} alt={item.title} /></Link>
-                      <button className="at-heart" type="button" aria-label={`Remove ${item.title} from wishlist`} onClick={() => remove(item)}><Heart size={18} fill="currentColor" /></button>
-                    </div>
-                    <h2><Link to={path}>{hasDemo([item]) && "Demo · "}{item.title}</Link></h2>
-                    <p>{currencySymbol}{convertPrice(item.price)}</p>
-                    <Link className="kc-product-link" to={path}>View &amp; choose options</Link>
-                  </article>
-                );
-              })}
+              {wishlist.map(item=><WishCard key={item.id} item={item} remove={remove}/>)}
             </div>
           )}
         </section>

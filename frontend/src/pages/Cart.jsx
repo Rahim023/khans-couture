@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { Minus, Plus, Trash2 } from "lucide-react";
+import {checkBag} from "../storefront/Selection";
 import Header from "../components/Header";
 import PopupModal from "../components/PopupModal";
 import { Foot, Photo } from "../atelier/Common";
@@ -10,22 +11,24 @@ import { useCart } from "./CartContext";
 import "../storefront/customer.css";
 
 export default function Cart() {
-  const { cart, addToCart, removeFromCart, clearCart, updateGuestQuantity } = useCart();
+  const { cart, mergeError, setQuantity, removeFromCart, clearCart } = useCart();
   const { currencySymbol, convertPrice, getLineMinorUnits, formatMinorUnits } = useCurrency();
   const [confirmClear, setConfirmClear] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const signedIn = (localStorage.getItem("token") || "").split(".").length === 3;
   const total = cart.reduce((sum, item) => sum + getLineMinorUnits(item.price, item.quantity), 0);
   const count = cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
 
   async function changeQuantity(item, delta) {
     setBusy(true);
-    const success = signedIn
-      ? await addToCart({ ...item, quantity: 1 })
-      : updateGuestQuantity(item.id, item.size, item.colour || item.color, Number(item.quantity) + delta);
-    setBusy(false);
-    if (!success) setError("Could not update your bag. Please try again.");
+    try {
+      if(delta>0&&!localStorage.getItem("token")){
+        const lines=cart.filter(x=>x.id===item.id).map(x=>x===item?{...x,quantity:x.quantity+delta}:x);
+        await checkBag(lines);
+      }
+      if (!await setQuantity(item,Number(item.quantity)+delta)) setError("Could not update your bag.");
+    } catch(err) { setError(err.response?.data?.message||err.message||"Could not update your bag. Please try again."); }
+    finally { setBusy(false); }
   }
   async function remove(item) {
     if (!await removeFromCart(item.id, item.size, item.colour || item.color)) {
@@ -49,6 +52,7 @@ export default function Cart() {
           <p>Review your selected pieces before continuing.</p>
         </section>
         <section className="at-gridwrap kc-customer-content">
+          {mergeError&&<p role="alert">Your guest bag remains on this device. {mergeError}</p>}
           <div className="kc-customer-bar"><span>{count} {count === 1 ? "item" : "items"}</span><Link to="/products">Continue shopping</Link></div>
           {!cart.length ? (
             <div className="kc-customer-empty">
@@ -68,16 +72,15 @@ export default function Cart() {
                       {(item.colour || item.color) && <p>Colour: {item.colour || item.color}</p>}
                       <p>{currencySymbol}{convertPrice(item.price)} each</p>
                       <div className="kc-quantity">
-                        {!signedIn && <button type="button" aria-label={`Decrease quantity of ${item.title}`} disabled={busy || item.quantity <= 1} onClick={() => changeQuantity(item, -1)}><Minus size={15} /></button>}
+                        <button type="button" aria-label={`Decrease quantity of ${item.title}`} disabled={busy || item.quantity <= 1} onClick={() => changeQuantity(item, -1)}><Minus size={15} /></button>
                         <span>Qty {item.quantity}</span>
                         <button type="button" aria-label={`Increase quantity of ${item.title}`} disabled={busy} onClick={() => changeQuantity(item, 1)}><Plus size={15} /></button>
                       </div>
-                      {signedIn && <p className="kc-hint">To reduce quantity, remove this item and add it again.</p>}
                     </div>
-                    <div className="kc-bag-end"><strong>{currencySymbol}{formatMinorUnits(getLineMinorUnits(item.price, item.quantity))}</strong><button type="button" aria-label={`Remove ${item.title} from bag`} onClick={() => remove(item)}><Trash2 size={17} /> Remove</button></div>
+                    <div className="kc-bag-end"><strong>{currencySymbol}{formatMinorUnits(getLineMinorUnits(item.price, item.quantity))}</strong><button type="button" disabled={busy} aria-label={`Remove ${item.title} from bag`} onClick={() => remove(item)}><Trash2 size={17} /> Remove</button></div>
                   </article>
                 ))}
-                <button className="kc-text-button" type="button" onClick={() => setConfirmClear(true)}>Clear bag</button>
+                <button className="kc-text-button" type="button" disabled={busy} onClick={() => setConfirmClear(true)}>Clear bag</button>
               </div>
               <aside className="kc-order-card">
                 <h2>Order summary</h2>

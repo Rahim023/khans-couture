@@ -1,5 +1,5 @@
 // src/pages/CartContext.jsx
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { API_BASE_URL } from "../services/api";
 
@@ -12,6 +12,7 @@ const resolveProductId = (product) => {
 };
 
 export const CartProvider = ({ children }) => {
+  const [mergeError,setMergeError]=useState("");
   const [cart, setCart] = useState([]);
   const [showLoginModal, setShowLoginModal] = useState(false);
 
@@ -77,6 +78,7 @@ export const CartProvider = ({ children }) => {
 
       try {
         // If logged in, first merge guest cart then fetch server cart
+        setMergeError("");
         await mergeGuestCart();
         const res = await axiosInstance.get("/cart");
         if (mounted) setCart((res.data.items || []).map(normalizeItem));
@@ -103,31 +105,19 @@ export const CartProvider = ({ children }) => {
     };
   }, []);
 
-  // Merge guest cart into server when user logs in
+  const merging=useRef(null);
+  // One request per guest bag, even when React replays the mount effect.
   const mergeGuestCart = async () => {
     const guest = getGuestCart();
     if (!guest || guest.length === 0) return;
 
-    try {
-      for (const it of guest) {
-        const payload = {
-          productId: String(it.productId || it.id || it._id),
-          title: it.title,
-          price: Number(it.price || it.amount || 0),
-          img: it.img,
-          quantity: Number(it.quantity || 1),
-          size: it.size,
-          colour: it.colour || it.color || "",
-          sku: it.sku || "",
-          slug: it.slug || "",
-          requiresSize: Boolean(it.requiresSize),
-        };
-        await axiosInstance.post("/cart/add", payload);
-      }
-      clearGuestCart();
-    } catch (err) {
-      console.warn("Failed merging guest cart:", err.response?.data || err);
-    }
+    if(merging.current)return merging.current;
+    const items=guest.map(it=>({...it,productId:resolveProductId(it),quantity:Number(it.quantity||1)}));
+    merging.current=axiosInstance.post("/cart/selection",{items})
+      .then(clearGuestCart)
+      .catch(err=>setMergeError(err.response?.data?.message||"Could not merge guest items."))
+      .finally(()=>{merging.current=null;});
+    return merging.current;
   };
 
   // ADD TO CART
@@ -188,7 +178,7 @@ export const CartProvider = ({ children }) => {
         requiresSize: Boolean(product.requiresSize),
       };
 
-      const res = await axiosInstance.post("/cart/add", payload);
+      const res = await axiosInstance.post("/cart/selection", {items:[payload]});
       const items = res.data.items || [];
       setCart(items.map(normalizeItem));
       return true;
@@ -282,9 +272,29 @@ export const CartProvider = ({ children }) => {
     }
   };
 
+  async function addSelection(items) {
+    if (isValidToken(localStorage.getItem("token"))) {
+      const {data}=await axiosInstance.post("/cart/selection",{items});
+      setCart(data.items.map(normalizeItem));return;
+    }
+    const next=getGuestCart();
+    for(const {stock,tracked,...item} of items){
+      const same=next.filter(x=>resolveProductId(x)===item.productId);
+      const old=same.find(x=>(x.size||"")===item.size&&(x.colour||x.color||"")===item.colour);
+      const used=tracked?Number(old?.quantity||0):same.reduce((n,x)=>n+Number(x.quantity),0);
+      if(used+item.quantity>stock)throw Error("Check stock and quantity already in your bag.");
+      if(old)Object.assign(old,item,{quantity:Number(old.quantity)+item.quantity});else next.push(item);
+    }
+    saveGuestCart(next);setCart(next.map(normalizeItem));
+  }
+  async function setQuantity(item,quantity) {
+    if(!isValidToken(localStorage.getItem("token")))return updateGuestQuantity(item.id,item.size,item.colour||item.color,quantity);
+    const {data}=await axiosInstance.patch("/cart/quantity",{productId:item.id,size:item.size,colour:item.colour||item.color,previous:item.quantity,quantity});
+    setCart(data.items.map(normalizeItem));return true;
+  }
   return (
     <CartContext.Provider
-      value={{ cart, addToCart, removeFromCart, clearCart, updateGuestQuantity, showLoginModal, setShowLoginModal }}
+      value={{ cart, mergeError, setQuantity, addSelection, addToCart, removeFromCart, clearCart, updateGuestQuantity, showLoginModal, setShowLoginModal }}
     >
       {children}
     </CartContext.Provider>

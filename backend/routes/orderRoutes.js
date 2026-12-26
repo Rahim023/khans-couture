@@ -1,5 +1,5 @@
 import express from "express";
-import auth from "../middleware/authMiddleware.js";
+import auth, { requireAdmin } from "../middleware/authMiddleware.js";
 import {
   getAllOrders,
   getMyOrders,
@@ -10,7 +10,7 @@ import {
 
 const router = express.Router();
 
-router.get("/", auth, getAllOrders);
+router.get("/", auth, requireAdmin, getAllOrders);
 router.get("/my-orders", auth, getMyOrders);
 router.post("/", auth, (_req, res) => res.status(410).json({
   message: "Online order creation is disabled. Please complete your enquiry through WhatsApp.",

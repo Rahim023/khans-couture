@@ -173,6 +173,8 @@ export const createAdminOrder = async (req, res) => {
       price: Number(item.price || 0),
       quantity: Number(item.quantity || 1),
       size: cleanText(item.size),
+      colour: cleanText(item.colour || item.color),
+      sku: cleanText(item.sku),
       img: cleanText(item.img),
     }));
     if (normalizedItems.some((item) => !item.productId || !item.title || item.price < 0 || item.quantity < 1 || !item.size)) {
