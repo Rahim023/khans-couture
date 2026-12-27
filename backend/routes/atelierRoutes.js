@@ -8,7 +8,9 @@ import express from "express";
 import { rateLimit } from "express-rate-limit";
 import { database, mode } from "../services/inventory.js";
 import { SaleError } from "../services/pos.js";
-import { capture, tx, updateJob } from "../services/atelier.js";
+import protect from "../middleware/authMiddleware.js";
+import { isCustomer } from "../services/studioCustomers.js";
+import { customerEnquiries, capture, tx, updateJob } from "../services/atelier.js";
 import {repairCustomer} from "../services/customerRepair.js";
 import { addCustomer, directory } from "../services/studioCustomers.js";
 export const publicEnquiries = express.Router(),
@@ -29,6 +31,7 @@ const route = (fn) => async (req, res) => {
   }
 };
 const actor = (req) => req.user.username || String(req.user._id);
+publicEnquiries.get("/mine",protect,route((pool,req)=>customerEnquiries(pool,req.user._id)));
 publicEnquiries.post(
   "/",
   rateLimit({
@@ -36,7 +39,9 @@ publicEnquiries.post(
     limit: 25,
     message: { message: "Please wait a few minutes before trying again." },
   }),
-  route((pool, req) => tx(pool, (db) => capture(db, req.body, null))),
+  (req,res,next)=>req.headers.authorization?protect(req,res,next):next(),
+  route((pool, req) => tx(pool, (db) => capture(db, req.body, null,
+    req.user && isCustomer(req.user) ? String(req.user._id) : null))),
 );
 atelierAdmin.get(
   "/customers",

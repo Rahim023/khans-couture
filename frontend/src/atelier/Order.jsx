@@ -9,7 +9,8 @@ import { primaryImage } from "../storefront/catalogue";
 import { Dialog, Photo, Foot, usePrice } from "./Common";
 import { Picker, hex } from "./Picker";
 import { SizeGuide, sizes } from "./SizeGuide";
-import { draft } from "./drafts";
+import "./journal.css";
+import { draft,latest,snapshot,owner,designKey } from "./drafts";
 const steps = [
   "Details",
   "Design",
@@ -135,7 +136,9 @@ export default function Order({ bridal = false }) {
 }
 function Flow({ bridal, q }) {
   const piece = q.get("piece"),
-    key = (bridal ? "bridal" : "custom") + "-" + (piece || "new");
+    key = designKey(bridal,piece);
+  const [account]=useState(owner);
+  const signed=account!=="guest" && !JSON.parse(localStorage.getItem("user")||"null")?.isAdmin;
   const { currency } = useCurrency(),
     format = usePrice();
   const [step, go] = useState(0),
@@ -162,9 +165,17 @@ function Flow({ bridal, q }) {
       .slice(0, 10);
   useEffect(() => {
     let active = true;
-    draft(key)
+    if(signed)api.get("/auth/profile").then(({data:u})=>{
+      if(active)set(v=>({"Full name":u.username,"WhatsApp number":u.contactNumber,Email:u.email,Country:u.country,...v}));
+    }).catch(()=>{});
+    latest(key,q.get("draft"))
       .then((a) => {
-        if (active) remember(a);
+        if (!active)return;
+        remember(a);
+        if(q.get("draft")){
+          if(a)resume(a);
+          else tell("This version is unavailable on the current device or account.");
+        }
       })
       .catch(() => {});
     const controller = new AbortController();
@@ -208,8 +219,8 @@ function Flow({ bridal, q }) {
     tell("");
     try {
       const data = { step, values, tones, images, samples };
-      await draft(key, "put", data);
-      remember(data);
+      if(account!==owner())throw Error();
+      remember(await snapshot(key,data));
       report({
         title: "Draft saved",
         body: "Your details and any reference images are saved in this browser only. Return to this form on the same device and choose Resume saved draft.",
@@ -229,7 +240,7 @@ function Flow({ bridal, q }) {
     go(n);
     window.scrollTo(0, 0);
   }
-  function resume() {
+  function resume(saved) {
     set(saved.values);
     paint(saved.tones);
     pics(saved.images);
@@ -405,6 +416,8 @@ function Flow({ bridal, q }) {
   const attempt=React.useRef({});
   async function submitEnquiry(){
     if(attempt.current.busy)return;
+    if(piece&&!pieceData)return tell("Please reselect the original piece before submitting.");
+    if(account!==owner())return tell("Your account changed. Reload before submitting.");
     const details=Object.fromEntries([...lines,...shades.map(([k,v])=>[k+" shade",hex(v)]),["Reference files to request",String(files.length)]]);
     const payload={kind:bridal?"bridal":"regular",consent,details};
     const fingerprint=JSON.stringify(payload);
@@ -461,7 +474,14 @@ function Flow({ bridal, q }) {
     <>
       <Header />
       <main className="at">
-        <section className="at-order">
+        <section className={"at-order atelier-flow"+(bridal?" bridal-flow":"")}>
+          <div className="atelier-rail">
+            <span>{bridal?"Bridal consultation":"Bespoke tailoring"}</span>
+            <Link to="/my-atelier?view=drafts"><Bookmark size={15}/> Draft history</Link>
+            <Link to="/my-atelier">My enquiries ↗</Link>
+          </div>
+          {bridal && <div className="bridal-heading"><h1>The bridal atelier</h1><em>From your wedding date to your final fitting.</em>
+          <p>{review?"02   /   Review your plans":"01   /   Your consultation"}</p></div>}
           {!bridal && (
             <>
               <h1>Create Your Own</h1>
@@ -509,7 +529,7 @@ function Flow({ bridal, q }) {
               </p>
               {saved && (!piece || pieceData) && (
                 <div className="at-row at-draft">
-                  <button type="button" disabled={saving} onClick={resume}>
+                  <button type="button" disabled={saving} onClick={()=>resume(saved)}>
                     Resume saved draft
                   </button>
                   <button
@@ -517,8 +537,8 @@ function Flow({ bridal, q }) {
                     disabled={saving}
                     onClick={async () => {
                       try {
-                        await draft(key, "delete");
-                        remember(null);
+                        await draft(saved.storageKey||key, "delete");
+                        remember(await latest(key));
                         tell("Saved copy deleted.");
                       } catch {
                         tell("Unable to delete draft.");
@@ -559,6 +579,7 @@ function Flow({ bridal, q }) {
                       "tel",
                       "Include country code",
                     )}
+                    {signed && <small>Use the phone number on your account, including the country code.</small>}
                     {field("Email", null, false, "email")}
                     {field("Country", null, true)}
                     {field("City", null, true)}
@@ -746,6 +767,7 @@ function Flow({ bridal, q }) {
                       WhatsApp. Your files stay on this device.
                     </p>
                   )}
+                  {!signed&&<p>Guest enquiries are sent to the boutique. For online tracking, start a new enquiry after signing in. Guest drafts stay in guest mode.</p>}
                   <p>We save your enquiry before opening WhatsApp, even if you close the chat. Tap Send there to share your message. This does not place an order.</p>
                   <label style={{display:"flex",gap:10,alignItems:"center"}}>
                     <input type="checkbox" style={{width:18,height:18}} checked={consent} disabled={saving} onChange={e=>setConsent(e.target.checked)}/>
@@ -806,6 +828,7 @@ function Flow({ bridal, q }) {
             <section style={{ textAlign: "center", justifyItems: "center" }}>
               {feedback.error ? <X size={32} /> : <Check size={32} />}
               <h2>{feedback.title}</h2>
+              {feedback.link && signed && <Link className="at-link" to="/my-atelier">Track my enquiry →</Link>}
               {feedback.link && <a className="at-link" target="_blank" rel="noreferrer" href={feedback.link}>Open WhatsApp again</a>}
               <p role={feedback.error ? "alert" : "status"}>{feedback.body}</p>
               <button

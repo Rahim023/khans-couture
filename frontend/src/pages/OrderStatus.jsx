@@ -145,6 +145,7 @@ export default function OrderStatus() {
             <Link to="/account">Account</Link> /{" "}
             <Link to="/orders">My orders</Link>
           </div>
+          <Link className="cf-link" to="/my-atelier">Custom & bridal enquiries · Drafts →</Link>
           <h1>{orderId ? "Track your order" : "My orders"}</h1>
           <p>Follow your pieces from the boutique to your door.</p>
         </section>

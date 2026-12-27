@@ -4,6 +4,12 @@ import bcrypt from "bcryptjs";
 const userSchema = new mongoose.Schema({
   username: { type: String, required: true },
   email: { type: String, required: true, unique: true },
+  googleSubject: {type:String, unique:true, sparse:true, select:false},
+  sessionVersion: {type:Number,default:0},
+  resetDigest: {type:String,select:false},
+  resetExpires: {type:Date,select:false},
+  resetSent: {type:Date,select:false},
+  resetAttempts: {type:Number,select:false},
   password: { type: String, required: true },
   phone: { type: String, required: true },
   phoneKey: { type: String, unique: true, sparse: true, select: false },

@@ -7,9 +7,11 @@ export const protect = async (req, res, next) => {
   if (!token) return res.status(401).json({ message: "No token" });
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, {algorithms:["HS256"]});
     req.user = await User.findById(decoded.id).select("-password");
     if (!req.user) return res.status(401).json({ message: "User not found" });
+    if ((decoded.version ?? 0) !== (req.user.sessionVersion ?? 0))
+      return res.status(401).json({message:"Please sign in again."});
     next();
   } catch (err) {
     console.error("authMiddleware Error:", err);

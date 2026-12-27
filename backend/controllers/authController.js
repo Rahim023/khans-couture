@@ -6,7 +6,7 @@ import { nextCustomerId } from "../services/idService.js";
 import { sendOTPVerificationEmail } from "../services/emailService.js";
 import { validateEmailDomain } from "../services/emailValidation.js";
 
-const generateToken = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "7d" });
+export const generateToken = (id, version=0) => jwt.sign({ id, version }, process.env.JWT_SECRET, { expiresIn: "7d" });
 const hashVerificationCode = (code) =>
   crypto.createHash("sha256").update(String(code)).digest("hex");
 const createVerificationCode = () => String(crypto.randomInt(100000, 1000000));
@@ -121,7 +121,7 @@ export const verifyEmail = async (req, res) => {
       email: user.email,
       role: user.role || "customer",
       isAdmin: user.role === "admin",
-      token: generateToken(user._id),
+      token: generateToken(user._id,user.sessionVersion),
     });
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -188,7 +188,7 @@ export const login = async (req, res) => {
         email: user.email,
         role: user.role || "customer",
         isAdmin,
-        token: generateToken(user._id)
+        token: generateToken(user._id,user.sessionVersion)
       });
     } else {
       res.status(401).json({ message: "Invalid credentials" });

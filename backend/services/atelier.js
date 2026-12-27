@@ -95,7 +95,7 @@ export function validKey(key) {
   );
   return key;
 }
-export async function capture(db, body, staff) {
+export async function capture(db, body, staff, accountId = null) {
   const key = validKey(body?.key),
     kind = body.kind,
     d = fields(body.details);
@@ -127,7 +127,7 @@ export async function capture(db, body, staff) {
         kind,
         d,
         consent,
-        staff ? body.customerKey : null,
+        staff ? body.customerKey : accountId,
       ]),
     )
     .digest("hex");
@@ -145,14 +145,14 @@ export async function capture(db, body, staff) {
     );
     return { reference: existing.reference };
   }
-  const c =
+  const c = accountId ? await resolveContact(db,accountId) :
     staff && body.customerKey
       ? await resolveContact(db, clean(body.customerKey))
       : null;
   if (c)
     requireValue(
       phoneKey(c.phone) === phoneKey(phone),
-      "The selected customer’s number differs.",
+      accountId ? "Use your account phone number with its country code, or update it in My account." : "The selected customer’s number differs.",
     );
   const ref = await nextOrderId();
   const work = {
@@ -365,4 +365,25 @@ export async function updateJob(db, id, b, actor) {
     ],
   );
   return { reference: r.reference };
+}
+
+
+// Expose only customer-visible milestones. Staff notes, actors and measurements stay private.
+export async function customerEnquiries(db,userId) {
+ const {rows}=await db.query(`SELECT e.reference,e.kind,e.source,e.details->>'Garment' AS garment,
+ e."createdAt" AT TIME ZONE 'UTC' AS created, e.work, e."tailoringId" IS NOT NULL AS booked
+ FROM "Enquiry" e JOIN "Customer" c ON e."customerId"=c.id
+ WHERE c."mongoUserId"=$1 ORDER BY e."updatedAt" DESC`,[String(userId)]);
+ return rows.map(({work:w,booked,...row})=>{
+ const confirmed=booked && !!w.accepted;
+ const payments=(w.payments||[]).map(({at,amount,method})=>({at,amount,method}));
+ const history=[];
+ for(const {stage,at} of w.history||[]){
+ if(stage && stage!==history.at(-1)?.stage)history.push({stage,at});
+ }
+ return {...row,confirmed,stage:w.stage,history,
+ quote:confirmed||w.stage==="quotation_sent"?w.quote:null,
+ promised:confirmed?w.promised:null,fitting:confirmed?w.fitting:null,
+ payments:confirmed?payments:[]};
+ });
 }

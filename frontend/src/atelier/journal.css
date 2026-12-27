@@ -1,0 +1,210 @@
+.aj {
+  max-width: 1180px;
+  padding: clamp(112px, 12vw, 166px) 5% 80px;
+  margin: auto;
+  color: #4e1622;
+  min-height: 85vh;
+}
+.aj-cover {
+  background:
+    linear-gradient(95deg, #360611 4%, #410d1ccc 52%, transparent 110%),
+    url(/kc/bridal.webp) right 30% / 54% auto no-repeat,
+    #471221;
+  color: #fff6e7;
+  padding: clamp(26px, 5vw, 68px);
+  border-radius: 24px 24px 4px 4px;
+  box-shadow: 0 12px 32px #49131d12;
+}
+.aj small,
+.atelier-rail span,
+.bridal-heading p {
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #8a6336;
+  font-weight: 600;
+}
+.aj-cover small {
+  color: #ebd2a6;
+}
+.aj h1,
+.aj h2,
+.bridal-heading h1 {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-weight: 500;
+  line-height: 1.05;
+}
+.aj h1 {
+  font-size: clamp(48px, 7vw, 85px);
+  margin: 12px 0 26px;
+  color: inherit;
+}
+.aj h2 {
+  font-size: 32px;
+  margin: 18px 0 8px;
+  overflow-wrap: anywhere;
+}
+.aj-cover div,
+.aj-line,
+.atelier-rail,
+.aj nav {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.aj-line {
+  justify-content: space-between;
+}
+.aj a,
+.atelier-rail a {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-color: #b08b58;
+}
+.aj nav {
+  border-bottom: 1px solid #dfd4c3;
+  gap: clamp(10px, 3vw, 36px);
+  margin: 14px 0;
+}
+.aj nav button {
+  padding: 16px 0;
+  border-bottom: 3px solid transparent;
+  color: #77615b;
+  font-size: 15px;
+}
+.aj nav button[aria-pressed="true"] {
+  border-color: #65172a;
+  color: #551528;
+  font-weight: 700;
+}
+.aj nav button:last-child {
+  margin-left: auto;
+}
+.aj nav b {
+  background: #f7f0e5;
+  padding: 3px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+}
+.aj p {
+  font-size: 14px;
+  color: #74605b;
+  margin: 8px 0 16px;
+}
+.aj section {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.aj article {
+  padding: clamp(18px, 3vw, 32px);
+  background: #fffefa;
+  border: 1px solid #eadfce;
+  border-radius: 18px;
+  box-shadow: 0 8px 30px #50112508;
+}
+.aj article span {
+  color: #632031;
+  background: #f6ebe9;
+  border-radius: 40px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.aj dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  background: #f7f1e8;
+  padding: 16px;
+  border-radius: 12px;
+  gap: 12px;
+}
+.aj dt,
+.aj article button {
+  font-size: 13px;
+  color: #76534c;
+}
+.aj dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.aj progress {
+  width: 100%;
+  height: 7px;
+  accent-color: #6d2032;
+  margin: 6px 0 22px;
+}
+.aj details {
+  margin: 18px 0;
+  font-size: 14px;
+}
+.aj summary {
+  cursor: pointer;
+}
+.at-order.atelier-flow .atelier-rail {
+  border-block: 1px solid #dfd3bf;
+  padding: 14px 2px;
+  margin-bottom: 32px;
+  color: #591123;
+}
+.atelier-rail span {
+  margin-right: auto;
+}
+.atelier-flow .bridal-heading {
+  text-align: center;
+  margin-bottom: 26px;
+}
+.bridal-heading em {
+  font:
+    italic 21px Georgia,
+    serif;
+  color: #754435;
+}
+.atelier-flow .bridal-heading p {
+  margin: 16px auto;
+}
+.at-order.atelier-flow .at-columns {
+  box-shadow: 0 18px 65px #50241712;
+  border-radius: 22px;
+  background: #fffdfa;
+  border: 1px solid #eee1d0;
+}
+.at-order.atelier-flow .at-columns > form {
+  padding: clamp(20px, 3vw, 48px);
+  min-width: 0;
+}
+.at-order.atelier-flow .at-columns > aside {
+  border-radius: 21px;
+  overflow: hidden;
+}
+@media (max-width: 570px) {
+  .aj nav button {
+    font-size: 13px;
+  }
+  .aj nav {
+    gap: 8px;
+  }
+  .aj-cover {
+    background-size: cover;
+  }
+  .aj-line {
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .atelier-rail span {
+    width: 100%;
+  }
+  .aj nav b {
+    padding: 2px 4px;
+  }
+  .aj nav button:last-child {
+    margin-left: 0;
+  }
+}

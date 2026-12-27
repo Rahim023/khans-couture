@@ -1,3 +1,4 @@
+import { phoneKey } from "../services/customerIdentity.js";
 import { saveContact, contactError } from "../services/webContact.js";
 import User from "../models/User.js";
 const fields = ["username", "phone", "country", "postalCode"];
@@ -15,6 +16,7 @@ const valid = (v) => v.length > 0 && v.length <= 150;
 const profile = (user) => ({
   ...Object.fromEntries(fields.map((k) => [k, user[k]])),
   email: user.email,
+  contactNumber: user.phone ? "+" + phoneKey(user.phone,user.country) : "",
   customerId: user.customerId,
   addresses: user.addresses || [],
 });
