@@ -8,7 +8,6 @@ import {
   Mail,
   LockKeyhole,
 } from "lucide-react";
-import Header from "../components/Header";
 import CountrySelect from "../components/CountrySelect";
 import { api } from "../services/api";
 import Google from "./Google";
@@ -49,7 +48,7 @@ const postalPatterns = {
 const titles = {
   login: [
     "Welcome back",
-    "Revisit your designs, fittings and orders.",
+    "Your designs, fittings and orders await.",
     "Sign in",
   ],
   signup: [
@@ -91,7 +90,7 @@ export default function Access({ signup = false }) {
     [error, fail] = useState(""),
     [note, notify] = useState(""),
     [busy, wait] = useState(false),
-    [show, reveal] = useState(false),
+    [show, reveal] = useState({}),
     [credential, hold] = useState(""),
     [seconds, tick] = useState(0);
   const [title, subtitle, cta] = titles[mode],
@@ -116,7 +115,7 @@ export default function Access({ signup = false }) {
     set(next);
     fail("");
     notify(message);
-    reveal(false);
+    reveal({});
     if (!["complete", "link"].includes(to)) hold("");
   }
   function enter({ token, ...user }) {
@@ -249,25 +248,30 @@ export default function Access({ signup = false }) {
           <input
             name={name}
             placeholder={
-              mode === "login"
-                ? secret
-                  ? "Your password"
-                  : "name@example.com"
-                : undefined
+              {
+                username: "Your name",
+                phone: "+91 00000 00000",
+                email: "name@example.com",
+                postalCode: "PIN or ZIP code",
+                password: password ? "Create password" : "Enter your password",
+                confirm: "Repeat password",
+              }[name]
             }
-            type={secret && show ? "text" : type}
+            type={secret && show[name] ? "text" : type}
             autoComplete={auto}
             value={values[name] || ""}
             required
             onChange={(e) => change(name, e.target.value)}
           />
-          {secret && name === "password" && (
+          {secret && (
             <button
               type="button"
-              aria-label={show ? "Hide passwords" : "Show passwords"}
-              onClick={() => reveal(!show)}
+              aria-label={
+                (show[name] ? "Hide " : "Show ") + label.toLowerCase()
+              }
+              onClick={() => reveal((old) => ({ ...old, [name]: !old[name] }))}
             >
-              {show ? <EyeOff size={18} /> : <Eye size={18} />}
+              {show[name] ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           )}
         </span>
@@ -275,125 +279,127 @@ export default function Access({ signup = false }) {
     );
   }
   return (
-    <>
-      <Header />
-      <main className={"ka ka-" + mode}>
-        <section>
-          <aside>
-            <img src="/kc/hero.webp" alt="" fetchPriority="high" />
-            <div>
-              <span>Khan’s Couture</span>
-              <h2>
-                Fashion as unique
-                <br /> as <i>you are.</i>
-              </h2>
-            </div>
-          </aside>
-          <div className="ka-body" key={mode}>
-            <small>{profile ? "Create your account" : "My account"}</small>
-            <h1>{title}</h1>
-            <p>{subtitle}</p>
-            {regular && (
-              <Google onCredential={(token) => run(() => google(token))} />
+    <main className={"ka ka-" + mode}>
+      <img
+        className="ka-photo"
+        src="/kc/hero.webp"
+        alt=""
+        fetchpriority="high"
+      />
+      <Link className="ka-back" to="/" aria-label="Back to boutique">
+        <ArrowLeft size={19} />
+        <span>Back to boutique</span>
+      </Link>
+      <div className="ka-caption">
+        <span>Made to measure</span>
+        <p>
+          Fashion as unique
+          <br />
+          as <i>you are.</i>
+        </p>
+      </div>
+      <section className="ka-body" key={mode} aria-labelledby="access-title">
+        <Link className="ka-brand" to="/">
+          <img src="/kc/monogram.png" width="109" height="50" alt="" />
+          Khan’s Couture
+        </Link>
+        <h1 id="access-title">{title}</h1>
+        <p>{subtitle}</p>
+        {regular && (
+          <Google onCredential={(token) => run(() => google(token))} />
+        )}
+        <form onSubmit={submit}>
+          <fieldset className={profile ? "ka-grid" : undefined} disabled={busy}>
+            {profile && field("username", "Full name", "text", "name")}
+            {profile && field("phone", "Phone number", "tel", "tel")}
+            {regular || mode === "forgot" ? (
+              field("email", "Email address", "email")
+            ) : (
+              <strong>{email}</strong>
             )}
-            <form onSubmit={submit}>
-              <fieldset
-                className={profile ? "ka-grid" : undefined}
-                disabled={busy}
-              >
-                {profile && field("username", "Full name", "text", "name")}
-                {profile &&
-                  field("phone", "Phone with country code", "tel", "tel")}
-                {regular || mode === "forgot" ? (
-                  field("email", "Email address", "email")
-                ) : (
-                  <strong>{email}</strong>
-                )}
-                {otp && (
-                  <>
-                    <CodeSlot
-                      value={values.code || ""}
-                      onChange={(v) => change("code", v)}
-                    />
-                    <button
-                      className="ka-link"
-                      type="button"
-                      disabled={seconds > 0}
-                      onClick={() => run(resend)}
-                    >
-                      {seconds ? "Resend in " + seconds + "s" : "Resend code"}
-                    </button>
-                  </>
-                )}
-                {profile && (
-                  <div className="ka-pair">
-                    <div>
-                      <span id="ka-country">Country</span>
-                      <CountrySelect
-                        id="signup-country"
-                        countries={countries}
-                        value={values.country || ""}
-                        onChange={(v) => change("country", v)}
-                      />
-                    </div>
-                    {field("postalCode", "Postal code", "text", "postal-code")}
-                  </div>
-                )}
-                {(regular || mode === "reset" || mode === "link") &&
-                  field(
-                    "password",
-                    mode === "reset" ? "New password" : "Password",
-                    "password",
-                    password ? "new-password" : "current-password",
-                  )}
-                {password && (
-                  <>
-                    <p className="ka-hint">
-                      8+ characters with uppercase, lowercase and a number.
-                    </p>
-                    {field(
-                      "confirm",
-                      "Confirm password",
-                      "password",
-                      "new-password",
-                    )}
-                  </>
-                )}
-                {mode === "login" && (
-                  <button
-                    className="ka-link"
-                    type="button"
-                    onClick={() => move("forgot")}
-                  >
-                    Forgot password?
-                  </button>
-                )}
-                {error && <p role="alert">{error}</p>}
-                {note && <p role="status">{note}</p>}
-                <button className="ka-cta">
-                  {busy ? "Please wait…" : cta}
-                  <ArrowRight size={18} />
+            {otp && (
+              <>
+                <CodeSlot
+                  value={values.code || ""}
+                  onChange={(v) => change("code", v)}
+                />
+                <button
+                  className="ka-link"
+                  type="button"
+                  disabled={seconds > 0}
+                  onClick={() => run(resend)}
+                >
+                  {seconds ? "Resend in " + seconds + "s" : "Resend code"}
                 </button>
-              </fieldset>
-            </form>
-            <div className="ka-switch">
-              {regular ? (
-                <>
-                  {signup ? "Already a member?" : "New to Khan’s Couture?"}{" "}
-                  <Link to={signup ? "/login" : "/signup"}>
-                    {signup ? "Sign in" : "Create account"}
-                  </Link>
-                </>
-              ) : (
-                <button disabled={busy} onClick={() => move(start)}>
-                  <ArrowLeft className="inline" size={15} /> Back to{" "}
-                  {signup ? "registration" : "sign in"}
-                </button>
+              </>
+            )}
+            {profile && (
+              <div className="ka-pair">
+                <div>
+                  <span id="ka-country">Country</span>
+                  <CountrySelect
+                    id="signup-country"
+                    countries={countries}
+                    value={values.country || ""}
+                    onChange={(v) => change("country", v)}
+                  />
+                </div>
+                {field("postalCode", "Postal code", "text", "postal-code")}
+              </div>
+            )}
+            {(regular || mode === "reset" || mode === "link") &&
+              field(
+                "password",
+                mode === "reset" ? "New password" : "Password",
+                "password",
+                password ? "new-password" : "current-password",
               )}
-            </div>
-          </div>
-        </section>
-      </main>
-    </>
+            {password && (
+              <>
+                <p className="ka-hint">
+                  8+ characters with uppercase, lowercase and a number.
+                </p>
+                {field(
+                  "confirm",
+                  "Confirm password",
+                  "password",
+                  "new-password",
+                )}
+              </>
+            )}
+            {mode === "login" && (
+              <button
+                className="ka-link"
+                type="button"
+                onClick={() => move("forgot")}
+              >
+                Forgot password?
+              </button>
+            )}
+            {error && <p role="alert">{error}</p>}
+            {note && <p role="status">{note}</p>}
+            <button className="ka-cta">
+              {busy ? "Please wait…" : cta}
+              <ArrowRight size={18} />
+            </button>
+          </fieldset>
+        </form>
+        <div className="ka-switch">
+          {regular ? (
+            <>
+              {signup ? "Already a member?" : "New to Khan’s Couture?"}{" "}
+              <Link to={signup ? "/login" : "/signup"}>
+                {signup ? "Sign in" : "Create account"}
+              </Link>
+            </>
+          ) : (
+            <button disabled={busy} onClick={() => move(start)}>
+              <ArrowLeft className="inline" size={15} /> Back to{" "}
+              {signup ? "registration" : "sign in"}
+            </button>
+          )}
+        </div>
+      </section>
+    </main>
   );
 }

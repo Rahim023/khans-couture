@@ -25,7 +25,8 @@ export default function Google({ onCredential }) {
   handler.current = onCredential;
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    let live = true;
+    let live = true,
+      observer;
     api
       .get("/auth/google-config")
       .then(async ({ data }) => {
@@ -39,19 +40,33 @@ export default function Google({ onCredential }) {
             if (live) handler.current(result.credential);
           },
         });
-        gis.renderButton(ref.current, {
-          theme: "outline",
-          size: "large",
-          shape: "rectangular",
-          text: "continue_with",
-          width: Math.min(ref.current.clientWidth, 400),
-        });
+        const target = ref.current;
+        let renderedWidth = 0;
+        function render() {
+          const width = Math.min(target.clientWidth, 400);
+          if (!live || !width || width === renderedWidth) return;
+          renderedWidth = width;
+          target.replaceChildren();
+          gis.renderButton(target, {
+            theme: "outline",
+            size: "large",
+            shape: "rectangular",
+            text: "continue_with",
+            width,
+          });
+        }
+        render();
+        if (typeof ResizeObserver !== "undefined") {
+          observer = new ResizeObserver(render);
+          observer.observe(target);
+        }
       })
       .catch(() => {
         if (live) setFailed(true);
       });
     return () => {
       live = false;
+      observer?.disconnect();
     };
   }, []);
   return failed ? (
