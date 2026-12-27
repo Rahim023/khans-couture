@@ -155,6 +155,7 @@ export default function AdminDashboard() {
     : "overview";
   const setTab = (name, target=null) => {
     setJump(target ? {tab:name,...target} : null);
+    if(name==="products")setShowArchive(false);
     if(name==="products" && target?.create)setEditingProduct(null);
     expand(false);
     setSearch("");
@@ -192,6 +193,7 @@ export default function AdminDashboard() {
   useEffect(() => () => window.clearTimeout(window.__adminToastTimer), []);
 
   const [overview, setOverview] = useState({});
+  const [showArchive, setShowArchive] = useState(false);
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [customOrders, setCustomOrders] = useState([]);
@@ -341,21 +343,8 @@ export default function AdminDashboard() {
           ? "Product updated successfully"
           : "Product created successfully",
       );
-      setProductForm({
-        title: "",
-        category: "",
-        price: "",
-        stock: "",
-        img: "",
-        description: "",
-        section: "discover",
-        collections: [],
-        status: "draft",
-      });
-      setEditingProduct(null);
-      loadAll();
-      setProductImageFile(null);
-      setProductImagePreview("");
+      resetProductEditor();
+      await loadAll();
     } catch (err) {
       showToast(err.message, "error");
     } finally {
@@ -385,6 +374,36 @@ export default function AdminDashboard() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  function resetProductEditor() {
+      setProductForm({
+        title: "",
+        category: "",
+        price: "",
+        stock: "",
+        img: "",
+        description: "",
+        section: "discover",
+        collections: [],
+        status: "draft",
+      });
+      setEditingProduct(null);
+      setProductImageFile(null);
+      setProductImagePreview("");
+  }
+
+  const restoreProduct = (product) =>
+    setModal({
+      title: "Restore as draft?",
+      message: `“${product.title}” will return to Products with its stock and history intact. Publish it after reviewing its price and availability.`,
+      confirmLabel: "Restore as draft",
+      action: async () => {
+        await authFetch(`/products/${encodeURIComponent(product._id)}/restore`, { method: "POST" });
+        setProducts(list => list.map(p => p._id === product._id ? {...p, status:"draft"} : p));
+        showToast("Restored to Products as a draft");
+        await loadAll();
+      },
+    });
+
   const deleteProduct = (product) =>
     setModal({
       type: "danger",
@@ -392,7 +411,9 @@ export default function AdminDashboard() {
       message: `"${product.title}" will be hidden from the shop. Inventory and history will be retained.`,
       confirmLabel: "Archive product",
       action: async () => {
-        await authFetch(`/products/${product._id}`, { method: "DELETE" });
+        await authFetch(`/products/${encodeURIComponent(product._id)}`, { method: "DELETE" });
+        if (editingProduct === product._id) resetProductEditor();
+        setProducts(list => list.map(p => p._id === product._id ? {...p, status:"archived"} : p));
         showToast("Product archived");
         loadAll();
       },
@@ -469,7 +490,9 @@ export default function AdminDashboard() {
   const current = nav.find(([k]) => k === tab);
   const match = (...values) =>
     values.join(" ").toLowerCase().includes(search.trim().toLowerCase());
+  const archivedCount = products.filter(p => p.status === "archived").length;
   const filteredProducts = products.filter((p) =>
+    (p.status === "archived") === showArchive &&
     match(p.title, p.category, p.productCode, p.sku, p._id),
   );
   const filteredUsers = users.filter((u) =>
@@ -858,22 +881,7 @@ export default function AdminDashboard() {
                       {editingProduct && (
                         <button
                           type="button"
-                          onClick={() => {
-                            setEditingProduct(null);
-                            setProductForm({
-                              title: "",
-                              category: "",
-                              price: "",
-                              stock: "",
-                              img: "",
-                              description: "",
-                              section: "discover",
-                              collections: [],
-                              status: "draft",
-                            });
-                            setProductImageFile(null);
-                            setProductImagePreview("");
-                          }}
+                          onClick={resetProductEditor}
                           className="w-full rounded-xl border border-[#d9d0c2] py-3 text-sm font-bold"
                         >
                           Cancel editing
@@ -883,6 +891,17 @@ export default function AdminDashboard() {
                   </motion.form>}
                   <section className="min-w-0 rounded-[22px] border border-[#dfd5c4] bg-white shadow-[0_14px_40px_rgba(71,7,7,.05)]">
                     {canStock && <button className="bi-btn" style={{margin:16}} onClick={()=>setTab("upload")}><CloudUpload size={18}/> Bulk upload</button>}
+                    <div className="flex flex-wrap gap-2 px-5 pt-5" role="group" aria-label="Product lists">
+                      {[false,true].map(archived => (
+                        <button key={String(archived)} type="button"
+                          aria-pressed={showArchive === archived}
+                          onClick={() => setShowArchive(archived)}
+                          className={`rounded-xl border px-4 py-2 text-sm font-bold ${showArchive === archived ? "border-[#551927] bg-[#551927] text-white" : "border-[#dfd5c4] bg-white text-[#551927]"}`}>
+                          {archived ? `Archived · ${archivedCount}` : `Products · ${products.length - archivedCount}`}
+                        </button>
+                      ))}
+                    </div>
+                    {showArchive && <p className="px-5 pt-3 text-sm text-stone-600">Archived products are hidden from the shop and POS. Restore as a draft to review before publishing.</p>}
                     <TableToolbar
                       value={search}
                       onChange={setSearch}
@@ -891,6 +910,7 @@ export default function AdminDashboard() {
                     />
                     <ProductTable
                       products={filteredProducts}
+                      restoreProduct={restoreProduct}
                       editProduct={editProduct}
                       deleteProduct={deleteProduct}
                     />
@@ -1112,7 +1132,7 @@ function TableToolbar({ value, onChange, placeholder, count }) {
   );
 }
 
-function ProductTable({ products, editProduct, deleteProduct }) {
+function ProductTable({ products, editProduct, deleteProduct, restoreProduct }) {
   if (!products.length)
     return <p className="ko-empty">No matching products.</p>;
   return (
@@ -1147,7 +1167,7 @@ function ProductTable({ products, editProduct, deleteProduct }) {
                     {product.isDemo && "Demo · "}
                     {product.title}
                     <small className="block font-normal">
-                      {product.status || "published"}
+                      {product.productCode || product.sku || product._id} · {product.status || "published"}
                     </small>
                   </span>
                 </div>
@@ -1167,7 +1187,13 @@ function ProductTable({ products, editProduct, deleteProduct }) {
               </td>
               <td data-label="Actions" className="px-5 py-4">
                 <div className="flex justify-end gap-1">
-                  {!product.isDemo && (
+                  {!product.isDemo && product.status === "archived" && (
+                    <button type="button" onClick={() => restoreProduct(product)}
+                      className="rounded-lg border border-[#dfd5c4] px-3 py-2 text-sm font-bold text-[#551927] hover:bg-[#faf7f1]">
+                      Restore
+                    </button>
+                  )}
+                  {!product.isDemo && product.status !== "archived" && (
                     <>
                       <button
                         onClick={() => editProduct(product)}

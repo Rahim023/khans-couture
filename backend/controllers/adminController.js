@@ -17,7 +17,7 @@ export const getAdminOverview = async (req, res) => {
   try {
     const [orders, products, users, customOrders, revenueRows] = await Promise.all([
       Order.countDocuments(),
-      Product.countDocuments(),
+      Product.countDocuments({status:{$ne:"archived"}}),
       User.countDocuments(),
       CustomOrder.countDocuments(),
       Order.aggregate([
@@ -107,6 +107,7 @@ export const updateAdminProduct=async(req,res)=>{
   const current=await Product.findById(req.params.id).lean();
   if(current?.isDemo)return res.status(409).json({message:"Preview products are read-only. Create a real product separately."});
   if(!current)return res.status(404).json({message:"Product not found"});
+  if(current.status==="archived")return res.status(409).json({message:"Restore this product before editing it."});
   if(mode()!=="mongo"&&["productCode","sellingUnit","fulfillmentType","pricingType"].some(k=>k in updates&&updates[k]!==current[k]))throw Error("Reference fields are locked during inventory management");
   if(updates.trending!==undefined)updates["merchandising.isFeatured"]=updates.trending;
   if(req.file){
@@ -121,7 +122,9 @@ export const updateAdminProduct=async(req,res)=>{
     if(updates.embroidery)updates.embroidery={...current.embroidery,...updates.embroidery};
     await syncReference(current,updates,req.body.cost);
   }
-  const product=await Product.findByIdAndUpdate(req.params.id,{$set:updates},{new:true,runValidators:true});
+  const product=await Product.findOneAndUpdate(
+    {_id:req.params.id,status:{$ne:"archived"}},{$set:updates},{new:true,runValidators:true});
+  if(!product)return res.status(409).json({message:"Product changed. Refresh the catalogue."});
   res.json(product);
  }catch(e){res.status(400).json({message:e.message})}
 };

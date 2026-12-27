@@ -1,3 +1,4 @@
+import { restoreProduct } from "../services/productArchive.js";
 import {adminBusiness} from "../services/businessSettings.js";
 import {businessReport} from "../services/businessReport.js";
 import {atelierAdmin} from "./atelierRoutes.js";
@@ -58,6 +59,7 @@ router.delete("/users/:id", deleteAdminUser);
 router.post("/products", productUpload.single("image"), createAdminProduct);
 router.put("/products/:id", productUpload.single("image"), updateAdminProduct);
 router.delete("/products/:id", deleteAdminProduct);
+router.post("/products/:id/restore", restoreProduct);
 router.post("/orders", createAdminOrder);
 router.put("/orders/:id", updateAdminOrder);
 router.put("/custom-orders/:id", updateAdminCustomOrder);
