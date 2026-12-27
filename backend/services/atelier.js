@@ -371,6 +371,7 @@ export async function updateJob(db, id, b, actor) {
 // Expose only customer-visible milestones. Staff notes, actors and measurements stay private.
 export async function customerEnquiries(db,userId) {
  const {rows}=await db.query(`SELECT e.reference,e.kind,e.source,e.details->>'Garment' AS garment,
+ substring(e.details->>'Product link' from '/product/([a-zA-Z0-9_-]+)$') AS "productId",
  e."createdAt" AT TIME ZONE 'UTC' AS created, e.work, e."tailoringId" IS NOT NULL AS booked
  FROM "Enquiry" e JOIN "Customer" c ON e."customerId"=c.id
  WHERE c."mongoUserId"=$1 ORDER BY e."updatedAt" DESC`,[String(userId)]);

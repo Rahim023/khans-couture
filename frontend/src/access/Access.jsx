@@ -1,6 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  Mail,
+  LockKeyhole,
+} from "lucide-react";
 import Header from "../components/Header";
 import CountrySelect from "../components/CountrySelect";
 import { api } from "../services/api";
@@ -42,12 +49,12 @@ const postalPatterns = {
 const titles = {
   login: [
     "Welcome back",
-    "Sign in to revisit your designs and follow every fitting.",
+    "Revisit your designs, fittings and orders.",
     "Sign in",
   ],
   signup: [
     "Join the atelier",
-    "Keep your favourite pieces, enquiries and orders together.",
+    "Save your designs and follow your orders.",
     "Create account",
   ],
   forgot: [
@@ -234,11 +241,20 @@ export default function Access({ signup = false }) {
   function field(name, label, type = "text", auto = name) {
     const secret = type === "password";
     return (
-      <label>
+      <label className={"ka-" + name}>
         {label}
         <span className="ka-field">
+          {mode === "login" &&
+            (secret ? <LockKeyhole size={17} /> : <Mail size={17} />)}
           <input
             name={name}
+            placeholder={
+              mode === "login"
+                ? secret
+                  ? "Your password"
+                  : "name@example.com"
+                : undefined
+            }
             type={secret && show ? "text" : type}
             autoComplete={auto}
             value={values[name] || ""}
@@ -261,29 +277,33 @@ export default function Access({ signup = false }) {
   return (
     <>
       <Header />
-      <main className="ka">
+      <main className={"ka ka-" + mode}>
         <section>
           <aside>
-            <small>Khan’s Couture　 /　 Atelier</small>
+            <img src="/kc/hero.webp" alt="" fetchPriority="high" />
             <div>
-              <span>01　 —　 Made by hand</span>
+              <span>Khan’s Couture</span>
               <h2>
                 Fashion as unique
-                <br />
-                as <i>you are.</i>
+                <br /> as <i>you are.</i>
               </h2>
             </div>
           </aside>
           <div className="ka-body" key={mode}>
-            <small>{profile ? "Membership" : "Client access"}</small>
+            <small>{profile ? "Create your account" : "My account"}</small>
             <h1>{title}</h1>
             <p>{subtitle}</p>
             {regular && (
               <Google onCredential={(token) => run(() => google(token))} />
             )}
             <form onSubmit={submit}>
-              <fieldset disabled={busy}>
+              <fieldset
+                className={profile ? "ka-grid" : undefined}
+                disabled={busy}
+              >
                 {profile && field("username", "Full name", "text", "name")}
+                {profile &&
+                  field("phone", "Phone with country code", "tel", "tel")}
                 {regular || mode === "forgot" ? (
                   field("email", "Email address", "email")
                 ) : (
@@ -319,8 +339,6 @@ export default function Access({ signup = false }) {
                     {field("postalCode", "Postal code", "text", "postal-code")}
                   </div>
                 )}
-                {profile &&
-                  field("phone", "Phone with country code", "tel", "tel")}
                 {(regular || mode === "reset" || mode === "link") &&
                   field(
                     "password",
@@ -330,7 +348,9 @@ export default function Access({ signup = false }) {
                   )}
                 {password && (
                   <>
-                    <p>8+ characters with uppercase, lowercase and a number.</p>
+                    <p className="ka-hint">
+                      8+ characters with uppercase, lowercase and a number.
+                    </p>
                     {field(
                       "confirm",
                       "Confirm password",
@@ -356,7 +376,7 @@ export default function Access({ signup = false }) {
                 </button>
               </fieldset>
             </form>
-            <footer>
+            <div className="ka-switch">
               {regular ? (
                 <>
                   {signup ? "Already a member?" : "New to Khan’s Couture?"}{" "}
@@ -366,10 +386,11 @@ export default function Access({ signup = false }) {
                 </>
               ) : (
                 <button disabled={busy} onClick={() => move(start)}>
-                  ← Back to {signup ? "registration" : "sign in"}
+                  <ArrowLeft className="inline" size={15} /> Back to{" "}
+                  {signup ? "registration" : "sign in"}
                 </button>
               )}
-            </footer>
+            </div>
           </div>
         </section>
       </main>

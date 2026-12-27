@@ -42,7 +42,7 @@ export default function Google({ onCredential }) {
         gis.renderButton(ref.current, {
           theme: "outline",
           size: "large",
-          shape: "pill",
+          shape: "rectangular",
           text: "continue_with",
           width: Math.min(ref.current.clientWidth, 400),
         });
@@ -57,6 +57,9 @@ export default function Google({ onCredential }) {
   return failed ? (
     <p role="status">Google is unavailable. Continue with email.</p>
   ) : (
-    <div className="ka-google" ref={ref} />
+    <>
+      <div className="ka-google" ref={ref} />
+      <div className="ka-divider">Or continue with email</div>
+    </>
   );
 }

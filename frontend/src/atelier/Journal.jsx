@@ -1,14 +1,15 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
-  Bookmark,
+  ChevronRight,
+  X,
   RefreshCw,
   Scissors,
   Trash2,
   Flower2,
-  ClipboardList,
 } from "lucide-react";
+import { primaryImage } from "../storefront/catalogue";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { api } from "../services/api";
@@ -29,22 +30,170 @@ const date = (v) =>
   });
 const label = (s) =>
   s.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
-function Record({ row: r }) {
+const milestones = [
+  "Enquiry",
+  "Consultation",
+  "Quote",
+  "In progress",
+  "Ready",
+  "Delivered",
+];
+const progress = {
+  new_enquiry: 0,
+  consultation: 1,
+  quotation_sent: 2,
+  advance_received: 3,
+  measurements_confirmed: 3,
+  fabric_preparation: 3,
+  embroidery: 3,
+  stitching: 3,
+  quality_check: 3,
+  ready_for_collection: 4,
+  delivered: 5,
+};
+function Preview({ row, bridal }) {
+  const [src, show] = useState("");
+  const piece = row.design?.slice(7) || row.productId;
+  const fallback = bridal
+    ? "/kc/bridal.webp"
+    : row.design
+      ? "/kc/sketch.webp"
+      : "/kc/embroidery.webp";
+  useEffect(() => {
+    let url;
+    const controller = new AbortController(),
+      signal = controller.signal;
+    async function read() {
+      if (row.key && row.files) {
+        const saved = await draft(row.key);
+        const file = saved?.images?.[0] || saved?.samples?.[0];
+        if (signal.aborted) return;
+        if (file instanceof Blob) {
+          url = URL.createObjectURL(file);
+          show(url);
+          return;
+        }
+      }
+      if (!piece || piece === "new" || piece === "." || piece === "..") return;
+      const path = encodeURIComponent(piece);
+      const { data } = await api
+        .get("/products/" + path, { signal })
+        .catch((err) => {
+          if (err.response?.status === 404)
+            return api.get("/signatures/" + path, { signal });
+          throw err;
+        });
+      if (!signal.aborted) show(primaryImage(data.product || data));
+    }
+    read().catch(() => {});
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [piece, row.key, row.files]);
+  return (
+    <img
+      className="aj-image"
+      src={src || fallback}
+      alt=""
+      loading="lazy"
+      onError={() => show("")}
+    />
+  );
+}
+function Overlay({ close, title, children, compact = false }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const node = ref.current;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  return (
+    <dialog
+      className={"aj-dialog" + (compact ? " aj-confirm" : "")}
+      ref={ref}
+      aria-label={title}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div>
+        <button
+          type="button"
+          className="aj-close"
+          onClick={close}
+          aria-label="Close"
+        >
+          <X size={20} />
+        </button>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+function Record({ row: r, open }) {
+  const bridal = r.kind === "bridal";
+  const index = progress[r.stage];
+  const balance = r.quote - r.payments.reduce((n, x) => n + x.amount, 0);
+  return (
+    <article className="aj-version">
+      <Preview row={r} bridal={bridal} />
+      <div className="aj-design">
+        <small>
+          {bridal ? "Bridal" : "Custom"} · {r.reference}
+        </small>
+        <h3>{r.garment}</h3>
+        <p>
+          {date(r.created)} · {label(r.source)}
+        </p>
+        {r.quote != null && r.stage !== "cancelled" && (
+          <p className="aj-balance">
+            {r.confirmed
+              ? balance > 0
+                ? "Balance " + money(balance)
+                : "Paid in full"
+              : "Quote " + money(r.quote)}
+          </p>
+        )}
+      </div>
+      <div className="aj-stage">
+        <span className={"aj-badge " + r.stage}>{label(r.stage)}</span>
+        {index != null && (
+          <div
+            className="aj-steps"
+            aria-label={
+              milestones[index] +
+              ", stage " +
+              (index + 1) +
+              " of " +
+              milestones.length
+            }
+            role="img"
+          >
+            {milestones.map((step, i) => (
+              <i key={step} className={i <= index ? "reached" : ""} />
+            ))}
+          </div>
+        )}
+      </div>
+      <button className="aj-detail" onClick={open}>
+        View details <ChevronRight size={16} />
+      </button>
+    </article>
+  );
+}
+function Details({ row: r, close }) {
   const paid = r.payments.reduce((n, x) => n + x.amount, 0);
   return (
-    <article>
-      <div className="aj-line">
-        <small>
-          {r.kind === "bridal" ? "Bridal" : "Custom"} · {r.reference}
-        </small>
-        <span>{label(r.stage)}</span>
-      </div>
-      <h3>{r.garment}</h3>
-      <p>
-        {date(r.created)} · {label(r.source)}{" "}
-        {r.promised && " · Delivery " + date(r.promised)}{" "}
-        {r.fitting && " · Fitting " + date(r.fitting)}
-      </p>
+    <Overlay title="Enquiry details" close={close}>
+      <small>
+        {r.kind === "bridal" ? "Bridal" : "Custom"} · {r.reference}
+      </small>
+      <h2>{r.garment}</h2>
+      <span className={"aj-badge " + r.stage}>{label(r.stage)}</span>
+      {r.fitting && <p>Fitting · {date(r.fitting)}</p>}
+      {r.promised && <p>Delivery · {date(r.promised)}</p>}
       {r.quote != null && (
         <dl>
           <div>
@@ -65,25 +214,34 @@ function Record({ row: r }) {
           )}
         </dl>
       )}
-      <details>
-        <summary>Status & payment history</summary>
-        {r.history.map((x, i) => (
-          <p key={i}>
-            {date(x.at)}　·　{label(x.stage)}
-          </p>
+      <h3>Status history</h3>
+      <ol>
+        {r.history.map(({ at, stage }, i) => (
+          <li key={i}>
+            {label(stage)}
+            <p>{date(at)}</p>
+          </li>
         ))}
-        {r.payments.map((x, i) => (
-          <p key={i}>
-            {date(x.at)}　·　{money(x.amount)} via {x.method}
-          </p>
-        ))}
-      </details>
+      </ol>
+      <h3>Payments</h3>
+      {r.payments.length ? (
+        r.payments.map(({ at, method, amount }, i) => (
+          <div className="aj-payment" key={i}>
+            <span>
+              {date(at)} · {method}
+            </span>
+            <strong>{money(amount)}</strong>
+          </div>
+        ))
+      ) : (
+        <p>No payments recorded.</p>
+      )}
       {r.confirmed && (
-        <Link to={"/order-status/" + r.reference}>
+        <Link className="aj-primary" to={"/order-status/" + r.reference}>
           View order <ArrowRight size={16} />
         </Link>
       )}
-    </article>
+    </Overlay>
   );
 }
 function Version({ row: r, remove }) {
@@ -93,7 +251,7 @@ function Version({ row: r, remove }) {
   if (piece !== "new") params.set("piece", piece);
   return (
     <li className="aj-version">
-      <div className="aj-symbol">{bridal ? <Flower2 /> : <Scissors />}</div>
+      <Preview row={r} bridal={bridal} />
       <div className="aj-design">
         <small>
           {bridal ? "Bridal" : "Custom"} ·{" "}
@@ -125,6 +283,16 @@ function Version({ row: r, remove }) {
             " · " + r.files + " attachment" + (r.files === 1 ? "" : "s")}
         </p>
       </div>
+      <div className="aj-stage">
+        <span>
+          Step {bridal ? (r.step ? 2 : 1) : r.step + 1} of {bridal ? 2 : 6}
+        </span>
+        <progress
+          value={bridal ? (r.step ? 2 : 1) : r.step + 1}
+          max={bridal ? 2 : 6}
+          aria-label="Draft step"
+        />
+      </div>
       <div className="aj-actions">
         <Link
           className="aj-primary"
@@ -145,6 +313,9 @@ function Version({ row: r, remove }) {
 export default function Journal() {
   const [params] = useSearchParams(),
     view = params.get("view") || "enquiries";
+  const [deleting, ask] = useState(null),
+    [selected, inspect] = useState(null),
+    [busy, lock] = useState(false);
   const [expanded, expand] = useState(view === "drafts");
   const [items, set] = useState([]),
     [saved, keep] = useState([]),
@@ -152,6 +323,7 @@ export default function Journal() {
     [issue, warn] = useState(""),
     [pending, wait] = useState(false),
     [refresh, reload] = useState(0);
+  const current = items.find((r) => r.reference === selected);
   const account = owner(),
     signed = account !== "guest";
   useEffect(() => {
@@ -204,17 +376,16 @@ export default function Journal() {
     };
   }, [refresh, signed, account]);
   async function remove(row) {
-    if (
-      !window.confirm(
-        "Delete only this saved version and its reference files from this browser?",
-      )
-    )
-      return;
+    if (busy) return;
+    lock(true);
     try {
       await draft(row.key, "delete");
       keep((a) => a.filter((x) => x.key !== row.key));
     } catch {
       warn("Unable to delete. Please try again.");
+    } finally {
+      lock(false);
+      ask(null);
     }
   }
   if (view === "orders") return <Navigate to="/orders" replace />;
@@ -241,17 +412,16 @@ export default function Journal() {
         <section aria-labelledby="saved-designs">
           <div className="aj-line">
             <h2 id="saved-designs">
-              <Bookmark />
               Saved drafts <b>{saved.length}</b>
             </h2>
+            <span className="aj-local">On this device</span>
           </div>
           {issue && <p role="alert">{issue}</p>}
           {saved.length ? (
             <>
-              <p>Continue a version saved in this browser.</p>
               <ul>
                 {(expanded ? saved : saved.slice(0, 3)).map((r) => (
-                  <Version key={r.id} row={r} remove={remove} />
+                  <Version key={r.id} row={r} remove={ask} />
                 ))}
               </ul>
               {saved.length > 3 && (
@@ -278,7 +448,6 @@ export default function Journal() {
         <section aria-labelledby="sent-enquiries">
           <div className="aj-line">
             <h2 id="sent-enquiries">
-              <ClipboardList />
               Submitted enquiries <b>{items.length}</b>
             </h2>
             {signed && (
@@ -298,12 +467,16 @@ export default function Journal() {
                 Sign in <ArrowRight size={15} />
               </Link>
             </p>
-          ) : pending ? (
+          ) : pending && !items.length ? (
             <p role="status">Updating enquiries…</p>
           ) : items.length ? (
             <div className="aj-records">
               {items.map((r) => (
-                <Record key={r.reference} row={r} />
+                <Record
+                  key={r.reference}
+                  row={r}
+                  open={() => inspect(r.reference)}
+                />
               ))}
             </div>
           ) : (
@@ -316,6 +489,36 @@ export default function Journal() {
         <Link className="aj-orders" to="/orders">
           View my orders <ArrowRight size={16} />
         </Link>
+        {current && <Details row={current} close={() => inspect(null)} />}
+        {deleting && (
+          <Overlay
+            title="Delete draft"
+            compact
+            close={() => {
+              if (!busy) ask(null);
+            }}
+          >
+            <small>Saved drafts</small>
+            <h2>Delete this version?</h2>
+            <p>
+              This removes “{deleting.title || "Untitled design"}” and its
+              reference files from this browser. Other versions and submitted
+              enquiries stay saved.
+            </p>
+            <div className="aj-actions">
+              <button disabled={busy} onClick={() => ask(null)}>
+                Keep draft
+              </button>
+              <button
+                disabled={busy}
+                className="aj-primary"
+                onClick={() => remove(deleting)}
+              >
+                Delete version
+              </button>
+            </div>
+          </Overlay>
+        )}
       </main>
       <Footer />
     </>
