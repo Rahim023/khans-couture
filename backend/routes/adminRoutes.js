@@ -1,3 +1,4 @@
+import {atelierAdmin} from "./atelierRoutes.js";
 import pos from "./posRoutes.js";
 import {configure} from "../services/catalogueSettings.js";
 import {receivePhoto,saveEntry,previewCodes} from "../controllers/intake.js";
@@ -34,6 +35,7 @@ const productUpload = multer({
 });
 
 router.use(protect, requireAdmin);
+router.use("/atelier",atelierAdmin);
 router.use("/pos",pos);
 router.route("/product-settings").get(configure).put(configure);
 router.get("/intake/preview",previewCodes);

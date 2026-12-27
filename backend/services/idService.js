@@ -1,3 +1,4 @@
+import "dotenv/config";
 import Sequence from "../models/Sequence.js";
 import User from "../models/User.js";
 import Order from "../models/orders.js";

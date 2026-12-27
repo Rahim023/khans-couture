@@ -1,0 +1,52 @@
+.kc-studio .kc-card article {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--edge);
+  white-space: pre-line;
+}
+.kc-studio .kc-card summary {
+  padding: 10px 0;
+}
+.kc-card svg {
+  display: inline;
+  vertical-align: middle;
+}
+.kc-card .kc-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 8px;
+  margin: 18px 0;
+}
+.kc-totals > div {
+  border-radius: 10px;
+  background: #f8f4eb;
+  padding: 12px;
+}
+.kc-totals strong {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--merlot);
+}
+.kc-studio .kc-flag {
+  color: #735119;
+  background: #fff5db;
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.kc-studio .kc-customer {
+  max-width: 220px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.kc-studio .kc-customer small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 155px;
+}
+.kc-studio .kc-notice {
+  background: #faf7ef;
+  border-radius: 9px;
+  padding: 12px;
+}

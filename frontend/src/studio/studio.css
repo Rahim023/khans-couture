@@ -1,0 +1,248 @@
+.kc-studio,
+.kc-earlier {
+  --merlot: #541925;
+  --edge: #e8dfd1;
+  background: white;
+  color: #352722;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  padding: clamp(12px, 2vw, 26px);
+  font:
+    14px/1.5 Manrope,
+    sans-serif;
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: 18px;
+}
+.kc-studio :is(header, footer, nav, .st-search, button) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.kc-studio header > div,
+.kc-studio h3 {
+  margin-right: auto;
+}
+.kc-studio h3 {
+  font: 600 32px/1.1 var(--serif, "Cormorant Garamond", serif);
+  color: var(--merlot);
+}
+.kc-studio h4 {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--merlot);
+  margin-top: 14px;
+}
+.kc-studio small {
+  display: block;
+  color: #78665c;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.kc-studio header small {
+  letter-spacing: 0.2em;
+  color: #886836;
+  font-size: 10px;
+}
+.kc-studio button,
+.kc-studio .st-link {
+  border: 1px solid var(--edge);
+  color: var(--merlot);
+  padding: 10px 13px;
+  background: white;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 13px;
+}
+.kc-studio button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.kc-studio nav {
+  margin: 20px 0 12px;
+  gap: 6px;
+}
+.kc-studio button:hover,
+.kc-studio button[aria-pressed="true"] {
+  background: #faf4e9;
+  border-color: #be9d6b;
+}
+.kc-studio button.st-main {
+  color: white;
+  background: var(--merlot);
+}
+.kc-studio .st-scroll {
+  overflow: auto;
+}
+.kc-studio table {
+  border-collapse: collapse;
+  text-align: left;
+  width: 100%;
+  font-size: 13px;
+}
+.kc-studio :is(td, th) {
+  padding: 15px 10px;
+  border-bottom: 1px solid var(--edge);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.kc-studio th {
+  font:
+    600 11px Manrope,
+    sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: #faf7ef;
+  color: #846337;
+}
+.kc-studio mark {
+  border-radius: 12px;
+  padding: 3px 8px;
+  margin-left: 7px;
+  font-size: 11px;
+  background: #f3efea;
+}
+.kc-studio mark.bridal {
+  color: var(--merlot);
+  background: #f6e2e6;
+}
+.kc-studio :is(.st-late, .st-late small, [role="alert"]) {
+  color: #ac3421;
+}
+.kc-studio p {
+  margin: 10px 0;
+}
+.kc-studio .st-search {
+  margin-bottom: 15px;
+  flex-wrap: nowrap;
+}
+.kc-studio :is(input, textarea, select) {
+  width: 100%;
+  min-width: 0;
+  padding: 11px;
+  background: white;
+  color: #352722;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.kc-studio dialog {
+  margin: auto;
+  background: #fffefb;
+  border: 0;
+  border-radius: 18px;
+  width: min(650px, 96vw);
+  max-height: 92dvh;
+  color: inherit;
+  padding: 0;
+}
+.kc-studio dialog::backdrop {
+  background: #2c141778;
+}
+.kc-studio dialog :is(header, footer) {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 16px 22px;
+  background: #faf7ef;
+}
+.kc-studio footer {
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+.kc-studio dialog footer {
+  top: auto;
+  bottom: 0;
+}
+.kc-studio .st-body {
+  padding: 0 22px;
+  overflow-wrap: anywhere;
+}
+.kc-studio .st-pair,
+.kc-studio dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+}
+.kc-studio dl {
+  margin: 15px 0;
+  background: #faf7ef;
+  padding: 12px;
+  border-radius: 10px;
+}
+.kc-studio dt {
+  color: #816749;
+  font-size: 12px;
+  margin-top: 6px;
+}
+.kc-studio label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  margin: 10px 0;
+}
+.kc-studio .st-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.kc-studio input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--merlot);
+}
+.kc-studio .st-link {
+  display: inline-block;
+  margin-top: 10px;
+}
+.kc-studio summary,
+.kc-earlier summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--merlot);
+}
+@media (max-width: 740px) {
+  .kc-studio :is(table, tbody) {
+    display: block;
+  }
+  .kc-studio thead {
+    display: none;
+  }
+  .kc-studio tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 10px 0;
+    border-top: 1px solid var(--edge);
+  }
+  .kc-studio td {
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 6px;
+    min-width: 0;
+  }
+  .kc-studio td:before {
+    content: attr(data-label);
+    display: block;
+    color: #846337;
+    font-size: 11px;
+  }
+  .kc-studio .st-pair {
+    grid-template-columns: 1fr;
+  }
+  .kc-studio h3 {
+    font-size: 26px;
+  }
+  .kc-studio input {
+    font-size: 16px;
+  }
+}
+.kc-studio button.st-name {
+  padding: 0;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 600;
+}

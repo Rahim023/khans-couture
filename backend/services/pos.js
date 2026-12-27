@@ -21,7 +21,7 @@ function money(v) {
   return Math.round(Number(v) * 100);
 }
 const rupees = (n) => (n / 100).toFixed(2);
-const digits = (s) => s.replace(/\D/g, "");
+
 const lock = (db, key) =>
   db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [key]);
 
@@ -37,40 +37,22 @@ async function customer(db, s, lookup) {
       )
     ).rows[0];
   } else if (key === "new") {
-    const phone = text(s.phone, 30),
-      name = text(s.name);
-    check(
-      name && /^\+?[\d ()-]+$/.test(phone) && /^\d{7,15}$/.test(digits(phone)),
-      "Enter a customer name and valid mobile number.",
-    );
-    await lock(db, "phone:" + digits(phone));
-    const match = await db.query(
-      `SELECT id FROM "Customer" WHERE regexp_replace(phone,'[^0-9]','','g')=$1 LIMIT 1`,
-      [digits(phone)],
-    );
-    check(
-      !match.rowCount,
-      "Phone already registered. Refresh and choose the existing customer.",
-    );
-    const id = uuid();
-    row = (
-      await db.query(
-        `INSERT INTO "Customer"(id,"customerId",name,phone,"updatedAt") VALUES($1,$2,$3,$4,now()) RETURNING *`,
-        [id, "POS-" + id, name, phone],
-      )
-    ).rows[0];
+    row=await lookup.addCustomer(db,text(s.name),text(s.phone,30));
   } else {
     check(/^[0-9a-f]{24}$/i.test(key), "Choose a customer.");
-    const user = await lookup(key);
+    const user = await lookup.user(key);
     check(user && user.role !== "admin", "Customer unavailable.");
     row = (
       await db.query(
         `INSERT INTO "Customer"(id,"mongoUserId","customerId",name,email,phone,"updatedAt")
-    VALUES($1,$2,$3,$4,$5,$6,now()) ON CONFLICT ("mongoUserId") DO UPDATE
-    SET name=EXCLUDED.name,phone=EXCLUDED.phone,email=EXCLUDED.email,"updatedAt"=now() RETURNING *`,
-        [uuid(), key, "WEB-" + key, user.username, user.email, user.phone],
+    VALUES($1,$2,$3,$4,$5,$6,now()) ON CONFLICT ("mongoUserId") DO NOTHING RETURNING *`,
+        [uuid(), key, user.customerId || "WEB-" + key, user.username, user.email, user.phone],
       )
     ).rows[0];
+    if(!row){
+      const saved=(await db.query('SELECT id FROM "Customer" WHERE "mongoUserId"=$1',[key])).rows[0];
+      if(saved)row={id:saved.id,name:user.username,phone:user.phone};
+    }
   }
   check(row, "Customer unavailable.");
   return { id: row.id, name: row.name, phone: row.phone || "" };
@@ -227,7 +209,7 @@ export async function confirmSale(pool, s, admin, lookup) {
       return old.snapshot;
     }
     const { rows, receipt: d } = await quote(db, s, lookup.products);
-    const buyer = await customer(db, s, lookup.user);
+    const buyer = await customer(db, s, lookup);
     const id = uuid();
     const number =
       "KC-POS-" +

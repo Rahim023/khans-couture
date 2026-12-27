@@ -39,6 +39,7 @@ test(
         status: "published",
       };
       const lookup = {
+        addCustomer:async(db,name,phone)=>(await db.query('INSERT INTO "Customer"(id,"customerId",name,phone,"updatedAt") VALUES($1,$2,$3,$4,now()) RETURNING *',[randomUUID(),"test-id",name,phone])).rows[0],
         products: async () => [product],
         user: async () => ({
           username: "Meher",

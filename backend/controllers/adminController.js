@@ -6,7 +6,7 @@ import Product from "../models/Products.js";
 import User from "../models/User.js";
 import CustomOrder from "../models/CustomOrder.js";
 import { nextCustomerId, nextOrderId } from "../services/idService.js";
-import {mode,withStock} from "../services/inventory.js";
+import {mode,withStock,database} from "../services/inventory.js";
 import {fields} from "../services/productFields.js";
 import { uploadImageDetails } from "../services/imageUpload.js";
 
@@ -29,7 +29,7 @@ export const getAdminOverview = async (req, res) => {
       orders,
       products,
       users,
-      customOrders,
+      customOrders: customOrders + (mode()==="postgres" ? await database().query('SELECT count(*)::int AS n FROM "Enquiry"').then(r=>r.rows[0].n).catch(()=>0) : 0),
       pendingOrders,
       revenue: revenueRows[0]?.revenue || 0,
     });
@@ -56,14 +56,14 @@ export const getAdminCustomOrders = async (req, res) => {
 };
 
 export const getAdminUsers = async (req, res) => {
-  const users = await User.find().select("-password").sort({ createdAt: -1 }).lean();
+  const users = await User.find().select("username email phone customerId role emailVerified createdAt country postalCode").sort({ createdAt: -1 }).lean();
   res.json(users);
 };
 
 export const updateAdminUserRole = async (req, res) => {
   const role = cleanText(req.body.role);
   if (!["customer", "admin"].includes(role)) return res.status(400).json({ message: "Invalid role" });
-  const user = await User.findByIdAndUpdate(req.params.id, { role }, { new: true }).select("-password");
+  const user = await User.findByIdAndUpdate(req.params.id, { role }, { new: true }).select("username email phone customerId role emailVerified createdAt country postalCode");
   if (!user) return res.status(404).json({ message: "User not found" });
   res.json(user);
 };

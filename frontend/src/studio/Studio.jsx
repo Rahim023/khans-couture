@@ -1,0 +1,774 @@
+import CustomerCard, { masked, phoneId } from "./CustomerCard";
+import React, { useState, useEffect, useRef } from "react";
+import { X, Plus, RefreshCw, ArrowUpRight, Search } from "lucide-react";
+import "./studio.css";
+const stages = [
+  "new_enquiry",
+  "consultation",
+  "quotation_sent",
+  "advance_received",
+  "measurements_confirmed",
+  "fabric_preparation",
+  "embroidery",
+  "stitching",
+  "quality_check",
+  "ready_for_collection",
+  "delivered",
+  "cancelled",
+];
+const label = (s) =>
+  s.charAt(0).toUpperCase() + s.slice(1).replaceAll("_", " ");
+const date = (s) =>
+  s
+    ? new Date(s).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "Asia/Kolkata",
+      })
+    : "—";
+const number = (s) => {
+  const d = String(s || "").replace(/\D/g, "");
+  return d.length === 10 ? "91" + d : d;
+};
+const money = (n) =>
+  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(
+    n / 100,
+  );
+const paid = (r) => r.work.payments.reduce((a, p) => a + p.amount, 0);
+const active = (r) => !["cancelled", "delivered"].includes(r.work.stage);
+const display = (c) =>
+  [c.name, c.customerId, c.phone].filter(Boolean).join(" · ");
+function Field({ title, v, set, k = title, options, ...rest }) {
+  const props = {
+    ...rest,
+    value: v[k] ?? "",
+    onChange: (e) => set({ ...v, [k]: e.target.value }),
+  };
+  return (
+    <label>
+      {title}
+      {options ? (
+        <select {...props}>
+          {options.map((o) => (
+            <option key={o} value={o}>
+              {label(o)}
+            </option>
+          ))}
+        </select>
+      ) : rest.rows ? (
+        <textarea {...props} />
+      ) : (
+        <input {...props} />
+      )}
+    </label>
+  );
+}
+function Check({ v, set, k, children, disabled }) {
+  return (
+    <label className="st-check">
+      <input
+        type="checkbox"
+        disabled={disabled}
+        checked={!!v[k]}
+        onChange={(e) => set({ ...v, [k]: e.target.checked })}
+      />
+      {children}
+    </label>
+  );
+}
+function Editor({ open, item, people, jobs, save, close, busy, error }) {
+  const ref = useRef(),
+    r = item.job,
+    c = item.person,
+    w = r?.work;
+  useEffect(() => {
+    const d = ref.current;
+    d.showModal();
+    return () => d.close();
+  }, []);
+  const [v, set] = useState(() =>
+    r
+      ? {
+          ...w,
+          version: r.version,
+          quote: w.quote ? w.quote / 100 + "" : "",
+          followUp: r.followUp,
+          method: "UPI",
+        }
+      : {
+          kind: "regular",
+          key: crypto.randomUUID(),
+          customerKey: c?.key || "",
+        },
+  );
+  const f = (title, k = title, props = {}) => (
+    <Field {...{ title, k, v, set }} {...props} />
+  );
+  const check = (k, text, disabled) => (
+    <Check {...{ k, v, set, disabled }}>{text}</Check>
+  );
+  const day = { type: "date" },
+    price = { type: "number", min: 0, step: "0.01" };
+  const candidates = r
+    ? people.filter((p) => number(p.phone) === number(r.phone))
+    : [];
+  const [search, query] = useState("");
+  const chosen = people.find((p) => p.key === v.customerKey);
+  const previous = jobs.filter(
+    (j) =>
+      j.customerId &&
+      j.customerId === (r?.customerId || chosen?.id) &&
+      j.id !== r?.id,
+  );
+  const duplicate =
+    item.walk &&
+    v.phone &&
+    people.find((p) => phoneId(v.phone) === phoneId(p.phone));
+  const heading = item.walk
+    ? "Register a visitor"
+    : r
+      ? r.reference + " · " + label(r.kind)
+      : "Showroom enquiry";
+  function submit(e) {
+    e.preventDefault();
+    if (duplicate) return;
+    if (item.walk) return save("/customers", { name: v.name, phone: v.phone });
+    if (r) {
+      const changes = { ...v };
+      delete changes.history;
+      delete changes.payments;
+      return save("/enquiries/" + r.id, changes, "PATCH");
+    }
+    if (!chosen) return;
+    const { key, kind, customerKey, consent, ...details } = v;
+    if (kind === "regular")
+      for (const k of [
+        "Wedding date",
+        "Wedding city",
+        "Function",
+        "Preferred fitting date",
+      ])
+        delete details[k];
+    save("/enquiries", {
+      key,
+      kind,
+      customerKey,
+      consent,
+      details: {
+        ...details,
+        "Full name": chosen.name,
+        "WhatsApp number": chosen.phone,
+      },
+    });
+  }
+  return (
+    <dialog
+      ref={ref}
+      aria-label={heading}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) close();
+      }}
+    >
+      <form onSubmit={submit}>
+        <header>
+          <h3>{heading}</h3>
+          <button
+            type="button"
+            aria-label="Close"
+            disabled={busy}
+            onClick={close}
+          >
+            <X />
+          </button>
+        </header>
+        <div className="st-body">
+          {item.walk ? (
+            <>
+              <p>
+                No login or purchase required. Ask permission to keep these
+                details. Include the country code for international numbers.
+              </p>
+              <div className="st-pair">
+                {f("Full name", "name", { required: true, maxLength: 100 })}
+                {f("Mobile number", "phone", { type: "tel", required: true })}
+              </div>
+              {duplicate && (
+                <p className="kc-notice" role="status">
+                  Number already registered. Check the identity before using
+                  this record.
+                  <button
+                    type="button"
+                    onClick={() => open({ profile: true, person: duplicate })}
+                  >
+                    View {duplicate.name} · {duplicate.customerId}
+                  </button>
+                </p>
+              )}
+            </>
+          ) : !r ? (
+            <>
+              <label>
+                Find a customer
+                <input
+                  type="search"
+                  placeholder="Name, ID or phone"
+                  value={search}
+                  onChange={(e) => query(e.target.value)}
+                />
+              </label>
+              <label>
+                Customer
+                <select
+                  required
+                  value={v.customerKey}
+                  onChange={(e) => set({ ...v, customerKey: e.target.value })}
+                >
+                  <option value="">Choose a customer</option>
+                  {people
+                    .filter(
+                      (p) =>
+                        p === chosen ||
+                        display(p).toLowerCase().includes(search.toLowerCase()),
+                    )
+                    .map((p) => (
+                      <option key={p.key} value={p.key}>
+                        {display(p)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <p>New visitor? Register them under Customers first.</p>
+              <div className="st-pair">
+                {f("Order type", "kind", { options: ["regular", "bridal"] })}
+                {f("Garment", "Garment", { required: true })}
+                {f("Needed by", "Needed by", {
+                  ...day,
+                  required: v.kind === "bridal",
+                })}
+                {f("Fabric")}
+                {v.kind === "bridal" && (
+                  <>
+                    {f("Wedding date", "Wedding date", {
+                      ...day,
+                      required: true,
+                    })}
+                    {f("Wedding city")}
+                    {f("Function")}
+                    {f("Preferred fitting date", "Preferred fitting date", day)}
+                  </>
+                )}
+              </div>
+              {f("Special instructions", "Special instructions", {
+                rows: 3,
+                maxLength: 600,
+              })}
+              {check(
+                "consent",
+                "Customer agreed to follow-up by WhatsApp or phone",
+              )}
+              {!!previous.length && (
+                <p>{previous.length} earlier requests on file.</p>
+              )}
+            </>
+          ) : (
+            <>
+              <h4>
+                {r.contact} · {r.phone}
+              </h4>
+              <p>
+                {r.customerCode || "Unlinked contact"} · {label(r.source)} ·{" "}
+                {date(r.createdAt)}
+              </p>
+              <dl>
+                {Object.entries(r.details).map(([k, value]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {!r.customerId && (
+                <label>
+                  Confirm customer identity before linking
+                  <select
+                    value={v.customerKey || ""}
+                    onChange={(e) => set({ ...v, customerKey: e.target.value })}
+                  >
+                    <option value="">Keep as enquiry only</option>
+                    {candidates.map((p) => (
+                      <option key={p.key} value={p.key}>
+                        {display(p)}
+                      </option>
+                    ))}
+                    {!candidates.length && (
+                      <option value="new">
+                        Register {r.contact} without a login
+                      </option>
+                    )}
+                  </select>
+                </label>
+              )}
+              <h4>Contact &amp; schedule</h4>
+              {r.consent && !v.stopContact && active(r) ? (
+                <>
+                  <a
+                    className="st-link"
+                    href={
+                      "https://wa.me/" +
+                      number(r.phone) +
+                      "?text=" +
+                      encodeURIComponent(
+                        "Hello " +
+                          r.contact +
+                          ", this is Khan’s Couture following up on your " +
+                          r.kind +
+                          " enquiry " +
+                          r.reference +
+                          ". Would you like to arrange a consultation?",
+                      )
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Prepare WhatsApp follow-up ↗
+                  </a>
+                  {f("Next follow-up", "followUp", day)}
+                  {check(
+                    "stopContact",
+                    "Stop further reminders for this enquiry",
+                  )}
+                </>
+              ) : (
+                <p>Reminders off</p>
+              )}
+              {check("contacted", "Customer contact confirmed")}
+              <div className="st-pair">
+                {f("Stage", "stage", { options: stages })}
+                {f("Assigned to", "assigned")}
+                {f("Fitting date", "fitting", day)}
+                {f("Promised delivery", "promised", day)}
+              </div>
+              {f("Confirmed measurements and units", "measurements", {
+                rows: 3,
+                maxLength: 1800,
+                placeholder: "Leave blank if providing later",
+              })}
+              {!!previous.length && (
+                <details>
+                  <summary>Previous tailoring records</summary>
+                  {previous.map((p) => (
+                    <p key={p.id}>
+                      {p.reference} · {p.details.Garment} ·{" "}
+                      {p.work.measurements || "No confirmed measurements"}
+                    </p>
+                  ))}
+                </details>
+              )}
+              <h4>Quote &amp; payments</h4>
+              {f("Quoted price (₹)", "quote", price)}
+              {check(
+                "accepted",
+                "Customer approved price and delivery date · create tailoring order",
+                !!w.accepted,
+              )}
+              <p>
+                Received {money(paid(r))} ·{" "}
+                {w.stage === "cancelled"
+                  ? "Cancelled"
+                  : w.quote
+                    ? "Balance " + money(w.quote - paid(r))
+                    : "Awaiting quote"}
+              </p>
+              {w.payments.map((p, i) => (
+                <p key={i}>
+                  {date(p.at)} · {p.method} · {money(p.amount)} · {p.actor}
+                </p>
+              ))}
+              {v.stage !== "cancelled" && (
+                <>
+                  <div className="st-pair">
+                    {f("New payment (₹)", "payment", price)}
+                    {f("Method", "method", {
+                      options: ["UPI", "Cash", "Card"],
+                    })}
+                  </div>
+                  {+v.payment > 0 &&
+                    check(
+                      "received",
+                      "Payment already received · record only, no transfer",
+                    )}
+                </>
+              )}
+              {f("Add a note", "note", {
+                rows: 3,
+                maxLength: 800,
+                placeholder: "Call outcome, alterations or cancellation reason",
+              })}
+              <details>
+                <summary>Activity · {w.history.length}</summary>
+                {[...w.history].reverse().map((h, i) => (
+                  <p key={i}>
+                    {date(h.at)} · {h.actor} · {label(h.stage)}{" "}
+                    {h.note && " · " + h.note}
+                  </p>
+                ))}
+              </details>
+            </>
+          )}
+        </div>
+        <footer>
+          {error && <p role="alert">{error}</p>}
+          <button
+            type="submit"
+            disabled={busy || !!duplicate}
+            className="st-main"
+          >
+            {busy
+              ? "Saving…"
+              : item.walk
+                ? "Save customer"
+                : r
+                  ? "Save changes"
+                  : "Save enquiry"}
+          </button>
+        </footer>
+      </form>
+    </dialog>
+  );
+}
+export default function Studio({ page, request }) {
+  const customers = page === "users";
+  const [people, setPeople] = useState([]),
+    [jobs, setJobs] = useState([]),
+    [leads, setLeads] = useState([]),
+    [item, edit] = useState(null),
+    [busy, wait] = useState(false),
+    [error, fail] = useState(""),
+    [notice, tell] = useState(""),
+    [filter, choose] = useState("All"),
+    [term, search] = useState(""),
+    [offset, move] = useState(0);
+  async function load() {
+    wait(true);
+    fail("");
+    try {
+      const [p, j] = await Promise.all(
+        ["customers", customers ? "leads" : "enquiries"].map((path) =>
+          request("/atelier/" + path, { cache: "no-store" }).then((r) =>
+            r.json(),
+          ),
+        ),
+      );
+      setPeople(p);
+      if (customers) setLeads(j);
+      else setJobs(j);
+      move(0);
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  useEffect(() => {
+    load();
+  }, []);
+  function open(obj) {
+    edit(obj);
+    fail("");
+    tell("");
+  }
+  async function save(path, data, method = "POST") {
+    if (busy) return;
+    wait(true);
+    fail("");
+    try {
+      const result = await request("/atelier" + path, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }).then((r) => r.json());
+      edit(null);
+      tell("Saved · " + (result.reference || result.customerId));
+      if (method !== "PATCH" && !path.startsWith("/leads/")) {
+        choose("All");
+        search("");
+      }
+      await load();
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  const today = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "Asia/Kolkata",
+  });
+  const late = (r) => active(r) && r.work.promised && r.work.promised < today;
+  const due = (r) =>
+    active(r) && r.consent && r.followUp && r.followUp <= today;
+  const reviewing = customers && filter === "Leads";
+  const all = reviewing ? leads : customers ? people : jobs;
+  const filters = customers
+    ? {
+        All: () => true,
+        Leads: () => true,
+        Website: (p) => p.source === "Website",
+        Showroom: (p) => p.source === "Showroom",
+        "Repeat POS buyers": (p) => p.sales > 1,
+        "With enquiries": (p) => p.enquiries > 0,
+      }
+    : {
+        All: () => true,
+        Bridal: (r) => r.kind === "bridal",
+        Regular: (r) => r.kind === "regular",
+        "Awaiting contact": (r) => active(r) && !r.work.contacted,
+        "Follow-up due": due,
+        "In progress": (r) => active(r) && r.work.accepted,
+        Overdue: late,
+        Ready: (r) => r.work.stage === "ready_for_collection",
+        Closed: (r) => !active(r),
+      };
+  const q = term.trim().toLowerCase();
+  const list = all.filter(
+    (r) =>
+      filters[filter](r) &&
+      ((customers
+        ? [display(r), r.email, r.reference, r.garment].join(" ")
+        : [
+            r.reference,
+            r.contact,
+            r.phone,
+            r.customerCode,
+            r.details.Garment,
+            r.work.assigned,
+            r.details["Product code"],
+          ].join(" ")
+      )
+        .toLowerCase()
+        .includes(q) ||
+        (/^[+\d ()-]+$/.test(q) &&
+          number(r.phone).includes(q.replace(/\D/g, "")))),
+  );
+  const headers = reviewing
+    ? ["Lead", "Phone", "Garment", "Follow-up", "Match", "Action"]
+    : customers
+      ? ["Customer", "Contact", "Source", "POS sales", "Enquiries", "Action"]
+      : ["Enquiry", "Customer", "Stage", "Schedule", "Balance", "Action"];
+  return (
+    <div className="kc-studio">
+      <header>
+        <div>
+          <small>KHAN’S COUTURE</small>
+          <h3>{customers ? "Customer directory" : "Tailoring desk"}</h3>
+        </div>
+        <button aria-label="Refresh" disabled={busy} onClick={load}>
+          <RefreshCw size={17} />
+        </button>
+        <button
+          className="st-main"
+          disabled={busy}
+          onClick={() => open({ walk: customers })}
+        >
+          <Plus size={16} />
+          {customers ? "Add visitor" : "New enquiry"}
+        </button>
+      </header>
+      <nav>
+        {Object.entries(filters).map(([name, test]) => (
+          <button
+            key={name}
+            aria-pressed={name === filter}
+            onClick={() => {
+              choose(name);
+              move(0);
+            }}
+          >
+            {name}{" "}
+            <b>
+              {customers
+                ? name === "Leads"
+                  ? leads.length
+                  : people.filter(test).length
+                : all.filter(test).length}
+            </b>
+          </button>
+        ))}
+      </nav>
+      <div className="st-search">
+        <Search size={16} />
+        <input
+          type="search"
+          aria-label="Search records"
+          placeholder={
+            customers
+              ? "Name, phone, email or customer ID"
+              : "Reference, name, phone, garment or assignee"
+          }
+          value={term}
+          onChange={(e) => {
+            search(e.target.value);
+            move(0);
+          }}
+        />
+      </div>
+      {reviewing && (
+        <p className="kc-notice">
+          Each open, unlinked enquiry appears separately. Verify the person
+          before linking.
+        </p>
+      )}
+      {notice && <p role="status">{notice}</p>}
+      {!item && error && <p role="alert">{error}</p>}
+      <div className="st-scroll">
+        <table>
+          <thead>
+            <tr>
+              {headers.map((h) => (
+                <th key={h}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {list.slice(offset, offset + 20).map((r) =>
+              reviewing ? (
+                <tr key={r.id}>
+                  <td data-label={headers[0]} className="kc-customer">
+                    <strong>{r.name}</strong>
+                    <small>{r.reference}</small>
+                  </td>
+                  <td data-label={headers[1]}>{masked(r.phone)}</td>
+                  <td data-label={headers[2]} className="kc-customer">
+                    {r.garment}
+                    <small>{label(r.kind)}</small>
+                  </td>
+                  <td data-label={headers[3]}>
+                    {r.consent ? date(r.followUp) : "Off"}
+                  </td>
+                  <td data-label={headers[4]}>
+                    {people.some(
+                      (p) => phoneId(p.phone) === phoneId(r.phone),
+                    ) ? (
+                      <span className="kc-flag">Check match</span>
+                    ) : (
+                      "New number"
+                    )}
+                  </td>
+                  <td data-label={headers[5]}>
+                    <button onClick={() => open({ lead: r })}>
+                      Review <ArrowUpRight size={15} />
+                    </button>
+                  </td>
+                </tr>
+              ) : customers ? (
+                <tr key={r.key}>
+                  <td className="kc-customer" data-label={headers[0]}>
+                    <button
+                      className="st-name"
+                      onClick={() => open({ person: r, profile: true })}
+                    >
+                      {r.name}
+                    </button>
+                    <small>{r.customerId || "Legacy account"}</small>
+                  </td>
+                  <td data-label={headers[1]}>{masked(r.phone)}</td>
+                  <td data-label={headers[2]}>{r.source}</td>
+                  <td data-label={headers[3]}>{r.sales}</td>
+                  <td data-label={headers[4]}>{r.enquiries}</td>
+                  <td data-label={headers[5]}>
+                    <button onClick={() => open({ person: r })}>
+                      New enquiry <ArrowUpRight size={15} />
+                    </button>
+                  </td>
+                </tr>
+              ) : (
+                <tr key={r.id}>
+                  <td data-label={headers[0]}>
+                    <strong>{r.reference}</strong>
+                    <mark className={r.kind}>{label(r.kind)}</mark>
+                    <small>
+                      {r.details.Garment} · {r.source}
+                    </small>
+                  </td>
+                  <td data-label={headers[1]}>
+                    {r.contact}
+                    <small>{r.phone}</small>
+                    <small>{r.customerCode}</small>
+                  </td>
+                  <td data-label={headers[2]}>
+                    {label(r.work.stage)}
+                    <small>{r.work.assigned || "Unassigned"}</small>
+                    {active(r) && !r.work.contacted && (
+                      <small>Contact unconfirmed</small>
+                    )}
+                  </td>
+                  <td
+                    data-label={headers[3]}
+                    className={late(r) || due(r) ? "st-late" : ""}
+                  >
+                    {r.work.promised
+                      ? "Due " + date(r.work.promised)
+                      : "Requested " + date(r.details["Needed by"])}
+                    {r.kind === "bridal" && (
+                      <small>Wedding · {date(r.details["Wedding date"])}</small>
+                    )}
+                    {r.work.fitting && (
+                      <small>Fitting · {date(r.work.fitting)}</small>
+                    )}
+                    {r.followUp && (
+                      <small>Follow up · {date(r.followUp)}</small>
+                    )}
+                  </td>
+                  <td data-label={headers[4]}>
+                    {r.work.stage === "cancelled"
+                      ? "—"
+                      : r.work.accepted
+                        ? money(r.work.quote - paid(r))
+                        : r.work.quote
+                          ? "Quoted"
+                          : "Pending"}
+                  </td>
+                  <td data-label={headers[5]}>
+                    <button onClick={() => open({ job: r })}>
+                      Manage <ArrowUpRight size={15} />
+                    </button>
+                  </td>
+                </tr>
+              ),
+            )}
+          </tbody>
+        </table>
+      </div>
+      {!list.length && <p>{busy ? "Loading…" : "No matching records"}</p>}
+      {list.length > 20 && (
+        <footer>
+          <button disabled={!offset} onClick={() => move(offset - 20)}>
+            Previous
+          </button>
+          {offset + 1}–{Math.min(offset + 20, list.length)} of {list.length}
+          <button
+            disabled={offset + 20 >= list.length}
+            onClick={() => move(offset + 20)}
+          >
+            Next
+          </button>
+        </footer>
+      )}
+      {item && (item.profile || item.lead) ? (
+        <CustomerCard
+          {...{ item, people, open, request, busy, error, save }}
+          close={() => open(null)}
+        />
+      ) : (
+        item && (
+          <Editor
+            open={open}
+            {...{ item, people, jobs, save, busy, error }}
+            close={() => open(null)}
+          />
+        )
+      )}
+    </div>
+  );
+}

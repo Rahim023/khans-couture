@@ -153,6 +153,7 @@ model StockMovement {
 }
 
 model Customer {
+  enquiries Enquiry[]
   id             String   @id @default(cuid())
   mongoUserId    String?  @unique
   customerId     String   @unique
@@ -321,6 +322,7 @@ model PurchaseItem {
 }
 
 model TailoringOrder {
+  enquiry Enquiry?
   id          String @id @default(cuid())
   customerId  String?
   customer    Customer? @relation(fields: [customerId], references: [id])
@@ -469,4 +471,29 @@ model OutboxEvent {
   processedAt DateTime?
 
   @@index([status, createdAt])
+}
+
+model Enquiry {
+  id String @id
+  reference String @unique
+  requestKey String @unique
+  fingerprint String
+  kind String
+  source String
+  contact String
+  phone String
+  details Json
+  consent Boolean @default(false)
+  followUp DateTime?
+  customerId String?
+  customer Customer? @relation(fields:[customerId],references:[id])
+  tailoringId String? @unique
+  tailoring TailoringOrder? @relation(fields:[tailoringId],references:[id])
+  work Json
+  version Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([createdAt])
+  @@index([followUp])
+  @@index([customerId])
 }

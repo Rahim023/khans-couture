@@ -1,3 +1,4 @@
+import {addCustomer} from "../services/studioCustomers.js";
 import { invoiceAction } from "../services/invoiceActions.js";
 import { searchCustomers } from "../services/posSearch.js";
 import { invoicePdf } from "../services/posPdf.js";
@@ -11,11 +12,12 @@ import { confirmSale, SaleError } from "../services/pos.js";
 // Mounted after both authentication and admin authorization in adminRoutes.
 const pos = express.Router();
 const lookup = {
+  addCustomer,
   products: (ids) =>
     Product.find({ _id: { $in: ids.filter((id) => !previewItem(id)) } })
       .select("title status isDemo salesChannels sellingUnit price")
       .lean(),
-  user: (id) => User.findById(id).select("username phone email role").lean(),
+  user: (id) => User.findById(id).select("username phone email role customerId").lean(),
 };
 const handle = (fn) => async (req, res) => {
   res.set("Cache-Control", "no-store");

@@ -1,3 +1,4 @@
+import Studio from "../studio/Studio";
 import {Provider,Settings,Details,Visibility,Profit} from "../intake/Settings";
 import Invoices from "../pos/Invoices";
 import SaleDesk from "../pos/SaleDesk";
@@ -945,6 +946,8 @@ export default function AdminDashboard() {
               )}
               {tab === "custom" && (
                 <section>
+                  <Studio page="custom" request={authFetch} />
+                  <details className="kc-earlier"><summary>Earlier custom orders</summary>
                   <TableToolbar
                     value={search}
                     onChange={setSearch}
@@ -967,10 +970,13 @@ export default function AdminDashboard() {
                       <p>No matching custom orders.</p>
                     )}
                   </div>
+                  </details>
                 </section>
               )}
               {tab === "users" && (
                 <section className="overflow-hidden rounded-[22px] border border-[#dfd5c4] bg-white shadow-[0_14px_40px_rgba(71,7,7,.05)]">
+                  <Studio page="users" request={authFetch} />
+                  <details className="kc-earlier"><summary>Website accounts and roles</summary>
                   <TableToolbar
                     value={search}
                     onChange={setSearch}
@@ -1002,6 +1008,7 @@ export default function AdminDashboard() {
                       })
                     }
                   />
+                  </details>
                 </section>
               )}
               {tab === "excel" && (

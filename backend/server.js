@@ -2,6 +2,7 @@
 import dotenv from "dotenv";
 dotenv.config();
 
+import {publicEnquiries} from "./routes/atelierRoutes.js";
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
@@ -70,6 +71,7 @@ app.use("/api/discover", discoverRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/assets", assetsRoutes);
 app.use("/api/custom-orders", customOrderRoutes);
+app.use("/api/enquiries",publicEnquiries);
 app.use("/api/admin", adminRoutes);
 app.use("/api/newsletter", newsletterRoutes);
 

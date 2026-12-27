@@ -401,11 +401,36 @@ function Flow({ bridal, q }) {
   ]
     .filter(Boolean)
     .join("\n");
+  const [consent,setConsent]=useState(false);
+  const attempt=React.useRef({});
+  async function submitEnquiry(){
+    if(attempt.current.busy)return;
+    const details=Object.fromEntries([...lines,...shades.map(([k,v])=>[k+" shade",hex(v)]),["Reference files to request",String(files.length)]]);
+    const payload={kind:bridal?"bridal":"regular",consent,details};
+    const fingerprint=JSON.stringify(payload);
+    if(attempt.current.fingerprint!==fingerprint)attempt.current={fingerprint,key:crypto.randomUUID()};
+    attempt.current.busy=true;
+    setSaving(true);
+    const popup=window.open("about:blank","_blank");
+    if(popup)popup.opener=null;
+    try{
+      const {data}=await api.post("/enquiries",{...payload,key:attempt.current.key},{timeout:20000});
+      if(!data?.reference)throw Error();
+      const link="https://wa.me/"+phone+"?text="+encodeURIComponent("Reference "+data.reference+"\n"+message);
+      report({title:"Enquiry saved · "+data.reference,body:"Tap Send in WhatsApp to share your message."+(files.length?" Attach your reference images there.":""),link});
+      if(popup&&!popup.closed)popup.location.href=link;
+    }catch(e){
+      popup?.close();
+      report({title:"Save not confirmed",error:true,body:e.response?.data?.message||"Please retry with the same details. WhatsApp has not opened."});
+    }finally{attempt.current.busy=false;setSaving(false)}
+  }
   function advance(e) {
     e.preventDefault();
     if (review) return;
     if (step === 0 && !validateWhatsAppNumber(values["WhatsApp number"]))
       return tell("Please enter a valid WhatsApp number with country code.");
+    if(bridalDetails && values["Preferred fitting date"] && values["Preferred fitting date"]>values["Needed by"])
+      return tell("Choose a fitting on or before delivery.");
     if (bridalDetails && values["Needed by"] > values["Wedding date"])
       return tell("Choose a delivery date on or before the wedding.");
     if (
@@ -552,6 +577,10 @@ function Flow({ bridal, q }) {
                       <>
                         {field("Wedding date", null, true, "date")}
                         {field("Function")}
+                        {field("Wedding city")}
+                        {field("Preferred fitting date",null,false,"date")}
+                        {field("Bridal silhouette")}
+                        {field("Additional outfits or events")}
                         {field("Colour theme")}
                         {field("Embroidery")}
                         {field("Matching dupatta", [
@@ -717,34 +746,13 @@ function Flow({ bridal, q }) {
                       WhatsApp. Your files stay on this device.
                     </p>
                   )}
-                  <p>
-                    Opening WhatsApp prepares your message. Review it and tap
-                    Send there. No order has been placed.
-                  </p>
+                  <p>We save your enquiry before opening WhatsApp, even if you close the chat. Tap Send there to share your message. This does not place an order.</p>
+                  <label style={{display:"flex",gap:10,alignItems:"center"}}>
+                    <input type="checkbox" style={{width:18,height:18}} checked={consent} disabled={saving} onChange={e=>setConsent(e.target.checked)}/>
+                    You may follow up on this enquiry by WhatsApp or phone.
+                  </label>
                   {validateWhatsAppNumber(phone) ? (
-                    <a
-                      className="at-btn"
-                      href={
-                        "https://wa.me/" +
-                        phone +
-                        "?text=" +
-                        encodeURIComponent(message)
-                      }
-                      onClick={() =>
-                        report({
-                          title: "Enquiry prepared",
-                          body:
-                            "Tap Send in WhatsApp to finish. If WhatsApp didn’t open, return to your enquiry and try again." +
-                            (files.length
-                              ? " Attach your reference images in WhatsApp before sending."
-                              : ""),
-                        })
-                      }
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Open WhatsApp
-                    </a>
+                    <button type="button" className="at-btn" disabled={saving} onClick={submitEnquiry}>{saving?"Saving…":"Save & open WhatsApp"}</button>
                   ) : (
                     <p>
                       WhatsApp is not configured.{" "}
@@ -798,6 +806,7 @@ function Flow({ bridal, q }) {
             <section style={{ textAlign: "center", justifyItems: "center" }}>
               {feedback.error ? <X size={32} /> : <Check size={32} />}
               <h2>{feedback.title}</h2>
+              {feedback.link && <a className="at-link" target="_blank" rel="noreferrer" href={feedback.link}>Open WhatsApp again</a>}
               <p role={feedback.error ? "alert" : "status"}>{feedback.body}</p>
               <button
                 type="button"
