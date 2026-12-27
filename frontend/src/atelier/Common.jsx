@@ -1,30 +1,28 @@
+import {useShop} from "../business/shop";
 import React, { useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { X } from "lucide-react";
-import { instagram } from "../storefront/brand";
-import { getWhatsAppNumber, validateWhatsAppNumber } from "../utils/whatsapp";
+import {SocialLinks} from "../components/Footer";
+
 import { useCurrency } from "../context/CurrencyContext";
 import "./atelier.css";
 export function Foot() {
-  const phone = getWhatsAppNumber();
+  const shop=useShop();
   return (
     <footer className="at-foot">
       <div>
-        <Link to="/">KHAN’S COUTURE</Link>
-        <p>Nawanshahr, Punjab · India</p>
+        <Link to="/">{shop.name.toUpperCase()}</Link>
+        <p>{shop.address}</p>
       </div>
       <nav>
         <Link to="/custom-order?guide=1">Size guide</Link>
         <Link to="/shipping">Shipping</Link>
         <Link to="/returns">Returns</Link>
         <Link to="/contact">Contact us</Link>
-        <a href={instagram}>Instagram</a>
-        {validateWhatsAppNumber(phone) && (
-          <a href={"https://wa.me/" + phone}>WhatsApp</a>
-        )}
+        <SocialLinks/>
       </nav>
       <small>
-        © Khan’s Couture {new Date().getFullYear()}　 ·　{" "}
+        © {shop.name} {new Date().getFullYear()} · Developed by Abdul Rahim　 ·　{" "}
         <Link to="/terms">Terms of use</Link>　 ·　 <Link to="/faq">FAQs</Link>
       </small>
     </footer>

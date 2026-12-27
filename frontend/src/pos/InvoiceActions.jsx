@@ -1,3 +1,4 @@
+import {useShop} from "../business/shop";
 import React, { useState, useEffect, useRef } from "react";
 import { catalogue } from "./sale.mjs";
 import "./actions.css";
@@ -77,6 +78,7 @@ export function Activity({ data: d }) {
 }
 
 export default function InvoiceActions({ data: d, request, change }) {
+  const {methods}=useShop();
   const items = options(d);
   const [kind, choose] = useState(""),
     [amount, enter] = useState(""),
@@ -106,7 +108,7 @@ export default function InvoiceActions({ data: d, request, change }) {
     choose(type);
     report("");
     enter((d.due / 100).toFixed(2));
-    payBy("Cash");
+    payBy(type==="payment"?methods[0]:"Cash");
     ref("");
     accept(false);
     pick(items[0]?.key || "");
@@ -393,7 +395,7 @@ export default function InvoiceActions({ data: d, request, change }) {
                   accept(false);
                 }}
               >
-                {["Cash", "UPI", "Card"].map((m) => (
+                {(payment?methods:["Cash", "UPI", "Card"]).map((m) => (
                   <option key={m}>{m}</option>
                 ))}
               </select>

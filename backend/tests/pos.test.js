@@ -99,7 +99,13 @@ test(
           0,
         );
       await query('ALTER TABLE "Invoice" DROP CONSTRAINT failtest');
+      const configure=methods=>query(`INSERT INTO "BusinessSettings"(id,"settingsJson","updatedAt") VALUES('kc-business-v2',$1,now()) ON CONFLICT(id) DO UPDATE SET "settingsJson"=EXCLUDED."settingsJson"`,[{values:{methods,name:"KC",address:"Punjab",terms:"Retain invoice",cad:61,usd:85}}]);
+      await configure(["Cash"]);
+      await assert.rejects(sell(body), /disabled/);
+      assert.equal(await stock(),4);
+      await configure(["Cash","UPI","Card"]);
       const [a, b] = await Promise.all([sell(body), sell(body)]);
+      assert.equal(a.shop.terms,"Retain invoice");
       assert.deepEqual(a, b);
       assert.equal(a.due, 11525);
       assert.equal(await stock(), 2);

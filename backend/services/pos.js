@@ -1,5 +1,6 @@
 import { createHash, randomUUID as uuid } from "node:crypto";
 
+import {readBusiness} from "./businessSettings.js";
 export class SaleError extends Error {}
 function check(condition, message) {
   if (!condition) throw new SaleError(message);
@@ -209,6 +210,8 @@ export async function confirmSale(pool, s, admin, lookup) {
       return old.snapshot;
     }
     const { rows, receipt: d } = await quote(db, s, lookup.products);
+    const {values: shop} = await readBusiness(db);
+    if(shop.methods && Object.keys(d.payments).some(k=>d.payments[k]>0&&!shop.methods.includes(k))) throw new SaleError("Payment method disabled. Review the payment split.");
     const buyer = await customer(db, s, lookup);
     const id = uuid();
     const number =
@@ -268,6 +271,7 @@ export async function confirmSale(pool, s, admin, lookup) {
       );
     }
     const snapshot = {
+      ...(shop.name ? {shop:{name:shop.name,address:shop.address,phone:shop.phone,email:shop.email,terms:shop.terms}} : {}),
       ...d,
       buyer,
       id,

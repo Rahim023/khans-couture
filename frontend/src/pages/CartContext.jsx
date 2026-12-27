@@ -1,3 +1,4 @@
+import {watchSession} from "../services/session";
 // src/pages/CartContext.jsx
 import React, { createContext, useContext, useState, useEffect, useRef } from "react";
 import axios from "axios";
@@ -19,30 +20,36 @@ export const CartProvider = ({ children }) => {
   const BASE_URL = API_BASE_URL;
 
   // 🔥 Axios instance that ALWAYS fetches latest token
-  const axiosInstance = axios.create({ baseURL: BASE_URL });
-
   const isValidToken = (token) => !!token && token.split(".").length === 3;
+  const axiosInstance=React.useMemo(()=>{
+    const axiosInstance = axios.create({ baseURL: BASE_URL });
 
-  axiosInstance.interceptors.request.use((config) => {
-    const token = localStorage.getItem("token");
-    if (isValidToken(token)) config.headers.Authorization = `Bearer ${token}`;
-    else {
-      delete config.headers.Authorization;
-    }
-    return config;
-  });
 
-  axiosInstance.interceptors.response.use(
-    (response) => response,
-    (error) => {
-      if (error.response?.status === 401) {
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
-        setShowLoginModal(true);
+
+    axiosInstance.interceptors.request.use((config) => {
+      const token = localStorage.getItem("token");
+      if (isValidToken(token)) config.headers.Authorization = `Bearer ${token}`;
+      else {
+        delete config.headers.Authorization;
       }
-      return Promise.reject(error);
-    }
-  );
+      return config;
+    });
+
+    axiosInstance.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        if (error.response?.status === 401 && error.config?.headers?.Authorization === "Bearer "+localStorage.getItem("token")) {
+          localStorage.removeItem("token");
+          window.dispatchEvent(new Event("kc-session"));
+          localStorage.removeItem("user");
+          setShowLoginModal(true);
+        }
+        return Promise.reject(error);
+      }
+    );
+
+    return axiosInstance;
+  },[]);
 
   const normalizeItem = (item) => ({
     ...item,
@@ -81,28 +88,14 @@ export const CartProvider = ({ children }) => {
         setMergeError("");
         await mergeGuestCart();
         const res = await axiosInstance.get("/cart");
-        if (mounted) setCart((res.data.items || []).map(normalizeItem));
+        if (mounted && localStorage.getItem("token")===token) setCart((res.data.items || []).map(normalizeItem));
       } catch (err) {
-        console.error("Cart fetch error:", err.response?.data || err);
+        if (mounted && token===localStorage.getItem("token")) setMergeError("Could not load your bag. Refresh to try again.");
       }
     };
-
-    // Watch for token changes across the app (simple poll). This ensures
-    // if the user logs in without reloading, we detect the token and merge.
-    let lastToken = localStorage.getItem("token");
     fetchCart();
-    const poll = setInterval(() => {
-      const t = localStorage.getItem("token");
-      if (t !== lastToken) {
-        lastToken = t;
-        fetchCart();
-      }
-    }, 1000);
-
-    return () => {
-      mounted = false;
-      clearInterval(poll);
-    };
+    const stop=watchSession(()=>{setCart([]);fetchCart()});
+    return ()=>{mounted=false;stop()};
   }, []);
 
   const merging=useRef(null);
@@ -132,6 +125,7 @@ export const CartProvider = ({ children }) => {
 
     if (!isValidToken(token)) {
       localStorage.removeItem("token");
+      window.dispatchEvent(new Event("kc-session"));
       localStorage.removeItem("user");
       // If not authenticated, save to guest cart and show login modal
       try {

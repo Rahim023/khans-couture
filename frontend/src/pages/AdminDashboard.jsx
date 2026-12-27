@@ -1,3 +1,4 @@
+import PopupModal from "../components/PopupModal";
 import Studio from "../studio/Studio";
 import {Provider,Settings,Details,Visibility,Profit} from "../intake/Settings";
 import Invoices from "../pos/Invoices";
@@ -121,6 +122,7 @@ function Modal({ modal, onClose, onConfirm, confirming }) {
 }
 
 const BusinessDashboard = React.lazy(() => import("../dashboard/Dashboard"));
+const Business = React.lazy(() => import("../business/Business"));
 export default function AdminDashboard() {
   const [jump,setJump]=useState(null);
   const navigate = useNavigate();
@@ -140,7 +142,7 @@ export default function AdminDashboard() {
         : new URLSearchParams(query).get("tab");
   const tab = [
     "products",
-    "upload","settings",
+    "upload","settings","business",
     "inventory", "pos", "sales",
     "users",
     "custom",
@@ -226,7 +228,9 @@ export default function AdminDashboard() {
     }
   }, []);
 
+  const [blocked,block]=useState("");
   const showToast = (message, type = "success") => {
+    if(type==="error"){block(message);return;}
     setToast({ message, type });
     window.clearTimeout(window.__adminToastTimer);
     window.__adminToastTimer = window.setTimeout(() => setToast(null), 3200);
@@ -247,6 +251,7 @@ export default function AdminDashboard() {
     }
     if (response.status === 401) {
       localStorage.removeItem("token");
+      window.dispatchEvent(new Event("kc-session"));
       localStorage.removeItem("user");
       navigate("/login", { replace: true });
       throw new Error("Your admin session has expired.");
@@ -258,26 +263,21 @@ export default function AdminDashboard() {
     return response;
   };
 
+  const businessOnly=tab==="business";
   const loadAll = async () => {
     if (!token) {
       navigate("/login", { replace: true });
       return;
     }
-    setLoading(true);
     setError("");
+    if(businessOnly){setLoading(false);return}
+    setLoading(true);
     try {
-      const settings = await authFetch("/inventory").then((r) => r.json());
+      const get=path=>authFetch(path).then(r=>r.json());
+      const [settings,summary,productData,orderData,customData,userData]=await Promise.all([
+        get("/inventory"),get("/overview"),get("/products"),get("/orders"),get("/custom-orders"),get("/users")
+      ]);
       setInventoryMode(settings.mode);
-      const requests = [
-        authFetch("/overview"),
-        authFetch("/products"),
-        authFetch("/orders"),
-        authFetch("/custom-orders"),
-        authFetch("/users"),
-      ];
-      const responses = await Promise.all(requests);
-      const [summary, productData, orderData, customData, userData] =
-        await Promise.all(responses.map((response) => response.json()));
       setOverview(summary);
       setProducts(productData);
       setOrders(orderData);
@@ -292,7 +292,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     loadAll();
-  }, []);
+  }, [businessOnly]);
 
   const refreshCatalogue = () => {
     authFetch("/products").then(r=>r.json()).then(setProducts)
@@ -456,6 +456,7 @@ export default function AdminDashboard() {
       confirmLabel: "Sign out",
       action: () => {
         localStorage.removeItem("token");
+        window.dispatchEvent(new Event("kc-session"));
         localStorage.removeItem("user");
         navigate("/login", { replace: true });
       },
@@ -473,6 +474,7 @@ export default function AdminDashboard() {
     ["inventory", "Inventory", Store],
     ["users", "Customers", Users],
     ["settings","Product settings",Settings2],
+    ["business","Business settings",Settings2],
     ["announcement", "Announcement", Megaphone],
     ["excel", "Excel export", FileSpreadsheet],
   ];
@@ -534,7 +536,7 @@ export default function AdminDashboard() {
   };
 
   return (
-    <Provider><div className="kc-office">
+    <Provider><PopupModal isOpen={!!blocked} title="Action needs attention" message={blocked} tone="warning" closeModal={()=>block("")}/><div className="kc-office">
       <aside className="ko-side">
         <div className="ko-brand">
           <button onClick={() => navigate("/")}>
@@ -592,14 +594,14 @@ export default function AdminDashboard() {
             <h1>{current[1]}</h1>
           </div>
           <div>
-            <button
+            {!businessOnly && <button
               aria-label="Refresh"
               title="Refresh"
               onClick={loadAll}
               disabled={loading}
             >
               <RefreshCw className={loading ? "animate-spin" : ""} size={17} />
-            </button>
+            </button>}
             <button
               className="ko-mobile"
               onClick={logout}
@@ -678,6 +680,7 @@ export default function AdminDashboard() {
                   setTab={setTab}
                 />
               )}
+              {tab==="business" && <Business request={authFetch}/>}
               {tab === "announcement" && <AnnouncementEditor />}
               {tab === "sales" && <Invoices initial={jump} request={authFetch} onStockChange={refreshCatalogue} />}
               {tab === "pos" && (

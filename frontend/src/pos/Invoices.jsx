@@ -22,7 +22,7 @@ function Sheet({ data: d }) {
     <article className="kc-receipt">
       <header>
         <img src="/kc/monogram.png" alt="KC" width="110" height="50" />
-        <h2>Khan’s Couture</h2>
+        <h2>{d.shop?.name||"Khan’s Couture"}</h2>
         <span>Sales invoice</span>
       </header>
       <div className="kc-meta">
@@ -95,7 +95,8 @@ function Sheet({ data: d }) {
       <div className="kc-due">{row("Balance due", money(d.due))}</div>
       <Activity data={d} />
       {d.notes && <p>{d.notes}</p>}
-      <footer>Thank you for choosing Khan’s Couture.</footer>
+      {d.shop&&<div style={{overflowWrap:"anywhere",whiteSpace:"pre-line",fontSize:13,textAlign:"center"}}><p>{d.shop.address}</p><p>{[d.shop.phone,d.shop.email].filter(Boolean).join(" · ")}</p><p>{d.shop.terms}</p></div>}
+      <footer>Thank you for choosing {d.shop?.name||"Khan’s Couture"}.</footer>
     </article>
   );
 }

@@ -1,3 +1,6 @@
+import RequestPiece from "../components/RequestPiece";
+import Footer from "../components/Footer";
+import {useShop} from "../business/shop";
 import { useBagAvailability } from "../storefront/useBagAvailability";
 import React, { useMemo, useState, useEffect } from "react";
 import { Link } from "react-router-dom";
@@ -7,7 +10,7 @@ import {checkBag} from "../storefront/Selection";
 import Header from "../components/Header";
 import PopupModal from "../components/PopupModal";
 import WhatsAppOrderButton from "../components/WhatsAppOrderButton";
-import { Foot, Photo } from "../atelier/Common";
+import { Photo } from "../atelier/Common";
 import { useCurrency } from "../context/CurrencyContext";
 import { hasDemo } from "../storefront/demo";
 import { buildCartOrderMessage, getPublicSiteUrl, getCustomerName } from "../utils/whatsapp";
@@ -15,12 +18,13 @@ import { useCart } from "./CartContext";
 import "../storefront/customer.css";
 
 export default function Checkout() {
+  const shop=useShop();
   const { cart } = useCart();
   const { country, currencySymbol, getLineMinorUnits, formatMinorUnits } = useCurrency();
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [addresses,setAddresses]=useState([]),[address,select]=useState("");
-  const { ready, issue, refresh } = useBagAvailability(cart);
+  const { ready, issue, refresh,soldOut } = useBagAvailability(cart);
   useEffect(()=>{
     if(localStorage.getItem("token"))api.get("/auth/profile").then(r=>setAddresses(r.data.addresses||[])).catch(()=>setAddresses([]))
   },[])
@@ -32,7 +36,7 @@ export default function Checkout() {
     const text = buildCartOrderMessage({ items: cart, country, origin: getPublicSiteUrl(), customerName: getCustomerName(user) });
     const summary=text && note.trim() ? `${text}\n\nCustomer note: ${note.trim()}` : text;
     return summary&&address?summary+"\nDelivery address: "+address:summary;
-  }, [cart, country, note,address]);
+  }, [cart, country, note,address,shop]);
 
   async function review() {
     if (!cart.length) { setError("Your bag is empty. Add a piece before contacting us."); return false; }
@@ -94,13 +98,14 @@ export default function Checkout() {
                 <p>Delivery, availability and final pricing will be confirmed by our team. This is an enquiry, not a payment or confirmed order.</p>
                 {hasDemo(cart) && <p role="status">Remove demo pieces before ordering.</p>}
                 {issue?<p role="alert">{issue} <button className="cf-link" onClick={refresh}>Retry</button></p>:!hasDemo(cart)&&!ready&&<p role="status">Checking prices and stock…</p>}
+                {soldOut&&<RequestPiece product={soldOut.product} colour={soldOut.item.colour||soldOut.item.color} size={soldOut.item.size} quantity={soldOut.item.quantity}/>}
                 <WhatsAppOrderButton message={message} label="Continue on WhatsApp" onBeforeOpen={review} disabled={hasDemo(cart)||!ready} className="at-btn" />
               </aside>
             </div>
           )}
         </section>
       </main>
-      <Foot />
+      <Footer />
     </>
   );
 }

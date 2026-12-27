@@ -37,6 +37,7 @@ export default function Login() {
       });
 
       localStorage.setItem("token", res.data.token);
+      window.dispatchEvent(new Event("kc-session"));
       localStorage.setItem("user", JSON.stringify({
         _id: res.data._id,
         username: res.data.username,

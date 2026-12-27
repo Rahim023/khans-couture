@@ -1,11 +1,14 @@
+import {FaInstagram,FaWhatsapp,FaFacebookF} from "react-icons/fa";
+import {useShop} from "../business/shop";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { api } from "../services/api";
-import { collections, instagram } from "../storefront/brand";
-import { getWhatsAppNumber, validateWhatsAppNumber } from "../utils/whatsapp";
+import { collections } from "../storefront/brand";
+import { validateWhatsAppNumber } from "../utils/whatsapp";
 
 function Newsletter() {
+  const shop=useShop();
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   async function submit(e) {
@@ -26,7 +29,7 @@ function Newsletter() {
   }
   return (
     <form onSubmit={submit}>
-      <Link to="/">KHAN’S COUTURE</Link>
+      <Link to="/">{shop.name.toUpperCase()}</Link>
       <p>New collections and notes from our atelier.</p>
       <div>
         <input
@@ -45,7 +48,8 @@ function Newsletter() {
   );
 }
 export default function Footer() {
-  const phone = getWhatsAppNumber();
+
+  const shop=useShop();
   return (
     <footer className="kc-bottom">
       <div>
@@ -62,9 +66,10 @@ export default function Footer() {
         <div>
           <h2>Customer care</h2>
           <Link to="/account">My account</Link>
+          <Link to="/custom-order?guide=1">Size guide</Link>
           <Link to="/shipping">Shipping</Link>
           <Link to="/returns">Returns &amp; exchanges</Link>
-          <Link to="/orders">Order enquiry</Link>
+          <Link to="/orders">My orders</Link>
           <Link to="/faq">FAQs</Link>
         </div>
         <div>
@@ -75,27 +80,26 @@ export default function Footer() {
         </div>
         <div>
           <h2>Contact</h2>
-          <Link to="/contact">
-            Nawanshahr, Punjab
-            <br />
-            India
-          </Link>
-          <a href={instagram} target="_blank" rel="noreferrer">
-            @khans.couture_
-          </a>
-          {validateWhatsAppNumber(phone) ? (
-            <a href={"https://wa.me/" + phone}>WhatsApp enquiry</a>
-          ) : (
-            <Link to="/contact">Contact us</Link>
-          )}
+          <Link to="/contact">{shop.address}</Link>
+          {shop.hours&&<p>{shop.hours}</p>}
+          {shop.phone&&<a href={"tel:"+shop.phone.replace(/[^+0-9]/g,"")}>{shop.phone}</a>}
+          {shop.email&&<a href={"mailto:"+shop.email}>{shop.email}</a>}
+          <SocialLinks/>
         </div>
       </div>
       <div>
-        <span>© {new Date().getFullYear()} Khan’s Couture</span>
+        <span>© {new Date().getFullYear()} {shop.name}</span>
+        <span>Developed by Abdul Rahim</span>
         <span>
           <Link to="/faq">FAQs</Link>　·　<Link to="/terms">Terms</Link>
         </span>
       </div>
     </footer>
   );
+}
+
+export function SocialLinks(){
+ const shop=useShop();
+ const links=[["Instagram",shop.instagram,FaInstagram],["WhatsApp",validateWhatsAppNumber(shop.whatsapp)&&"https://wa.me/"+shop.whatsapp,FaWhatsapp],["Facebook",shop.facebook,FaFacebookF]];
+ return <span className="kc-networks">{links.map(([title,url,Icon])=>url?<a key={title} href={url} target="_blank" rel="noopener noreferrer" title={title} aria-label={title}><Icon size={19} aria-hidden="true"/></a>:null)}</span>
 }

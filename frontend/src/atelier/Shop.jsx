@@ -1,3 +1,4 @@
+import RequestPiece from "../components/RequestPiece";
 import { useStockRefresh } from "../storefront/useStockRefresh";
 import React, { useEffect, useState, useRef, useLayoutEffect } from "react";
 import {
@@ -42,7 +43,7 @@ const descriptions = {
 const list = (v) => [v].flat().filter((t) => typeof t === "string" && t.trim());
 const colours = (p) => list(p.colours || p.colors);
 const available = (p) =>
-  Number(p.stock) > 0 || p.variants?.some((v) => v.stock > 0);
+  p.inventoryMode==="postgres" ? p.variants?.some(v=>v.stock>0) : Number(p.stock)>0;
 const fields = {
   "Garment type": (p) => list(p.category==="Garment"?"":p.category),
   Fabric: (p) =>
@@ -222,6 +223,7 @@ function Quick({ p, close, cloth }) {
   const variant = variants.find(
     (v) => v.colour === colour && (v.size || "") === size,
   );
+  const inStock=tracked?variants.some(v=>(v.colour||"")===(colour||"")&&(!size||v.size===size)&&v.stock>0):available(p);
   const detail = "/product/" + encodeURIComponent(p._id);
   const customise =
     "/custom-order?piece=" +
@@ -324,16 +326,14 @@ function Quick({ p, close, cloth }) {
           </>
         )}
         {cloth && <p>Stitching is quoted separately.</p>}
-        {available(p) && p.price > 0 ? (
+        {inStock && p.price > 0 ? (
           <button className="at-btn" disabled={busy} onClick={buy}>
             {cloth ? "Buy unstitched" : "Add to bag"}
           </button>
         ) : (
-          <Link className="at-btn" to={customise}>
-            Request this design
-          </Link>
+          <RequestPiece product={p} colour={colour} size={size} className="at-btn"/>
         )}
-        {cloth && (
+        {cloth && inStock && (
           <Link className="at-btn line" to={customise}>
             Customise &amp; stitch
           </Link>
@@ -672,6 +672,7 @@ function Catalogue({ collection }) {
                   {format(p)}
                   {!available(p) && <small>Out of stock</small>}
                 </button>
+                {!available(p)&&<RequestPiece product={p}/>}
               </article>
             ))}
           </div>

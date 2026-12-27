@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import {readBusiness} from "./businessSettings.js";
 import { SaleError } from "./pos.js";
 
 function check(ok, message) {
@@ -55,6 +56,10 @@ export function creditLines(d) {
 
 async function payment(db, id, event, refund = false) {
   const value = refund ? event.refund : event.amount;
+  if(event.type==="payment"){
+    const {values}=await readBusiness(db);
+    check(!values.methods || values.methods.includes(event.method),"This payment method is disabled. Refresh and select another.");
+  }
   check(methods.includes(event.method), "Choose the payment method.");
   await db.query(
     `INSERT INTO "Payment"(id,"saleId",method,status,"amountInr",reference,"verifiedBy","verifiedAt")

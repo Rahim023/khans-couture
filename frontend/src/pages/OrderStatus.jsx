@@ -1,3 +1,4 @@
+import Footer from "../components/Footer";
 import React, { useState, useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import {
@@ -10,7 +11,7 @@ import {
 } from "lucide-react";
 import Header from "../components/Header";
 import WhatsAppOrderButton from "../components/WhatsAppOrderButton";
-import { Dialog, Foot, Photo } from "../atelier/Common";
+import { Dialog, Photo } from "../atelier/Common";
 import { Selection } from "../storefront/Selection";
 import { api } from "../services/api";
 import "../storefront/customer.css";
@@ -334,7 +335,7 @@ export default function OrderStatus() {
           )}
         </div>
       </main>
-      <Foot />
+      <Footer />
     </>
   );
 }

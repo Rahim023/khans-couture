@@ -1,10 +1,11 @@
+import {useShop} from "../business/shop";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, ArrowLeft, ArrowRight } from "lucide-react";
 import Header, { Monogram } from "../components/Header";
 import Footer from "../components/Footer";
 import Featured, { useCatalogue } from "../storefront/Featured";
-import { collections, instagram } from "../storefront/brand";
+import { collections } from "../storefront/brand";
 
 const stages = [
   [
@@ -87,6 +88,7 @@ function Atelier() {
   );
 }
 export default function Home() {
+  const {instagram}=useShop();
   const products = useCatalogue();
   const available = products.items?.filter((p) => !p.isDemo && Number(p.stock) > 0).length;
   return (
@@ -213,10 +215,10 @@ export default function Home() {
             Share your experience →
           </Link>
         </section>
-        <section className="kc-social">
+        {instagram && <section className="kc-social">
           <h2>On Instagram</h2>
           <a href={instagram} target="_blank" rel="noreferrer">
-            @khans.couture_
+            @{instagram.split("/").filter(Boolean).pop()}
           </a>
           <a
             className="kc-grid"
@@ -236,7 +238,7 @@ export default function Home() {
               <img key={p} loading="lazy" alt="" src={"/kc/" + p + ".webp"} />
             ))}
           </a>
-        </section>
+        </section>}
       </main>
       <Footer />
     </>

@@ -77,18 +77,12 @@ export default function WhatsAppOrderButton({
         title="WhatsApp is not configured"
         message="The business WhatsApp number is missing or invalid. Please contact the store directly or try again later."
         closeModal={() => setShowConfigError(false)}
-        redirectTo=""
+        tone="warning"
       />
 
-      {copyFallback && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-xl">
-            <h2 className="text-xl font-bold text-brand-navy">Nothing to send yet</h2>
-            <p className="mt-2 text-sm text-brand-charcoal">Please complete the required product options first.</p>
-            <button type="button" onClick={() => setCopyFallback(false)} className="mt-5 rounded-full bg-brand-navy px-6 py-3 font-bold text-brand-gold">Close</button>
-          </div>
-        </div>
-      )}
+      <PopupModal isOpen={copyFallback} title="Nothing to send yet"
+        message="Please complete the required product options first."
+        tone="warning" closeModal={()=>setCopyFallback(false)} />
     </>
   );
 }

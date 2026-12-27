@@ -1,3 +1,4 @@
+import {watchShop} from "./business/shop";
 import React, { useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from "react-router-dom";
 
@@ -12,12 +13,12 @@ import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
 
 // 🔹 Pages
-import ProductPage from "./pages/ProductPage";
-import SignatureProductPage from "./pages/SignatureProductPage";
+const ProductPage = React.lazy(() => import("./pages/ProductPage"));
+const SignatureProductPage = React.lazy(() => import("./pages/SignatureProductPage"));
 import Home from "./pages/Home";
 import Cart from "./pages/Cart";
-import Checkout from "./pages/Checkout";
-import OrderStatus from "./pages/OrderStatus";
+const Checkout = React.lazy(() => import("./pages/Checkout"));
+const OrderStatus = React.lazy(() => import("./pages/OrderStatus"));
 import Wishlist from "./pages/Wishlist";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
@@ -29,13 +30,13 @@ import FAQ from "./pages/FAQ";
 import Contact from "./pages/Contact";
 import Terms from "./pages/Terms";
 import OurStory from "./pages/OurStory";
-import AdminCustomOrders from "./pages/AdminCustomOrders";
-import AdminOrders from "./pages/AdminOrders";
-import AdminDashboard from "./pages/AdminDashboard";
-import CollectionPage from "./pages/CollectionPage";
-import Shop from "./atelier/Shop";
-import Order from "./atelier/Order";
-import Account from "./pages/Account";
+const AdminCustomOrders = React.lazy(() => import("./pages/AdminCustomOrders"));
+const AdminOrders = React.lazy(() => import("./pages/AdminOrders"));
+const AdminDashboard = React.lazy(() => import("./pages/AdminDashboard"));
+const CollectionPage = React.lazy(() => import("./pages/CollectionPage"));
+const Shop = React.lazy(() => import("./atelier/Shop"));
+const Order = React.lazy(() => import("./atelier/Order"));
+const Account = React.lazy(() => import("./pages/Account"));
 
 function ScrollToTop() {
   const { pathname, search, hash, key } = useLocation();
@@ -65,13 +66,14 @@ function ScrollToTop() {
 }
 
 export default function App() {
+  useEffect(watchShop,[]);
   return (
     <CurrencyProvider>
     <CartProvider>
       <WishlistProvider>
         <Router>
           <ScrollToTop />
-          <Routes>
+          <React.Suspense fallback={<p role="status" className="p-6">Loading…</p>}><Routes>
             {/* 🔹 Home */}
             <Route path="/" element={<Home />} />
 
@@ -145,7 +147,7 @@ export default function App() {
                 </div>
               }
             />
-          </Routes>
+          </Routes></React.Suspense>
         </Router>
       </WishlistProvider>
     </CartProvider>

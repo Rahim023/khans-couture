@@ -921,3 +921,10 @@
     font-size: 12px;
   }
 }
+
+.kc-bottom > div:first-child > * {min-width:0;overflow-wrap:anywhere}
+.kc-networks {display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px}
+.kc-bottom div > div .kc-networks a,.at-foot .kc-networks a{display:inline-flex;justify-content:center;align-items:center;border:1px solid currentColor;border-radius:50%;width:40px;height:40px;margin:0}
+.kc-networks a:hover,.kc-networks a:focus-visible{color:#bf935b}
+.kc-bottom > div:last-child {flex-wrap:wrap;gap:12px}
+button.kc-request,.kc-bag-details button.kc-request {display:inline-flex;align-items:center;justify-content:center;gap:6px;color:#551927;font-weight:600;font-size:13px;text-decoration:underline;text-underline-offset:4px;padding:8px 0}

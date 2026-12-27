@@ -1,3 +1,4 @@
+import {watchSession} from "../services/session";
 // src/pages/WishlistContext.jsx
 import React, { createContext, useContext, useState, useEffect } from "react";
 import axios from "axios";
@@ -11,13 +12,18 @@ export const WishlistProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [showLoginModal, setShowLoginModal] = useState(false);
 
-  const axiosInstance = axios.create({ baseURL: API_BASE_URL });
 
-  axiosInstance.interceptors.request.use((config) => {
-    const token = localStorage.getItem("token");
-    if (token) config.headers.Authorization = `Bearer ${token}`;
-    return config;
-  });
+  const axiosInstance=React.useMemo(()=>{
+    const axiosInstance = axios.create({ baseURL: API_BASE_URL });
+
+    axiosInstance.interceptors.request.use((config) => {
+      const token = localStorage.getItem("token");
+      if (token) config.headers.Authorization = `Bearer ${token}`;
+      return config;
+    });
+
+    return axiosInstance;
+  },[]);
 
   // 🔹 Resolve ID from ANY shape
   const resolveId = (item) => {
@@ -49,6 +55,7 @@ export const WishlistProvider = ({ children }) => {
 
   // 🔹 Load wishlist on mount
   useEffect(() => {
+    let mounted=true;
     const load = async () => {
       const token = localStorage.getItem("token");
       if (!token) {
@@ -67,26 +74,17 @@ export const WishlistProvider = ({ children }) => {
         // If logged in, merge guest wishlist then fetch server wishlist
         await mergeGuestWishlist();
         const res = await axiosInstance.get("/wishlist");
-        setWishlist((res.data.items || []).map(normalize));
+        if(mounted&&localStorage.getItem("token")===token)setWishlist((res.data.items || []).map(normalize));
       } catch (err) {
         console.error("Wishlist fetch error:", err.response?.data || err);
       } finally {
-        setLoading(false);
+        if(mounted&&localStorage.getItem("token")===token)setLoading(false);
       }
     };
 
-    // Poll for token changes (detect login in same tab)
-    let lastToken = localStorage.getItem("token");
     load();
-    const poll = setInterval(() => {
-      const t = localStorage.getItem("token");
-      if (t !== lastToken) {
-        lastToken = t;
-        load();
-      }
-    }, 1000);
-
-    return () => clearInterval(poll);
+    const stop=watchSession(()=>{setWishlist([]);setLoading(true);load()});
+    return ()=>{mounted=false;stop()};
   }, []);
 
   // Guest wishlist helpers

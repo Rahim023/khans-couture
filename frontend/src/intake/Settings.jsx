@@ -137,7 +137,7 @@ function ListEditor({ kind }) {
     </div>
   );
 }
-function Limits({ kind }) {
+export function Limits({ kind }) {
   const { cfg, save } = useSettings(),
     [vals, set] = useState(cfg[kind]),
     [note, say] = useState("");
@@ -177,6 +177,7 @@ function Limits({ kind }) {
         className="bi-btn main"
         onClick={async () => {
           if (await save(kind, vals)) say("Saved");
+          else say("Could not save. Check the values and try again.");
         }}
       >
         Save {kind}

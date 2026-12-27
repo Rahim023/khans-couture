@@ -12,11 +12,11 @@ export function useBagAvailability(cart) {
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
-    const finish = issue => {
-      if (!controller.signal.aborted) set({ cart, issue });
+    const finish = (issue,soldOut) => {
+      if (!controller.signal.aborted) set({ cart, issue,soldOut });
     };
     checkBag(cart, controller.signal).then(() => finish(""), error =>
-      finish(error.isAxiosError ? "Could not confirm availability. Check your bag or retry." : error.message)
+      finish(error.isAxiosError ? "Could not confirm availability. Check your bag or retry." : error.message,error.soldOut)
     );
     return () => controller.abort();
   }, [cart, enabled, version, attempt]);
@@ -24,6 +24,7 @@ export function useBagAvailability(cart) {
   const current = result?.cart === cart && enabled;
   return {
     ready: current && !result.issue,
+    soldOut:current?result.soldOut:null,
     issue: current ? result.issue : "",
     refresh: () => { set(null); retry(n => n + 1); }
   };

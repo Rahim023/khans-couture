@@ -1,3 +1,4 @@
+import {useShop} from "../business/shop";
 import React, { createContext, useContext, useState, useEffect } from "react";
 
 const CurrencyContext = createContext();
@@ -10,9 +11,10 @@ export function CurrencyProvider({ children }) {
   const currency = { India: "INR", Canada: "CAD", USA: "USD" }[country] || "INR";
 
   // Conversion rates (INR → TARGET)
+  const shop=useShop();
   const rates = {
-    CAD: Number(import.meta.env.VITE_CAD_PER_INR || 1 / 62),
-    USD: Number(import.meta.env.VITE_USD_PER_INR || 1 / 83),
+    CAD: 1/shop.cad,
+    USD: 1/shop.usd,
     INR: 1, // INR stays INR
   };
 

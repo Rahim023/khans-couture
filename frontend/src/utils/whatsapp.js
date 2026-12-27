@@ -1,8 +1,9 @@
+import {currentShop} from "../business/shop";
 export const validateWhatsAppNumber = (number) =>
   /^\d{7,15}$/.test(String(number || "").replace(/\D/g, ""));
 
 export const getWhatsAppNumber = () =>
-  String(import.meta.env?.VITE_WHATSAPP_NUMBER || "").replace(/\D/g, "");
+  String(currentShop().whatsapp || "").replace(/\D/g, "");
 
 export const getPublicSiteUrl = () => {
   const configured = String(import.meta.env?.VITE_PUBLIC_SITE_URL || "").trim();
@@ -34,8 +35,8 @@ const inrToMinorUnits = (priceINR, country = "India") => {
   const numericPrice = Number(priceINR || 0);
   if (!Number.isFinite(numericPrice)) return 0;
   let converted;
-  if (country === "Canada") converted = numericPrice * Number(import.meta.env?.VITE_CAD_PER_INR || 1 / 62);
-  else if (country === "USA") converted = numericPrice * Number(import.meta.env?.VITE_USD_PER_INR || 1 / 83);
+  if (country === "Canada") converted = numericPrice * (1/currentShop().cad);
+  else if (country === "USA") converted = numericPrice * (1/currentShop().usd);
   else converted = numericPrice;
   return Math.round(converted * 100);
 };
@@ -230,7 +231,6 @@ export const copyOrderMessage = async (message) => {
 export const openWhatsApp = (message) => {
   if (!validateWhatsAppNumber(getWhatsAppNumber())) return false;
   const url = generateWhatsAppUrl(message);
-  const opened = window.open(url, "_blank", "noopener,noreferrer");
-  if (!opened) window.location.href = url;
+  window.location.assign(url);
   return true;
 };

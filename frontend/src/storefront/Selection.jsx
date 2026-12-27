@@ -1,3 +1,4 @@
+import RequestPiece from "../components/RequestPiece";
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Dialog, Photo, usePrice } from "../atelier/Common";
@@ -94,7 +95,7 @@ export async function checkBag(cart, signal) {
       const amount = (totals.get(key) || 0) + Number(i.quantity);
       totals.set(key, amount);
       if (!available(p) || stock <= 0)
-        throw Error(i.title + " is out of stock for this selection. Remove it or choose another option.");
+        throw Object.assign(Error(i.title + " is out of stock for this selection. Remove it or choose another option."),{soldOut:{item:i,product:p}});
       if (amount > stock)
         throw Error(i.title + " has only " + stock + " available. Reduce the quantity in your bag.");
       if (
@@ -244,7 +245,7 @@ export function Selection({ items, close, move }) {
                     {p?.title || item.title}　{p && format(p)}
                   </label>
                   {!available(p) ? (
-                    <p>{error || "Currently unavailable"}</p>
+                    <><p>{error || "Currently unavailable"}</p>{p && <RequestPiece product={p} colour={colour} size={size}/>}</>
                   ) : (
                     include && (
                       <div className="cf-fields">
@@ -384,7 +385,7 @@ export function WishCard({ item, remove }) {
           Move to bag
         </button>
       ) : (
-        p && <Link to={path}>Request on demand</Link>
+        p && <RequestPiece product={p}/>
       )}
       {moving && (
         <Selection

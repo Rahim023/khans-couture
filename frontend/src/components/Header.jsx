@@ -1,3 +1,4 @@
+import {useShop} from "../business/shop";
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
@@ -17,13 +18,13 @@ import SupportChat from "./SupportChat";
 import SearchModal from "./SearchModal.jsx";
 import CountrySelect from "./CountrySelect";
 import { Announcement } from "../storefront/Announcement";
-import { collections, logo } from "../storefront/brand";
+import { collections } from "../storefront/brand";
 import "../storefront/storefront.css";
 
 export function Monogram() {
   return (
     <img
-      src={logo}
+      src={useShop().logo || "/kc/monogram.png"}
       width="302"
       height="138"
       alt=""
@@ -41,6 +42,7 @@ function Currency({ id }) {
   );
 }
 export default function Header() {
+  const shop=useShop();
   const { cart } = useCart(),
     { wishlist } = useWishlist();
   const total = cart.reduce((n, item) => n + Number(item.quantity || 1), 0);
@@ -116,7 +118,7 @@ export default function Header() {
           </div>
           <Link className="kc-wordmark" to="/">
             <Monogram />
-            KHAN’S COUTURE
+            {shop.name.toUpperCase()}
           </Link>
           <div className="kc-tools">
             <div className="kc-desktop">
@@ -166,6 +168,7 @@ export default function Header() {
                     <button
                       onClick={() => {
                         localStorage.removeItem("token");
+                        window.dispatchEvent(new Event("kc-session"));
                         localStorage.removeItem("user");
                         window.location.assign("/login");
                       }}

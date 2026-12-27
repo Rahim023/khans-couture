@@ -1,3 +1,5 @@
+import RequestPiece from "../components/RequestPiece";
+import Footer from "../components/Footer";
 import { useBagAvailability } from "../storefront/useBagAvailability";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
@@ -5,7 +7,7 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import {checkBag} from "../storefront/Selection";
 import Header from "../components/Header";
 import PopupModal from "../components/PopupModal";
-import { Foot, Photo } from "../atelier/Common";
+import { Photo } from "../atelier/Common";
 import { useCurrency } from "../context/CurrencyContext";
 import { hasDemo } from "../storefront/demo";
 import { useCart } from "./CartContext";
@@ -17,7 +19,7 @@ export default function Cart() {
   const [confirmClear, setConfirmClear] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const { ready, issue, refresh } = useBagAvailability(cart);
+  const { ready, issue, refresh,soldOut } = useBagAvailability(cart);
   const total = cart.reduce((sum, item) => sum + getLineMinorUnits(item.price, item.quantity), 0);
   const count = cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
 
@@ -73,6 +75,7 @@ export default function Cart() {
                       {item.size && <p>Size: {item.size}</p>}
                       {(item.colour || item.color) && <p>Colour: {item.colour || item.color}</p>}
                       <p>{currencySymbol}{convertPrice(item.price)} each</p>
+                      {soldOut?.item===item&&<RequestPiece product={soldOut.product} size={item.size} colour={item.colour||item.color} quantity={item.quantity}/>}
                       <div className="kc-quantity">
                         <button type="button" aria-label={`Decrease quantity of ${item.title}`} disabled={busy || item.quantity <= 1} onClick={() => changeQuantity(item, -1)}><Minus size={15} /></button>
                         <span>Qty {item.quantity}</span>
@@ -99,7 +102,7 @@ export default function Cart() {
           )}
         </section>
       </main>
-      <Foot />
+      <Footer />
     </>
   );
 }

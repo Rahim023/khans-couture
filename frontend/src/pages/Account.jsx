@@ -1,9 +1,10 @@
+import Footer from "../components/Footer";
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import {Profile} from "../storefront/Profile";
 import Header from "../components/Header";
-import { Foot } from "../atelier/Common";
+
 import "../storefront/customer.css";
 import { api } from "../services/api";
 import { ArrowRight, Heart, Package, ShoppingBag, ShieldCheck } from "lucide-react";
@@ -55,7 +56,7 @@ export default function Account() {
             <button type="button" onClick={() => navigate("/login")} className="at-btn mt-6">Sign in</button></>}
           </section>
         </main>
-        <Foot />
+        <Footer />
       </>
     );
   }
@@ -115,7 +116,7 @@ export default function Account() {
         </div>
         </div>
       </main>
-      <Foot />
+      <Footer />
     </>
   );
 }

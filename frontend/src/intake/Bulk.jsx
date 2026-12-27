@@ -1,3 +1,4 @@
+import PopupModal from "../components/PopupModal";
 import { Choice, Details, Visibility } from "./Settings";
 import { api } from "../services/api";
 import React, { useEffect, useState, useRef } from "react";
@@ -74,11 +75,10 @@ export default function Bulk({ owner, exit, refresh }) {
     stop = useRef(false);
   const key = "intake-" + owner;
   const ownsDraft = useRef(false);
-  function protectDraft() {
-    if (!available || ownsDraft.current) return true;
-    return window.confirm(
-      "This replaces your previous local draft, including any unfinished uploads. Continue?",
-    );
+  const [warning,ask]=useState(null);
+  function protectDraft(action) {
+    if(!available||ownsDraft.current)return action();
+    ask({title:"Replace saved draft?",message:"Your previous local draft and unfinished uploads will be replaced.",action,label:"Replace draft"});
   }
   const selected = rows.filter((r) => r.selected),
     files = selected.flatMap((r) => r.photos),
@@ -106,15 +106,9 @@ export default function Bulk({ owner, exit, refresh }) {
     );
   }
   function regroup() {
-    if (
-      !window.confirm(
-        "Regrouping resets the product details. Keep the current photos and start grouping again?",
-      )
-    )
-      return;
-    load(rows.flatMap((r) => r.photos));
-    set([]);
-    next(0);
+    ask({title:"Regroup photos?",message:"Keep the photos and reset all product details.",label:"Regroup",action:()=>{
+      load(rows.flatMap(r=>r.photos));set([]);next(0);
+    }});
   }
   const shown = rows.slice(start, start + per);
   useEffect(() => {
@@ -152,8 +146,8 @@ export default function Bulk({ owner, exit, refresh }) {
     load([...source, ...p]);
     say("");
   }
-  async function save() {
-    if (!protectDraft()) return;
+  function save(){protectDraft(saveDraft)}
+  async function saveDraft() {
     try {
       await draft(key, { rows, step, source, method, count, sort, status });
       ownsDraft.current = true;
@@ -202,7 +196,7 @@ export default function Bulk({ owner, exit, refresh }) {
   function attempt(s) {
     if (!selected.length || invalid.length)
       return say("Select complete products before saving.");
-    if (protectDraft()) run(s);
+    protectDraft(()=>run(s));
   }
   async function run(s) {
     if (busy) return;
@@ -326,6 +320,7 @@ export default function Bulk({ owner, exit, refresh }) {
   };
   return (
     <div className="bi">
+      <PopupModal isOpen={!!warning} title={warning?.title} message={warning?.message} actionLabel={warning?.label} tone="warning" closeModal={()=>ask(null)} onAction={()=>{ask(null);warning?.action()}}/>
       <div className="bi-line">
         <button
           disabled={busy}

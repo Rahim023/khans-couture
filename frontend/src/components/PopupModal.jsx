@@ -21,7 +21,7 @@ export default function PopupModal({
     const previous = document.activeElement;
     closeRef.current?.focus();
     const onKeyDown = (event) => {
-      if (event.key === "Escape") closeModal();
+      if (event.key === "Escape") { event.preventDefault(); closeModal(); }
       if (event.key === "Tab") {
         const dialog = closeRef.current?.closest('[role="dialog"]');
         const buttons = dialog?.querySelectorAll('button:not([disabled]), a[href]');

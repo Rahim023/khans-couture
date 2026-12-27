@@ -1,3 +1,5 @@
+import PopupModal from "../components/PopupModal";
+import {useShop} from "../business/shop";
 import React, { useState, useRef, useMemo } from "react";
 import {
   Search,
@@ -93,6 +95,9 @@ export default function SaleDesk({
   request,
   reload,
 }) {
+  const {methods}=useShop();
+  const [problem,warn]=useState("");
+  const popup=<PopupModal isOpen={!!problem} title="Check sale before retrying" message={problem} tone="warning" closeModal={()=>warn("")}/>;
   const [query, search] = useState(""),
     [filter, select] = useState(""),
     [limit, more] = useState(20);
@@ -217,6 +222,7 @@ export default function SaleDesk({
   let totals, error;
   try {
     totals = bill(s, rows);
+    if(Object.entries(s.payments).some(([k,v])=>!methods.includes(k)&&Number(v)>0))error="Clear the disabled payment method to continue.";
   } catch (e) {
     error = e.message;
   }
@@ -311,7 +317,7 @@ export default function SaleDesk({
         accept(false);
         reload().catch(() => {});
       }
-      tell(
+      warn(
         e.message || "Connection lost. Check sales history before retrying.",
       );
     } finally {
@@ -346,7 +352,7 @@ export default function SaleDesk({
     );
   if (review)
     return (
-      <div className="pd">
+      <div className="pd">{popup}
         <div className="pd-card pd-preview">
           <header>
             <ReceiptText size={20} /> <h2>Sale preview</h2>
@@ -423,7 +429,7 @@ export default function SaleDesk({
       </div>
     );
   return (
-    <div className="pd">
+    <div className="pd">{popup}
       <div className="pd-banner">
         <span>Showroom</span> Confirm once to record the sale and deduct stock.
         Do not also record a manual sale in Inventory.
@@ -713,7 +719,7 @@ export default function SaleDesk({
               remainder stays due.
             </p>
             <div className="pd-fields">
-              {Object.entries(s.payments).map(([k, v]) => (
+              {Object.entries(s.payments).filter(([k,v])=>methods.includes(k)||Number(v)>0).map(([k, v]) => (
                 <Amount
                   key={k}
                   name={k + " ₹"}

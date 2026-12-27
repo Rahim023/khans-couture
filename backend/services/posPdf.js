@@ -13,7 +13,7 @@ export function invoicePdf(d) {
   const doc = new PDFDocument({
     size: "A4",
     margin: 40,
-    info: { Title: d.number, Author: "Khan’s Couture" },
+    info: { Title: d.number, Author: d.shop?.name || "Khan’s Couture" },
   });
   const wine = "#551927",
     ink = "#39251f",
@@ -66,7 +66,9 @@ export function invoicePdf(d) {
     page++;
     doc.rect(left, 29, w, 2.2).fill(wine);
     doc.image(logo, (doc.page.width - 100) / 2, 44, { width: 100 });
-    txt("KHAN’S COUTURE", left, 99, w, 18, serif, wine, "center", 2.5);
+    const name=(d.shop?.name || "Khan’s Couture").toUpperCase();
+    const size=Math.min(18,18*w/doc.font(serif).fontSize(18).widthOfString(name,{characterSpacing:1}));
+    txt(name, left, 99, w, size, serif, wine, "center", 1);
     label("SALES INVOICE", left, 126, w, "center");
     line(130, 201, 245);
     line(130, 350, 394);
@@ -260,9 +262,15 @@ export function invoicePdf(d) {
       y += h;
     }
   }
+  for(const part of [d.shop?.address,[d.shop?.phone,d.shop?.email].filter(Boolean).join(" · "),d.shop?.terms].filter(Boolean)){
+    const h=height(part,w,10)+8;
+    room(h);
+    txt(part,left,y+4,w,10,normal,ink,"center");
+    y+=h;
+  }
   room(38);
   txt(
-    "Thank you for choosing Khan’s Couture.",
+    "Thank you for choosing "+(d.shop?.name || "Khan’s Couture")+".",
     left,
     y + 14,
     w,

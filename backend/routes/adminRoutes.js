@@ -1,3 +1,4 @@
+import {adminBusiness} from "../services/businessSettings.js";
 import {businessReport} from "../services/businessReport.js";
 import {atelierAdmin} from "./atelierRoutes.js";
 import pos from "./posRoutes.js";
@@ -36,6 +37,7 @@ const productUpload = multer({
 });
 
 router.use(protect, requireAdmin);
+router.route("/business-settings").get(adminBusiness).put(adminBusiness);
 router.get("/business-report",businessReport);
 router.use("/atelier",atelierAdmin);
 router.use("/pos",pos);

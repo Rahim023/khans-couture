@@ -144,6 +144,7 @@ export default function Signup() {
         code: verificationCode,
       });
       localStorage.setItem("token", response.data.token);
+      window.dispatchEvent(new Event("kc-session"));
       localStorage.setItem("user", JSON.stringify({
         _id: response.data._id,
         email: response.data.email,

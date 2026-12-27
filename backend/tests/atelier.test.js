@@ -1,3 +1,4 @@
+import {adminBusiness,publicBusiness} from "../services/businessSettings.js";
 import {businessReport} from "../services/businessReport.js";
 import jwt from "jsonwebtoken";
 import { protect, requireAdmin } from "../middleware/authMiddleware.js";
@@ -38,6 +39,9 @@ test(
       customerId: "testAdmin",
     });
     let token = "";
+    app.get("/business-settings",publicBusiness);
+    app.put("/admin/business-settings",protect,requireAdmin,adminBusiness);
+    app.get("/admin/business-settings",protect,requireAdmin,adminBusiness);
     app.get("/admin/business-report",protect,requireAdmin,businessReport);
     app.use("/admin", protect, requireAdmin, atelierAdmin);
     const server = app.listen(0, "127.0.0.1");
@@ -94,11 +98,26 @@ test(
     process.env.ADMIN_EMAILS = "";
     await call("/admin/customers", null, 403);
     await call("/admin/business-report",null,403);
+    await call("/admin/business-settings",{},403,"PUT");
     token = jwt.sign({ id: admin.insertedId }, process.env.JWT_SECRET);
     const c = await call("/admin/customers", { phone, name });
     assert.notEqual(c.customerId, uid);
     await call("/admin/customers", { phone: "+91 " + phone, name }, 409);
     assert.equal((await call("/admin/customers")).length, 2);
+    const settingsPath="/admin/business-settings";
+    const values={name:"KC",address:"Punjab",terms:"Terms",methods:["Cash"],cad:62,usd:83,whatsapp:"+91 9876543210"};
+    const saveSettings=(v,status=200,revision="")=>call(settingsPath,{revision,values:v},status,"PUT");
+    await saveSettings({...values,instagram:"https://instagram.com.example.org/profiles"},400);
+    await saveSettings({...values,cad:0},400);
+    await saveSettings({...values,methods:[]},400);
+    const savedSettings=await saveSettings(values);
+    await saveSettings(values,409);
+    assert.equal((await call(settingsPath)).values.terms,"Terms");
+    const publicShop=await call("/business-settings");
+    assert.equal(publicShop.whatsapp,"919876543210");
+    assert.equal(publicShop.terms,undefined);
+    assert.equal(publicShop.revision,undefined);
+    await saveSettings({...values,methods:["Cash","Card","UPI"]},200,savedSettings.revision);
     await call("/admin/business-report?preset=invalid",null,400);
     assert.equal((await call("/admin/business-report")).totals.sales,0);
     const b = {
