@@ -1,3 +1,4 @@
+import {buyerCode,salesRegister} from "../services/salesRegister.js";
 import {addCustomer} from "../services/studioCustomers.js";
 import { invoiceAction } from "../services/invoiceActions.js";
 import { searchCustomers } from "../services/posSearch.js";
@@ -72,42 +73,21 @@ for (const preview of [false, true]) {
     }),
   );
 }
-// Read older receipts using their sale link without rewriting historical snapshots.
-const buyerCode = `coalesce(i.snapshot->'buyer'->>'customerId',c."customerId",
-  CASE WHEN s."customerId" IS NULL AND i.snapshot->'buyer'->>'name'='Walk-in customer' THEN 'KC-WLK' END)`;
-pos.get(
-  "/sales",
-  handle(async (req, res, db) => {
-    const query = String(req.query.q || "")
-      .slice(0, 100)
-      .trim();
-    const offset = Math.max(
-      0,
-      Math.min(1000000, parseInt(req.query.offset, 10) || 0),
-    );
-    const { rows } = await db.query(
-      `SELECT s.id,s."invoiceNumber" AS number,s.status,${buyerCode} AS "customerId",i.snapshot->>'date' AS date,
- i.snapshot->'buyer'->>'name' AS name,i.snapshot->'total' AS total,i.snapshot->'due' AS due
- FROM "Sale" s JOIN "Invoice" i ON i."saleId"=s.id LEFT JOIN "Customer" c ON c.id=s."customerId" WHERE i.snapshot IS NOT NULL
- AND (NOT $3::boolean OR (s.status<>'cancelled' AND (i.snapshot->>'due')::bigint>0))
- AND strpos(lower(concat_ws(' ',${buyerCode},c."customerId",s."invoiceNumber",i.snapshot->'buyer'->>'name',i.snapshot->'buyer'->>'phone')),lower($1))>0
- ORDER BY s."createdAt" DESC,s.id DESC LIMIT 21 OFFSET $2`,
-      [query, offset, req.query.outstanding === "true"],
-    );
-    res.json({ sales: rows.slice(0, 20), more: rows.length > 20 });
-  }),
-);
+pos.get("/sales", handle(async (req,res,db)=>{
+  res.json(await salesRegister(db,req.query));
+}));
 pos.get(
   "/sales/:id",
   handle(async (req, res, db) => {
     const { rows } = await db.query(
-      `SELECT i.snapshot,${buyerCode} AS "customerId" FROM "Invoice" i
+      `SELECT s.status,i.snapshot,${buyerCode} AS "customerId" FROM "Invoice" i
        JOIN "Sale" s ON s.id=i."saleId" LEFT JOIN "Customer" c ON c.id=s."customerId" WHERE s.id=$1`,
       [req.params.id],
     );
     if (!rows[0]?.snapshot)
       return res.status(404).json({ message: "Invoice not found." });
     if (rows[0].snapshot.buyer && rows[0].customerId) rows[0].snapshot.buyer.customerId = rows[0].customerId;
+    if (rows[0].status==="cancelled") rows[0].snapshot.cancelled=true;
     if (req.query.pdf === "1") {
       const d = rows[0].snapshot,
         doc = invoicePdf(d);

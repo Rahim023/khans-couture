@@ -189,6 +189,7 @@ async function recordReturn(db, d, event, rows) {
   if (e.replacement) {
     const replacement = rows.find((row) => row.sku === e.replacement.sku);
     e.costSnapshotPaise = amount(replacement.cost);
+    e.replacement.productId = replacement.sourceId;
     await movement(e.replacement.sku, -e.qty);
   }
   if (e.refund) await payment(db, d.id, e, true);

@@ -682,7 +682,7 @@ export default function AdminDashboard() {
               )}
               {tab==="business" && <Business request={authFetch}/>}
               {tab === "announcement" && <AnnouncementEditor />}
-              {tab === "sales" && <Invoices initial={jump} request={authFetch} onStockChange={refreshCatalogue} />}
+              {tab === "sales" && <Invoices go={setTab} initial={jump} request={authFetch} onStockChange={refreshCatalogue} />}
               {tab === "pos" && (
                 <SaleDesk request={authFetch} sale={sale} setSale={setSale} products={products} users={users}
                   mode={inventoryMode} reload={async () => {

@@ -1,6 +1,7 @@
+import SalesRegister from "./SalesRegister";
 import InvoiceActions, { Activity } from "./InvoiceActions";
 import React, { useState, useEffect } from "react";
-import { ArrowLeft, Download, Printer, Search, Share2 } from "lucide-react";
+import { ArrowLeft, Download, Printer, Share2, MessageCircle } from "lucide-react";
 import { createPortal } from "react-dom";
 import "./invoices.css";
 const money = (n) =>
@@ -43,7 +44,7 @@ function Sheet({ data: d }) {
           {d.buyer.phone && <div>{d.buyer.phone}</div>}
         </div>
         <span data-paid={!d.due}>
-          {d.total === 0
+          {d.cancelled ? "Cancelled" : d.total === 0
             ? "Returned"
             : !d.due
               ? "Paid in full"
@@ -111,7 +112,7 @@ export function Invoice({
   const [data, replace] = useState(initial),
     [notice, notify] = useState("");
   function updated(next, message) {
-    replace(next);
+    replace({...next,buyer:{...data.buyer,...next.buyer}});
     notify(message);
     report("");
     onUpdate?.(next);
@@ -122,6 +123,9 @@ export function Invoice({
       } catch {}
   }
   const [error, report] = useState("");
+  const phone = (data.buyer.phone||"").replace(/\D/g,"");
+  const message = [data.shop?.name||"Khan’s Couture", "Invoice "+data.number, date(data.date),
+    "Total "+money(data.total), "Net paid "+money(data.paid), "Balance "+money(data.due)].join("\n");
   const canShare =
     typeof navigator.canShare === "function" &&
     navigator.canShare({
@@ -168,6 +172,7 @@ export function Invoice({
           <Download size={16} />
           PDF
         </button>
+        {!data.cancelled && <button onClick={()=>window.open("https://wa.me/"+(/^[1-9]\d{10,14}$/.test(phone)?phone:"")+"?text="+encodeURIComponent(message),"_blank","noopener,noreferrer")}><MessageCircle size={16}/> WhatsApp summary</button>}
         {canShare && (
           <button onClick={() => download(true)}>
             <Share2 size={16} />
@@ -177,12 +182,12 @@ export function Invoice({
       </div>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      <InvoiceActions
+      {!data.cancelled && <InvoiceActions
         key={data.id + ":" + (data.activity?.length || 0)}
         data={data}
         request={request}
         change={updated}
-      />
+      />}
       <Sheet data={data} />
       {createPortal(
         <div className="kc-print">
@@ -194,121 +199,22 @@ export function Invoice({
   );
 }
 
-export default function Invoices({ request, onStockChange, initial }) {
-  const [outstanding, filter] = useState(false);
-  const [q, search] = useState(initial?.search || ""),
-    [offset, page] = useState(0),
-    [data, set] = useState(null),
-    [active, open] = useState(null),
-    [error, report] = useState(""),
-    [version, retry] = useState(0);
-  useEffect(() => {
-    const c = new AbortController();
-    report("");
-    set(null);
-    const timer = setTimeout(async () => {
-      try {
-        const query = new URLSearchParams({ q, offset, outstanding });
-        const result = await request("/pos/sales?" + query, {
-          signal: c.signal,
-        }).then((r) => r.json());
-        if (!c.signal.aborted) set(result);
-      } catch (e) {
-        if (!c.signal.aborted) report(e.message);
-      }
-    }, 220);
-    return () => {
-      clearTimeout(timer);
-      c.abort();
-    };
-  }, [q, offset, version, outstanding]);
-  useEffect(()=>{if(initial?.id)select(initial.id)},[]);
-  async function select(id) {
-    try {
-      report("");
-      open(await request("/pos/sales/" + id).then((r) => r.json()));
-    } catch (e) {
-      report(e.message);
-    }
-  }
-  if (active)
-    return (
-      <Invoice
-        data={active}
-        request={request}
-        back={() => {
-          open(null);
-          retry((v) => v + 1);
-        }}
-        onUpdate={(next) => {
-          open(next);
-          if (next.activity?.at(-1)?.type !== "payment") onStockChange?.();
-        }}
-      />
-    );
-  return (
-    <div className="kc-invoices">
-      <div className="kc-commands">
-        <Search size={18} />
-        <input
-          type="search"
-          aria-label="Search sales"
-          placeholder="Invoice, customer ID, name or mobile"
-          value={q}
-          onChange={(e) => {
-            page(0);
-            search(e.target.value);
-          }}
-        />
-        <button
-          aria-pressed={outstanding}
-          onClick={() => {
-            filter(!outstanding);
-            page(0);
-          }}
-        >
-          Outstanding only
-        </button>
-        <button onClick={() => retry(version + 1)}>Refresh</button>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {!data && !error && <p>Loading invoices…</p>}
-      {data?.sales.length === 0 && <p>No matching showroom sales.</p>}
-      {data?.sales.map((s) => (
-        <button
-          className="kc-sale-item"
-          key={s.id}
-          onClick={() => select(s.id)}
-        >
-          <span>
-            <b>{s.number}</b>
-            <small>{date(s.date)}</small>
-          </span>
-          <span>
-            {s.name} {s.customerId && <small>{s.customerId}</small>}
-            <small>{s.status.replaceAll("_", " ")}</small>
-          </span>
-          <span>
-            {money(s.total)}
-            <small>
-              {s.due
-                ? "Due " + money(s.due)
-                : s.total === 0
-                  ? "Returned"
-                  : "Paid"}
-            </small>
-          </span>
-        </button>
-      ))}
-      <div className="kc-commands">
-        <button disabled={!offset} onClick={() => page(offset - 20)}>
-          Previous
-        </button>
-        <span>Page {1 + offset / 20}</span>
-        <button disabled={!data?.more} onClick={() => page(offset + 20)}>
-          Next
-        </button>
-      </div>
-    </div>
-  );
+export default function Invoices({request,onStockChange,initial,go}){
+ const [active,open]=useState(null),[error,report]=useState("");
+ const latest=React.useRef(0);
+ async function select(id){
+   const task=++latest.current;
+   report("");
+   try{
+     const data=await request("/pos/sales/"+encodeURIComponent(id),{cache:"no-store"}).then(r=>r.json());
+     if(task===latest.current) open(data);
+   }catch(e){if(task===latest.current)report(e.message)}
+ }
+ useEffect(()=>{if(initial?.id)select(initial.id)},[]);
+ return <>
+ <SalesRegister {...{request,select,go,initial,error}} active={!!active} clearError={()=>report("")}/>
+ {active && <Invoice data={active} request={request} back={()=>open(null)} onUpdate={next=>{
+   if(next.activity?.at(-1)?.type!=="payment")onStockChange?.();
+ }}/>}
+ </>;
 }

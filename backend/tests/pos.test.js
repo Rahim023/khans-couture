@@ -1,3 +1,4 @@
+import {salesRegister} from "../services/salesRegister.js";
 import { invoiceAction } from "../services/invoiceActions.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -108,6 +109,13 @@ test(
       assert.equal(a.shop.terms,"Retain invoice");
       assert.deepEqual(a, b);
       assert.equal(a.due, 11525);
+      const register = options=>salesRegister(pool,options);
+      const partial = await register({q:a.number,payment:"partial",method:"split"});
+      assert.equal(partial.summary.count,1);
+      assert.equal(partial.summary.outstanding,11525);
+      assert.equal(partial.sales[0].items[0].productId,"x");
+      assert.equal((await register({q:a.id})).sales[0].number,a.number);
+      assert.equal((await register({q:"99999 99999",kind:"registered"})).summary.count,1);
       assert.equal(await stock(), 2);
       assert.equal((await query('SELECT * FROM "Payment"')).rowCount, 3);
       await assert.rejects(sell({ ...body, notes: "different" }), /already/);
@@ -181,6 +189,7 @@ test(
       assert.equal(details.credit, details.refund);
       const returned = await act({ ...ret, token: details.token });
       assert.equal(returned.due, 0);
+      assert.equal((await register({state:"refunded",payment:"paid"})).summary.refunds,details.refund);
       assert.equal(await stock(), 2);
       await assert.rejects(
         act({ ...ret, version: 3, qty: 2, key: randomUUID() }, true),
@@ -200,6 +209,9 @@ test(
       await assert.rejects(act({ ...exchange, token: "old" }), /Terms changed/);
       const swapped = await act({ ...exchange, token: terms.token });
       assert.equal(swapped.due, terms.due);
+      const exchanged=await register({q:"KC-B",state:"exchanged"});
+      assert.equal(exchanged.summary.count,1);
+      assert.equal(exchanged.sales[0].profit,5000);
       assert.equal(swapped.activity.at(-1).costSnapshotPaise, 5000);
       assert.equal(terms.replacement.costSnapshotPaise, undefined);
       assert.equal(

@@ -113,7 +113,7 @@ export function invoicePdf(d) {
     .roundedRect(right - 108, y + 6, 108, 23, 11)
     .fill(d.due ? cream : "#eaf5ee");
   txt(
-    !d.total
+    d.cancelled ? "Cancelled" : !d.total
       ? "Returned"
       : d.due
         ? d.paid
