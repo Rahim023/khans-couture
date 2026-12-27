@@ -1,3 +1,4 @@
+import {DirectoryRow,RecordActions} from "./DirectoryRow";
 import CustomerCard, { masked, phoneId } from "./CustomerCard";
 import React, { useState, useEffect, useRef } from "react";
 import { X, Plus, RefreshCw, ArrowUpRight, Search } from "lucide-react";
@@ -436,7 +437,7 @@ function Editor({ open, item, people, jobs, save, close, busy, error }) {
     </dialog>
   );
 }
-export default function Studio({ page, request, initial }) {
+export default function Studio({ page, request, initial, go }) {
   const customers = page === "users";
   const [sort, setSort] = useState("customerId");
   const [people, setPeople] = useState([]),
@@ -522,14 +523,22 @@ export default function Studio({ page, request, initial }) {
   const due = (r) =>
     active(r) && r.consent && r.followUp && r.followUp <= today;
   const reviewing = customers && filter === "Leads";
-  const directory = [...people,{key:"walk",customerId:"KC-WLK",source:"Showroom",name:"Walk-in customer",walkIn:true}];
+  const phones = new Map();
+  for(const p of people) {
+    if(!p.phone) continue;
+    const key=phoneId(p.phone);
+    if(!phones.has(key)) phones.set(key,[]);
+    phones.get(key).push(p);
+  }
+  const directory = [...people.map(p=>({...p,matches:(phones.get(phoneId(p.phone))||[]).filter(x=>x.key!==p.key)})),{key:"walk",customerId:"KC-WLK",source:"Showroom",name:"Walk-in customer",walkIn:true}];
   const all = reviewing ? leads : customers ? directory : jobs;
   const filters = customers
     ? {
         All: () => true,
         Leads: () => true,
         Website: (p) => p.source === "Website",
-        Showroom: (p) => p.source === "Showroom",
+        Showroom: (p) => p.source === "Showroom" || p.showroom,
+        "Needs review": p=>p.legacy || p.matches?.length>0,
         Outstanding: p=>p.outstanding>0,
         "Repeat POS buyers": (p) => p.sales > 1,
         "With enquiries": (p) => p.enquiries > 0,
@@ -550,7 +559,7 @@ export default function Studio({ page, request, initial }) {
     (r) =>
       filters[filter](r) &&
       ((customers
-        ? [display(r), r.email, r.reference, r.garment].join(" ")
+        ? [display(r), r.previousId, r.email, r.reference, r.garment].join(" ")
         : [
             r.reference,
             r.contact,
@@ -575,7 +584,7 @@ export default function Studio({ page, request, initial }) {
   const headers = reviewing
     ? ["Lead", "Phone", "Garment", "Follow-up", "Match", "Action"]
     : customers
-      ? ["Customer ID", "Name", "Phone", "Email", "Source", "Purchases", "Outstanding", "Action"]
+      ? ["Customer ID", "Customer", "Phone", "Source", "Purchases", "Outstanding", "Actions"]
       : ["Enquiry", "Customer", "Stage", "Schedule", "Balance", "Action"];
   return (
     <div className="kc-studio">
@@ -618,7 +627,7 @@ export default function Studio({ page, request, initial }) {
         ))}
       </nav>
       {customers && !reviewing && <div className="kc-directory-bar">
-        <div><strong>{people.length}</strong> registered · {people.filter(p=>p.source==="Showroom").length} showroom · {people.filter(p=>p.source==="Website").length} website</div>
+        <div><strong>{people.length}</strong> registered · {people.filter(p=>p.source==="Showroom" || p.showroom).length} showroom · {people.filter(p=>p.source==="Website").length} website</div>
         <label>Sort by <select value={sort} onChange={e=>{setSort(e.target.value);move(0);}}>
           <option value="customerId">Customer ID</option><option value="name">Name</option>
           <option value="purchases">Most purchases</option><option value="balance">Highest balance</option>
@@ -691,20 +700,7 @@ export default function Studio({ page, request, initial }) {
                   </td>
                 </tr>
               ) : customers ? (
-                <tr key={r.key}>
-                  <td data-label={headers[0]}><strong>{r.customerId || "Legacy account"}</strong></td>
-                  <td className="kc-customer" data-label={headers[1]}>
-                    {r.walkIn ? r.name : <button className="st-name" onClick={()=>open({person:r,profile:true})}>{r.name}</button>}
-                    <small>{r.walkIn ? "Anonymous" : "Registered"}</small>
-                  </td>
-                  <td data-label={headers[2]}>{r.phone || "—"}</td>
-                  <td data-label={headers[3]}>{r.email || "—"}</td>
-                  <td data-label={headers[4]}><span className="kc-origin" data-web={r.source==="Website"}>{r.source}</span></td>
-                  <td data-label={headers[5]}>{r.walkIn ? "—" : r.sales+(r.delivered||0)}</td>
-                  <td data-label={headers[6]}>{r.walkIn ? "—" : r.outstanding==null ? "Unverified" : money(r.outstanding)}</td>
-                  <td data-label={headers[7]}>{r.walkIn ? "View in Sales" :
-                    <button onClick={()=>open({person:r})}>New enquiry <ArrowUpRight size={15}/></button>}</td>
-                </tr>
+                <DirectoryRow key={r.key} {...{r,headers,open,go,money}} review={person=>open({review:person})}/>
               ) : (
                 <tr key={r.id}>
                   <td data-label={headers[0]}>
@@ -778,7 +774,7 @@ export default function Studio({ page, request, initial }) {
           </button>
         </footer>
       )}
-      {item && (item.profile || item.lead) ? (
+      {item?.review ? <RecordActions r={item.review} {...{open,go,save,error,busy}} close={()=>open(null)}/> : item && (item.profile || item.lead) ? (
         <CustomerCard
           {...{ item, people, open, request, busy, error, save }}
           close={() => open(null)}

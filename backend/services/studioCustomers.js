@@ -33,6 +33,8 @@ export async function directory(db) {
       .select("_id username phone country email customerId role emailVerified")
       .lean(),
     db.query(`SELECT c.id,c."customerId",c."mongoUserId",c.name,c.phone,c.email,
+ (SELECT a."beforeJson"->>'customerId' FROM "AuditLog" a WHERE a."entityType"='Customer'
+   AND a."entityId"=c.id AND a.action='customer.link' ORDER BY a."createdAt" DESC LIMIT 1) AS "previousId",
  (SELECT count(*)::int FROM "Sale" s WHERE s."customerId"=c.id AND s.status NOT IN ('returned','cancelled')) AS sales,
  (SELECT CASE WHEN count(*) FILTER (WHERE i.snapshot->>'due' IS NULL)>0 THEN NULL
    ELSE coalesce(sum((i.snapshot->>'due')::bigint),0) END FROM "Sale" s
@@ -59,6 +61,8 @@ export async function directory(db) {
       .filter((c) => !known.has(c.mongoUserId) && c.customerId !== "KC-WLK")
       .map((c) => ({
         ...c,
+        phone: c.phone ? "+"+phoneKey(c.phone) : "",
+        legacy: !c.mongoUserId && /^POS-/i.test(c.customerId),
         outstanding: balance(c),
         key: "pos:" + c.id,
         source: c.mongoUserId ? "Website" : "Showroom",
@@ -75,6 +79,9 @@ export async function directory(db) {
         delivered: delivered.get(String(u._id)) || 0,
         email: u.email,
         source: "Website",
+        verified: u.emailVerified===true,
+        previousId:linked?.previousId,
+        showroom: Boolean(linked?.previousId || linked?.sales),
         sales: linked?.sales || 0,
         enquiries: linked?.enquiries || 0,
       };

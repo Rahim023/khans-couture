@@ -90,7 +90,7 @@ pos.get(
  i.snapshot->'buyer'->>'name' AS name,i.snapshot->'total' AS total,i.snapshot->'due' AS due
  FROM "Sale" s JOIN "Invoice" i ON i."saleId"=s.id LEFT JOIN "Customer" c ON c.id=s."customerId" WHERE i.snapshot IS NOT NULL
  AND (NOT $3::boolean OR (s.status<>'cancelled' AND (i.snapshot->>'due')::bigint>0))
- AND strpos(lower(concat_ws(' ',${buyerCode},s."invoiceNumber",i.snapshot->'buyer'->>'name',i.snapshot->'buyer'->>'phone')),lower($1))>0
+ AND strpos(lower(concat_ws(' ',${buyerCode},c."customerId",s."invoiceNumber",i.snapshot->'buyer'->>'name',i.snapshot->'buyer'->>'phone')),lower($1))>0
  ORDER BY s."createdAt" DESC,s.id DESC LIMIT 21 OFFSET $2`,
       [query, offset, req.query.outstanding === "true"],
     );

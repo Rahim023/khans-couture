@@ -9,6 +9,7 @@ import { rateLimit } from "express-rate-limit";
 import { database, mode } from "../services/inventory.js";
 import { SaleError } from "../services/pos.js";
 import { capture, tx, updateJob } from "../services/atelier.js";
+import {repairCustomer} from "../services/customerRepair.js";
 import { addCustomer, directory } from "../services/studioCustomers.js";
 export const publicEnquiries = express.Router(),
   atelierAdmin = express.Router();
@@ -47,6 +48,8 @@ atelierAdmin.post(
     tx(pool, (db) => addCustomer(db, req.body.name, req.body.phone, req.body.email)),
   ),
 );
+atelierAdmin.post("/customers/:key/repair", route((pool,req)=>
+  tx(pool, db=>repairCustomer(db,req.params.key,req.body,String(req.user._id)))));
 atelierAdmin.get(
   "/enquiries",
   route(

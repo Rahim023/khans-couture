@@ -124,7 +124,7 @@ export async function profile(db, key) {
           .sort({ createdAt: -1 })
           .lean()
       : [],
-    Note.find({ customer: key })
+    Note.find({ customer: c.id && c.source === "Website" ? { $in: [key, "pos:" + c.id] } : key })
       .select("note actor createdAt")
       .sort({ createdAt: -1 })
       .lean(),

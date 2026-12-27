@@ -987,7 +987,7 @@ export default function AdminDashboard() {
               )}
               {tab === "users" && (
                 <section className="overflow-hidden rounded-[22px] border border-[#dfd5c4] bg-white shadow-[0_14px_40px_rgba(71,7,7,.05)]">
-                  <Studio initial={jump} page="users" request={authFetch} />
+                  <Studio initial={jump} page="users" request={authFetch} go={setTab} />
                   <details className="kc-earlier"><summary>Website accounts and roles</summary>
                   <TableToolbar
                     value={search}
