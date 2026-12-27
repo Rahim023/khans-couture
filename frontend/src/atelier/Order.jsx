@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Check, Bookmark, UploadCloud, Ruler, X } from "lucide-react";
+import { Check, ArrowRight, ClipboardList, Bookmark, UploadCloud, Ruler, X } from "lucide-react";
 import Header from "../components/Header";
 import { useCurrency } from "../context/CurrencyContext";
 import { getWhatsAppNumber, validateWhatsAppNumber } from "../utils/whatsapp";
@@ -477,8 +477,7 @@ function Flow({ bridal, q }) {
         <section className={"at-order atelier-flow"+(bridal?" bridal-flow":"")}>
           <div className="atelier-rail">
             <span>{bridal?"Bridal consultation":"Bespoke tailoring"}</span>
-            <Link to="/my-atelier?view=drafts"><Bookmark size={15}/> Draft history</Link>
-            <Link to="/my-atelier">My enquiries ↗</Link>
+            <Link to="/my-atelier"><ClipboardList size={17}/> My enquiries &amp; drafts</Link>
           </div>
           {bridal && <div className="bridal-heading"><h1>The bridal atelier</h1><em>From your wedding date to your final fitting.</em>
           <p>{review?"02   /   Review your plans":"01   /   Your consultation"}</p></div>}
@@ -828,7 +827,7 @@ function Flow({ bridal, q }) {
             <section style={{ textAlign: "center", justifyItems: "center" }}>
               {feedback.error ? <X size={32} /> : <Check size={32} />}
               <h2>{feedback.title}</h2>
-              {feedback.link && signed && <Link className="at-link" to="/my-atelier">Track my enquiry →</Link>}
+              {feedback.link && signed && <Link className="at-link" to="/my-atelier">Track my enquiry <ArrowRight size={16}/></Link>}
               {feedback.link && <a className="at-link" target="_blank" rel="noreferrer" href={feedback.link}>Open WhatsApp again</a>}
               <p role={feedback.error ? "alert" : "status"}>{feedback.body}</p>
               <button

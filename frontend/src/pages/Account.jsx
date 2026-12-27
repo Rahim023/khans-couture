@@ -7,7 +7,7 @@ import Header from "../components/Header";
 
 import "../storefront/customer.css";
 import { api } from "../services/api";
-import { ArrowRight, Heart, Package, ShoppingBag, ShieldCheck } from "lucide-react";
+import { ArrowRight, ClipboardList, Heart, Package, ShoppingBag, ShieldCheck } from "lucide-react";
 
 export default function Account() {
   const navigate = useNavigate();
@@ -73,8 +73,8 @@ export default function Account() {
         </section>
 
         <div className="at-gridwrap kc-customer-content">
-        <nav aria-label="Account shortcuts" className="mt-8 grid gap-3 sm:grid-cols-3">
-          <Link to="/my-atelier" className="flex items-center gap-3 rounded-2xl border border-[#e5dac8] bg-white p-4 text-[#470707]"><Package size={20} /> Enquiries, tailoring & drafts <ArrowRight size={16} className="ml-auto" /></Link>
+        <nav aria-label="Account shortcuts" className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Link to="/my-atelier" className="flex items-center gap-3 rounded-2xl border border-[#e5dac8] bg-white p-4 text-[#470707]"><ClipboardList size={20} /> My enquiries <ArrowRight size={16} className="ml-auto" /></Link>
           <Link to="/orders" className="flex items-center gap-3 rounded-2xl border border-[#e5dac8] bg-white p-4 text-[#470707]"><Package size={20} /> My orders <ArrowRight size={16} className="ml-auto" /></Link>
           <Link to="/wishlist" className="flex items-center gap-3 rounded-2xl border border-[#e5dac8] bg-white p-4 text-[#470707]"><Heart size={20} /> Wishlist <ArrowRight size={16} className="ml-auto" /></Link>
           <Link to="/cart" className="flex items-center gap-3 rounded-2xl border border-[#e5dac8] bg-white p-4 text-[#470707]"><ShoppingBag size={20} /> Shopping bag <ArrowRight size={16} className="ml-auto" /></Link>
@@ -110,9 +110,9 @@ export default function Account() {
                   ))}
                 </ul>
               )}
-              <Link to="/orders" className="mt-4 inline-block text-sm font-semibold text-[#470707]">View all orders →</Link>
+              <Link to="/orders" className="mt-4 inline-block text-sm font-semibold text-[#470707]">View all orders <ArrowRight className="inline" size={16}/></Link>
             </article>
-            <Link to="/custom-order" className="cf-link">Start a custom enquiry →</Link>
+            <Link to="/custom-order" className="cf-link">Start a custom enquiry <ArrowRight className="inline" size={16}/></Link>
           </section>
         </div>
         </div>

@@ -2,6 +2,7 @@ import Footer from "../components/Footer";
 import React, { useState, useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import {
+  ArrowRight,
   Check,
   Package,
   Truck,
@@ -145,7 +146,7 @@ export default function OrderStatus() {
             <Link to="/account">Account</Link> /{" "}
             <Link to="/orders">My orders</Link>
           </div>
-          <Link className="cf-link" to="/my-atelier">Custom & bridal enquiries · Drafts →</Link>
+          <Link className="cf-link" to="/my-atelier">My enquiries &amp; drafts <ArrowRight className="inline" size={16}/></Link>
           <h1>{orderId ? "Track your order" : "My orders"}</h1>
           <p>Follow your pieces from the boutique to your door.</p>
         </section>
@@ -310,7 +311,7 @@ export default function OrderStatus() {
                       </span>
                       <span>{x.status}</span>
                       <b>{money(x.totalINR)}</b>
-                      <span className="cf-link">Track order →</span>
+                      <span className="cf-link">Track order <ArrowRight className="inline" size={16}/></span>
                     </Link>
                   ))}
                 </section>

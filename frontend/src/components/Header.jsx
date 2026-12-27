@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   Search,
-  UserRound,
+  UserRound, ClipboardList, Package, LayoutDashboard, MessageCircle, LogOut,
   ShoppingBag,
   Heart,
   Menu,
@@ -126,6 +126,7 @@ export default function Header() {
               <button aria-label="Search" aria-expanded={panel === "search"} onClick={() => toggle("search")}>
                 <Search />
               </button>
+            </div>
               <button
                 aria-label="Account"
                 aria-expanded={panel === "account"}
@@ -133,7 +134,6 @@ export default function Header() {
               >
                 <UserRound />
               </button>
-            </div>
             <Link aria-label={"Wishlist, " + wishlist.length} to="/wishlist">
               <Heart />
               {wishlist.length > 0 && <sup>{wishlist.length}</sup>}
@@ -158,14 +158,16 @@ export default function Header() {
               )}
               {panel !== "collections" && (
                 <>
-                  <Link to={signed ? "/account" : "/login"}>
+                  <Link className="kc-profile-link" to={signed ? "/account" : "/login"}>
+                    <UserRound size={18} aria-hidden="true"/>
                     {signed ? "My account" : "Sign in"}
                   </Link>
-                  <Link to="/orders">My orders</Link>
-                  {isAdmin && <Link to="/admin">Admin dashboard</Link>}
-                  <button onClick={() => setPanel("chat")}>Chat with us</button>
+                  <Link className="kc-profile-link" to="/my-atelier"><ClipboardList size={18} aria-hidden="true"/>My enquiries</Link>
+                  <Link className="kc-profile-link" to="/orders"><Package size={18} aria-hidden="true"/>My orders</Link>
+                  {isAdmin && <Link className="kc-profile-link" to="/admin"><LayoutDashboard size={18} aria-hidden="true"/>Admin dashboard</Link>}
+                  <button className="kc-profile-link" onClick={() => setPanel("chat")}><MessageCircle size={18} aria-hidden="true"/>Chat with us</button>
                   {signed && (
-                    <button
+                    <button className="kc-profile-link"
                       onClick={() => {
                         localStorage.removeItem("token");
                         window.dispatchEvent(new Event("kc-session"));
@@ -173,7 +175,7 @@ export default function Header() {
                         window.location.assign("/login");
                       }}
                     >
-                      Sign out
+                      <LogOut size={18} aria-hidden="true"/>Sign out
                     </button>
                   )}
                   {mobile && <Currency id="mobile-country" />}

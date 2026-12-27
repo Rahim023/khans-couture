@@ -1,6 +1,14 @@
 import React, { useState, useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { ArrowUpRight, RefreshCw, Scissors } from "lucide-react";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
+import {
+  ArrowRight,
+  Bookmark,
+  RefreshCw,
+  Scissors,
+  Trash2,
+  Flower2,
+  ClipboardList,
+} from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { api } from "../services/api";
@@ -31,7 +39,7 @@ function Record({ row: r }) {
         </small>
         <span>{label(r.stage)}</span>
       </div>
-      <h2>{r.garment}</h2>
+      <h3>{r.garment}</h3>
       <p>
         {date(r.created)} · {label(r.source)}{" "}
         {r.promised && " · Delivery " + date(r.promised)}{" "}
@@ -72,7 +80,7 @@ function Record({ row: r }) {
       </details>
       {r.confirmed && (
         <Link to={"/order-status/" + r.reference}>
-          View order <ArrowUpRight size={16} />
+          View order <ArrowRight size={16} />
         </Link>
       )}
     </article>
@@ -84,42 +92,60 @@ function Version({ row: r, remove }) {
   const params = new URLSearchParams({ draft: r.id });
   if (piece !== "new") params.set("piece", piece);
   return (
-    <article>
-      <small>
-        {bridal ? "Bridal" : "Custom"} · Saved {date(r.at)} at{" "}
-        {new Date(r.at).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        })}
-      </small>
-      <h2>{r.title || "Untitled design"}</h2>
-      <p>
-        {bridal
-          ? r.step
-            ? "Review"
-            : "Consultation"
-          : ["Details", "Design", "Fabric", "Colour", "Measurements", "Review"][
-              r.step
-            ]}{" "}
-        · {r.files} reference files
-      </p>
-      <progress
-        value={bridal ? (r.step ? 6 : 3) : r.step + 1}
-        max="6"
-        aria-label="Design progress"
-      />
-      <div className="aj-line">
-        <Link to={(bridal ? "/bridal-enquiry?" : "/custom-order?") + params}>
-          Resume this version <ArrowUpRight size={16} />
-        </Link>
-        <button onClick={() => remove(r)}>Delete</button>
+    <li className="aj-version">
+      <div className="aj-symbol">{bridal ? <Flower2 /> : <Scissors />}</div>
+      <div className="aj-design">
+        <small>
+          {bridal ? "Bridal" : "Custom"} ·{" "}
+          {bridal
+            ? r.step
+              ? "Review"
+              : "Consultation"
+            : [
+                "Details",
+                "Design",
+                "Fabric",
+                "Colour",
+                "Measurements",
+                "Review",
+              ][r.step]}
+        </small>
+        <h3>{r.title || "Untitled design"}</h3>
+        <p>
+          {r.at
+            ? "Saved " +
+              date(r.at) +
+              " at " +
+              new Date(r.at).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })
+            : "Earlier draft"}
+          {r.files > 0 &&
+            " · " + r.files + " attachment" + (r.files === 1 ? "" : "s")}
+        </p>
       </div>
-    </article>
+      <div className="aj-actions">
+        <Link
+          className="aj-primary"
+          to={(bridal ? "/bridal-enquiry?" : "/custom-order?") + params}
+        >
+          Resume <ArrowRight size={16} />
+        </Link>
+        <button
+          aria-label={"Delete draft " + (r.title || "Untitled design")}
+          onClick={() => remove(r)}
+        >
+          <Trash2 size={17} />
+        </button>
+      </div>
+    </li>
   );
 }
 export default function Journal() {
-  const [params, setParams] = useSearchParams(),
+  const [params] = useSearchParams(),
     view = params.get("view") || "enquiries";
+  const [expanded, expand] = useState(view === "drafts");
   const [items, set] = useState([]),
     [saved, keep] = useState([]),
     [error, fail] = useState(""),
@@ -148,12 +174,16 @@ export default function Journal() {
       .then((rows) => {
         if (!signal.aborted) keep(rows);
       })
-      .catch(() => warn("Allow browser storage to access drafts."));
+      .catch(() => {
+        if (!signal.aborted) warn("Allow browser storage to access drafts.");
+      });
     if (signed) {
       wait(true);
       api
         .get("/enquiries/mine", { signal })
-        .then(({ data }) => set(data))
+        .then(({ data }) => {
+          if (!signal.aborted) set(data);
+        })
         .catch((e) => {
           if (!signal.aborted)
             fail(
@@ -187,78 +217,105 @@ export default function Journal() {
       warn("Unable to delete. Please try again.");
     }
   }
-  const groups = {
-    enquiries: items,
-    orders: items.filter((r) => r.confirmed),
-    drafts: saved,
-  };
-  const tab = Object.hasOwn(groups, view) ? view : "enquiries",
-    local = tab === "drafts";
+  if (view === "orders") return <Navigate to="/orders" replace />;
   return (
     <>
       <Header />
       <main className="aj">
-        <div className="aj-cover">
-          <small>Khan’s Couture　 /　 Made to measure</small>
-          <h1>My atelier</h1>
+        <div className="aj-head">
           <div>
-            <Link to="/custom-order">New custom design ↗</Link>
-            <Link to="/bridal-enquiry">Bridal consultation ↗</Link>
+            <small>Khan’s Couture　 /　 Made to measure</small>
+            <h1>My enquiries</h1>
+          </div>
+          <div className="aj-actions">
+            <Link className="aj-primary" to="/custom-order">
+              <Scissors size={17} />
+              Custom design
+            </Link>
+            <Link to="/bridal-enquiry">
+              <Flower2 size={18} />
+              Bridal consultation
+            </Link>
           </div>
         </div>
-        <nav>
-          {Object.entries(groups).map(([key, v]) => (
-            <button
-              key={key}
-              aria-pressed={key === tab}
-              onClick={() => setParams({ view: key })}
-            >
-              {label(key)} <b>{v.length}</b>
-            </button>
-          ))}
-          <button
-            aria-label="Refresh records"
-            onClick={() => reload((v) => v + 1)}
-          >
-            <RefreshCw size={17} />
-          </button>
-        </nav>
-        <div className="aj-line">
-          <p>
-            {local
-              ? "Private saves on this browser. Each save creates a new version."
-              : tab === "orders"
-                ? "Confirmed custom and bridal orders."
-                : "Your enquiries, including those confirmed as orders."}
-          </p>
-          <Link to="/orders">All orders ↗</Link>
-        </div>
-        {local && issue ? (
-          <p role="alert">{issue}</p>
-        ) : !local && (!signed || error) ? (
-          <p role="alert">
-            {error || "Sign in to track your requests."}{" "}
-            <Link to="/login">Sign in →</Link>
-          </p>
-        ) : !local && pending ? (
-          <p role="status">Updating your records…</p>
-        ) : !groups[tab].length ? (
-          <article>
-            <Scissors />
-            <h2>No {tab} yet</h2>
-            <Link to="/custom-order">Begin your design →</Link>
-          </article>
-        ) : (
-          <section>
-            {groups[tab].map((r) =>
-              local ? (
-                <Version key={r.id} row={r} remove={remove} />
-              ) : (
-                <Record key={r.reference} row={r} />
-              ),
+        <section aria-labelledby="saved-designs">
+          <div className="aj-line">
+            <h2 id="saved-designs">
+              <Bookmark />
+              Saved drafts <b>{saved.length}</b>
+            </h2>
+          </div>
+          {issue && <p role="alert">{issue}</p>}
+          {saved.length ? (
+            <>
+              <p>Continue a version saved in this browser.</p>
+              <ul>
+                {(expanded ? saved : saved.slice(0, 3)).map((r) => (
+                  <Version key={r.id} row={r} remove={remove} />
+                ))}
+              </ul>
+              {saved.length > 3 && (
+                <button
+                  className="aj-more"
+                  onClick={() => expand(!expanded)}
+                  aria-expanded={expanded}
+                >
+                  {expanded
+                    ? "Show fewer drafts"
+                    : "Show all " + saved.length + " drafts"}
+                </button>
+              )}
+            </>
+          ) : (
+            !issue && (
+              <p>
+                Choose “Save &amp; continue later” on a custom or bridal enquiry
+                to keep a draft here.
+              </p>
+            )
+          )}
+        </section>
+        <section aria-labelledby="sent-enquiries">
+          <div className="aj-line">
+            <h2 id="sent-enquiries">
+              <ClipboardList />
+              Submitted enquiries <b>{items.length}</b>
+            </h2>
+            {signed && (
+              <button
+                aria-label="Refresh enquiries"
+                disabled={pending}
+                onClick={() => reload((v) => v + 1)}
+              >
+                <RefreshCw size={17} />
+              </button>
             )}
-          </section>
-        )}
+          </div>
+          {!signed || error ? (
+            <p>
+              {error || "Sign in to track your enquiries."}{" "}
+              <Link to="/login">
+                Sign in <ArrowRight size={15} />
+              </Link>
+            </p>
+          ) : pending ? (
+            <p role="status">Updating enquiries…</p>
+          ) : items.length ? (
+            <div className="aj-records">
+              {items.map((r) => (
+                <Record key={r.reference} row={r} />
+              ))}
+            </div>
+          ) : (
+            <p>
+              Your submitted enquiries and their status updates will appear
+              here.
+            </p>
+          )}
+        </section>
+        <Link className="aj-orders" to="/orders">
+          View my orders <ArrowRight size={16} />
+        </Link>
       </main>
       <Footer />
     </>

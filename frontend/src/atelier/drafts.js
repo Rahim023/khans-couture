@@ -39,10 +39,28 @@ export const designKey = (bridal, piece) =>
 export async function versions() {
   const scope = prefix();
   const keys = await draft(null, "getAllKeys");
-  return keys
+  const rows = keys
     .filter((k) => typeof k === "string" && k.startsWith(scope))
     .map((k) => ({ ...JSON.parse(k.slice(scope.length)), key: k }))
     .sort((a, b) => b.at - a.at);
+  // Older device-only drafts have no owner or timestamp. Keep these in guest mode.
+  if (scope === "history:guest:") {
+    for (const key of keys.filter(
+      (k) => typeof k === "string" && /^(custom|bridal)-/.test(k),
+    )) {
+      const data = await draft(key);
+      if (data?.values)
+        rows.push({
+          id: "legacy-" + key,
+          key,
+          design: key,
+          title: data.values.Garment,
+          step: data.step,
+          files: (data.images?.length || 0) + (data.samples?.length || 0),
+        });
+    }
+  }
+  return rows;
 }
 export async function snapshot(design, data) {
   if (owner() === "unavailable") throw Error("Sign in again");
@@ -62,7 +80,7 @@ export async function latest(design, id) {
   const row = (await versions()).find(
     (x) => x.design === design && (!id || x.id === id),
   );
-  if (!row) return !id && owner() === "guest" ? draft(design) : null;
+  if (!row) return null;
   const data = await draft(row.key);
   return data ? { ...data, storageKey: row.key } : null;
 }

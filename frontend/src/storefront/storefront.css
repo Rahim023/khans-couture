@@ -928,3 +928,29 @@
 .kc-networks a:hover,.kc-networks a:focus-visible{color:#bf935b}
 .kc-bottom > div:last-child {flex-wrap:wrap;gap:12px}
 button.kc-request,.kc-bag-details button.kc-request {display:inline-flex;align-items:center;justify-content:center;gap:6px;color:#551927;font-weight:600;font-size:13px;text-decoration:underline;text-underline-offset:4px;padding:8px 0}
+
+.kc-fly.account {
+  border: 1px solid #e8ddcb;
+  border-radius: 16px;
+  padding: 9px;
+  box-shadow: 0 14px 42px #39131a1c;
+}
+.kc-fly .kc-profile-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--wine);
+  font-size: 14px;
+}
+.kc-fly.account .kc-profile-link {padding: 13px 15px; border-radius: 9px}
+.kc-fly.account .kc-profile-link:is(:hover,:focus-visible){background:#f8f1e8;color:var(--wine)}
+.kc-fly .kc-profile-link svg {color:#926734}
+@media(max-width:420px){
+  .kc-nav .kc-tools {gap:6px}
+  .kc-nav .kc-tools svg{width:20px}
+  .kc-nav .kc-wordmark {font-size:10px;letter-spacing:1px}
+}
+@media(max-width:350px){
+  .kc-nav .kc-wordmark {font-size:0}
+  .kc-nav .kc-wordmark img {width:74px}
+}
