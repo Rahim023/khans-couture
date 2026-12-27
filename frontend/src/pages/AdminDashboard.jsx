@@ -1,3 +1,4 @@
+import OrderDesk from "../studio/OrderDesk";
 import PopupModal from "../components/PopupModal";
 import Studio from "../studio/Studio";
 import {Provider,Settings,Details,Visibility,Profit} from "../intake/Settings";
@@ -397,20 +398,6 @@ export default function AdminDashboard() {
       },
     });
 
-  const updateOrderStatus = async (id, status) => {
-    try {
-      await authFetch(`/orders/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-      showToast(`Order marked ${status.toLowerCase()}`);
-      loadAll();
-    } catch (err) {
-      showToast(err.message, "error");
-    }
-  };
-
   const exportExcel = async () => {
     try {
       const form = new FormData();
@@ -484,19 +471,6 @@ export default function AdminDashboard() {
     values.join(" ").toLowerCase().includes(search.trim().toLowerCase());
   const filteredProducts = products.filter((p) =>
     match(p.title, p.category, p.productCode, p.sku, p._id),
-  );
-  const filteredOrders = orders.filter(
-    (o) =>
-      (!status || o.status === status) &&
-      match(
-        o.orderId,
-        o._id,
-        o.customer?.name,
-        o.customer?.customerId,
-        o.customer?.email,
-        o.user?.email,
-        o.user?.username,
-      ),
   );
   const filteredUsers = users.filter((u) =>
     match(u.username, u.phone, u.email, u.customerId),
@@ -923,39 +897,7 @@ export default function AdminDashboard() {
                   </section>
                 </div>
               )}
-              {tab === "orders" && (
-                <section className="overflow-hidden rounded-[22px] border border-[#dfd5c4] bg-white shadow-[0_14px_40px_rgba(71,7,7,.05)]">
-                  <TableToolbar
-                    value={search}
-                    onChange={setSearch}
-                    placeholder="Order ID, customer or email"
-                    count={filteredOrders.length}
-                  />
-                  <div className="ko-tabs">
-                    {[
-                      "",
-                      "Ordered",
-                      "Processing",
-                      "Shipped",
-                      "Delivered",
-                      "Cancelled",
-                    ].map((v) => (
-                      <button
-                        key={v}
-                        aria-pressed={v === status}
-                        onClick={() => filterStatus(v)}
-                      >
-                        {v || "All orders"}
-                      </button>
-                    ))}
-                  </div>
-                  <OrderTable
-                    inspect={inspect}
-                    orders={filteredOrders}
-                    updateStatus={updateOrderStatus}
-                  />
-                </section>
-              )}
+              {tab==="orders" && <OrderDesk onOrders={setOrders} request={authFetch} initial={jump} postgres={inventoryMode==="postgres"} onSaved={refreshCatalogue}/>}
               {tab === "custom" && (
                 <section>
                   <Studio initial={jump} page="custom" request={authFetch} />
@@ -1269,61 +1211,6 @@ function Status({ value }) {
     </span>
   );
 }
-function OrderTable({ orders, updateStatus, inspect }) {
-  const statuses = ["Ordered", "Processing", "Shipped", "Delivered"];
-  if (!orders.length) return <p className="ko-empty">No matching orders.</p>;
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm text-left">
-        <thead>
-          <tr>
-            {["Order", "Customer", "Date", "Total", "Status", "Details"].map(
-              (t) => (
-                <th key={t}>{t}</th>
-              ),
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {orders.map((o) => (
-            <tr key={o._id}>
-              <td data-label="Order">
-                {o.orderId || o._id}
-                <small>{o.customer?.customerId}</small>
-              </td>
-              <td data-label="Customer">
-                {buyer(o)}
-                <small>{o.customer?.email || o.user?.email}</small>
-              </td>
-              <td data-label="Date">{day(o.createdAt)}</td>
-              <td data-label="Total">{money(o.totalINR)}</td>
-              <td data-label="Status">
-                {statuses.includes(o.status) ? (
-                  <select
-                    aria-label={"Status for " + (o.orderId || o._id)}
-                    value={o.status}
-                    onChange={(e) => updateStatus(o._id, e.target.value)}
-                  >
-                    {statuses.map((t) => (
-                      <option key={t}>{t}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <Status value={o.status} />
-                )}
-              </td>
-              <td data-label="Details">
-                <button className="ko-view-order" onClick={() => inspect(o)}>
-                  View <ArrowUpRight size={15} />
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 function OrderInfo({ order: o, close }) {
   const ref = React.useRef(null);
   useEffect(() => {
@@ -1369,7 +1256,7 @@ function OrderInfo({ order: o, close }) {
             a.country,
           ]
             .filter(Boolean)
-            .join(", ") || "No shipping address recorded"}
+            .join(", ") || o.deliveryText || "No shipping address recorded"}
         </p>
         <h3>Order items</h3>
         {o.items?.map((item, i) => (

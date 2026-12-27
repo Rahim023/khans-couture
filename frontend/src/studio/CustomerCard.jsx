@@ -18,98 +18,183 @@ const date = (s) =>
 const stage = (s) => s?.replaceAll("_", " ");
 export const phoneId = (s) => {
   const d = String(s || "").replace(/\D/g, "");
-  if(String(s).trim().startsWith("+")) return d;
-  if(d.startsWith("00")) return d.slice(2);
+  if (String(s).trim().startsWith("+")) return d;
+  if (d.startsWith("00")) return d.slice(2);
   return d.length === 10 ? "91" + d : d;
 };
 export const masked = (s) => (s ? "•••• " + String(s).slice(-4) : "No phone");
-function Payments({entries}) {
-  if(!entries?.length) return null;
-  return <details><summary>Payment history · {entries.length}</summary>
-    {entries.map((p,i)=><div className="kc-payment-line" key={p.id || i}>
-      <span>{date(p.at)} · {p.method?.toUpperCase()}</span>
-      <strong>{p.status==="refunded" ? "Refund " : ""}{money(p.amount)}</strong>
-    </div>)}
-  </details>;
-}
-function History({ data }) {
-  const { sales, jobs, online } = data;
-  const totals = sales.reduce(
-    (a, s) => ({ paid: a.paid + Number(s.paid), due: a.due + Number(s.due) }),
-    { paid: 0, due: 0 },
+function Payments({ entries }) {
+  if (!entries?.length) return null;
+  return (
+    <details>
+      <summary>Payment history · {entries.length}</summary>
+      {entries.map((p, i) => (
+        <div className="kc-payment-line" key={p.id || i}>
+          <span>
+            {date(p.at)} · {p.method?.toUpperCase()}
+          </span>
+          <strong>
+            {p.status === "refunded" ? "Refund " : ""}
+            {money(p.amount)}
+          </strong>
+        </div>
+      ))}
+    </details>
   );
-  const verified = sales.every((s) => s.paid != null && s.due != null);
-  const pending = jobs
-    .filter((j) => j.accepted && j.stage !== "cancelled")
-    .reduce((a, j) => a + Math.max(0, j.quote - Number(j.paid)), 0);
+}
+function History({ data, tab, choose, go }) {
+  const { jobs, sales, online, notes } = data;
+  const groups = {
+    Tailoring: jobs.map((j) => ({
+      id: j.reference,
+      name: j.garment,
+      when: j.createdAt,
+      status: stage(j.stage),
+      paid: Number(j.paid),
+      total: j.quote,
+      due:
+        j.accepted && j.stage !== "cancelled" ? j.quote - Number(j.paid) : null,
+      measurements: j.measurements,
+      payments: j.payments,
+      action: () => go("custom", { id: j.id }),
+    })),
+    Showroom: sales.map((s) => ({
+      id: s.invoiceNumber,
+      name: "Sales invoice",
+      when: s.createdAt,
+      status: stage(s.status),
+      paid: s.paid == null ? null : Number(s.paid),
+      due: s.due == null ? null : Number(s.due),
+      total:
+        s.paid == null || s.due == null ? null : Number(s.paid) + Number(s.due),
+      payments: s.payments,
+      action: () => go("sales", { id: s.id }),
+    })),
+    Website: online.map((o) => ({
+      id: o.orderId,
+      name: "Website order",
+      when: o.createdAt,
+      status: o.status,
+      paid: o.paidPaise,
+      total: Math.round(o.totalINR * 100),
+      due:
+        o.paidPaise == null || ["Pending", "Cancelled"].includes(o.status)
+          ? null
+          : Math.round(o.totalINR * 100) - o.paidPaise,
+      payments: o.payments,
+      action: () => go("orders", { number: o.orderId }),
+    })),
+  };
+  const sum = (rows, key) => rows.reduce((n, x) => n + Number(x[key] || 0), 0);
+  const visible =
+    tab ||
+    (jobs.length
+      ? "Tailoring"
+      : sales.length
+        ? "Showroom"
+        : online.length
+          ? "Website"
+          : "Tailoring");
+  const channels = Object.keys(groups);
+  const known = Object.values(groups)
+    .flat()
+    .filter(
+      (x) => x.status?.toLowerCase() !== "cancelled" && x.status !== "Pending",
+    );
+  const incomplete = known.some((r) => r.paid == null);
   return (
     <>
-      <div className="kc-totals">
-        {[
-          ["POS paid after refunds", verified ? totals.paid : null],
-          ["POS balance", verified ? totals.due : null],
-          ["Tailoring balance", pending],
-        ].map(([k, v]) => (
+      <div className="cr-money">
+        {channels.map((k) => (
           <div key={k}>
-            <small>{k}</small>
-            <strong>{money(v)}</strong>
+            <small>{k} received</small>
+            <strong>
+              {money(
+                sum(
+                  groups[k].filter(
+                    (r) => r.status?.toLowerCase() !== "cancelled",
+                  ),
+                  "paid",
+                ),
+              )}
+            </strong>
           </div>
         ))}
+        <div>
+          <small>Outstanding</small>
+          <strong>{money(sum(known, "due"))}</strong>
+        </div>
       </div>
-      <details open={!!jobs.length}>
-        <summary>Tailoring · {jobs.length}</summary>
-        {jobs.map((j) => (
-          <article key={j.reference}>
-            <b>
-              {j.reference} · {j.garment}
-            </b>
-            <small>
-              {date(j.createdAt)} · {j.kind} · {stage(j.stage)}
-            </small>
-            {j.accepted && (
-              <div>
-                Received {money(j.paid)}{" "}
-                {j.stage !== "cancelled" &&
-                  " · Due " + money(j.quote - Number(j.paid))}
-              </div>
-            )}
-            <Payments entries={j.payments}/>
-            {j.measurements && (
-              <details>
-                <summary>Confirmed measurements</summary>
-                <p>{j.measurements}</p>
-              </details>
-            )}
-          </article>
-        ))}
-      </details>
-      <details open={!!sales.length}>
-        <summary>POS invoices · {sales.length}</summary>
-        {sales.map((s) => (
-          <article key={s.invoiceNumber}>
-            <b>{s.invoiceNumber}</b> · {date(s.createdAt)} · {stage(s.status)}
-            <div>
-              Paid {money(s.paid)} · Due {money(s.due)}
-            </div>
-            <Payments entries={s.payments}/>
-          </article>
-        ))}
-      </details>
-      {!!online.length && (
-        <details>
-          <summary>Website orders · {online.length}</summary>
-          {online.map((o, i) => (
-            <article key={o.orderId || i}>
-              {o.orderId} · {date(o.createdAt)} · {o.status} ·{" "}
-              {format.format(o.totalINR)}
-            </article>
-          ))}
-        </details>
+      {incomplete && (
+        <small>
+          Totals include recorded payments only. Some older balances are
+          unavailable.
+        </small>
       )}
+      <nav aria-label="Customer history">
+        {[...channels, "Private notes"].map((k) => (
+          <button
+            type="button"
+            key={k}
+            aria-pressed={visible === k}
+            onClick={() => choose(k)}
+          >
+            {k}
+            <b>{(groups[k] || notes).length}</b>
+          </button>
+        ))}
+      </nav>
+      {groups[visible]?.length === 0 && (
+        <p className="cr-empty">No {visible.toLowerCase()} records yet.</p>
+      )}
+      {groups[visible]?.map((x) => (
+        <article className="cr-entry" key={x.id}>
+          <div className="cr-title">
+            <div>
+              <b>{x.name}</b>
+              <small>
+                {x.id} · {date(x.when)}
+              </small>
+            </div>
+            <span>{x.status}</span>
+          </div>
+          <div className="cr-values">
+            {[
+              ["Total", x.total],
+              ["Paid", x.paid],
+              ["Balance", x.due],
+            ].map(([k, n]) => (
+              <div key={k}>
+                <small>{k}</small>
+                {n == null ? "—" : money(n)}
+              </div>
+            ))}
+          </div>
+          <Payments entries={x.payments} />
+          {x.measurements && (
+            <details>
+              <summary>Measurements</summary>
+              <p>{x.measurements}</p>
+            </details>
+          )}
+          {go && (
+            <button className="cr-link" onClick={x.action}>
+              Open{" "}
+              {visible === "Showroom"
+                ? "invoice"
+                : visible === "Tailoring"
+                  ? "enquiry"
+                  : "order"}{" "}
+              ↗
+            </button>
+          )}
+        </article>
+      ))}
     </>
   );
 }
-function Record({ c, request }) {
+function Record({ c, request, go }) {
+  const [tab, choose] = useState("");
   const path = "/atelier/customers/" + encodeURIComponent(c.key);
   const [data, show] = useState(null),
     [error, fail] = useState(""),
@@ -156,46 +241,49 @@ function Record({ c, request }) {
   }
   return (
     <>
-      <p>
-        {c.phone} · {c.source}
-        {c.email && " · " + c.email}
-      </p>
+      <div className="cr-contact">
+        <b>{c.showroom ? "Website + Showroom" : c.source}</b>
+        <span>{c.phone}</span>
+        {c.email && <span>{c.email}</span>}
+      </div>
       {error && <p role="alert">{error}</p>}
       {!data && !error && <p role="status">Loading history…</p>}
       {data && (
         <>
-          <History data={data} />
-          <form onSubmit={append}>
-            <h4>
-              <LockKeyhole size={16} /> Private notes
-            </h4>
-            <label>
-              Service preferences or next steps
-              <textarea
-                rows="2"
-                maxLength={600}
-                value={note}
-                disabled={busy}
-                placeholder="Avoid payment details and identity documents"
-                onChange={(e) => {
-                  write(e.target.value);
-                  token.current = null;
-                }}
-              />
-            </label>
-            <button type="submit" disabled={busy || !note.trim()}>
-              Add note
-            </button>
-          </form>
-          <div aria-live="polite">
-            {data.notes.map((n) => (
-              <article key={n._id}>
-                <small>
-                  {date(n.createdAt)} · Admin {n.actor.slice(-5)}
-                </small>
-                {n.note}
-              </article>
-            ))}
+          <History {...{ data, tab, choose, go }} />
+          <div hidden={tab !== "Private notes"}>
+            <form onSubmit={append}>
+              <h4>
+                <LockKeyhole size={16} /> Private notes
+              </h4>
+              <label>
+                Service preferences or next steps
+                <textarea
+                  rows="2"
+                  maxLength={600}
+                  value={note}
+                  disabled={busy}
+                  placeholder="Avoid payment details and identity documents"
+                  onChange={(e) => {
+                    write(e.target.value);
+                    token.current = null;
+                  }}
+                />
+              </label>
+              <button type="submit" disabled={busy || !note.trim()}>
+                Add note
+              </button>
+            </form>
+            <div aria-live="polite">
+              {data.notes.map((n) => (
+                <article key={n._id}>
+                  <small>
+                    {date(n.createdAt)} · Admin {n.actor.slice(-5)}
+                  </small>
+                  {n.note}
+                </article>
+              ))}
+            </div>
           </div>
         </>
       )}
@@ -203,6 +291,7 @@ function Record({ c, request }) {
   );
 }
 export default function CustomerCard({
+  go,
   item,
   people,
   request,
@@ -228,7 +317,7 @@ export default function CustomerCard({
   return (
     <dialog
       ref={d}
-      className="kc-card"
+      className={l ? "kc-card" : "kc-card cr-profile"}
       aria-label={l ? "Review enquiry" : "Customer record"}
       onCancel={(e) => {
         e.preventDefault();
@@ -315,7 +404,7 @@ export default function CustomerCard({
             </p>
           </>
         ) : (
-          <Record c={c} request={request} />
+          <Record c={c} request={request} go={go} />
         )}
       </div>
       <footer>

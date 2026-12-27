@@ -45,10 +45,13 @@ export async function directory(db) {
  (SELECT count(*)::int FROM "Enquiry" e WHERE e."customerId"=c.id) AS enquiries
  FROM "Customer" c ORDER BY c."createdAt" DESC`),
     Order.aggregate([
-      { $match: { status: "Delivered" } },
-      { $group: { _id: "$user", count: { $sum: 1 } } },
+      { $match: { status: {$nin:["Pending","Cancelled"]} } },
+      { $group: { _id: "$user", count: { $sum: {$cond:[{$eq:["$status","Delivered"]},1,0]} },
+        due:{$sum:{$cond:[{$isNumber:"$paidPaise"},{$subtract:[{$round:[{$multiply:["$totalINR",100]},0]},"$paidPaise"]},0]}}
+      } },
     ]),
   ]);
+  const webDue=new Map(orders.map(o=>[String(o._id),o.due||0]));
   const delivered = new Map(orders.map((o) => [String(o._id), o.count]));
   const balance = (c) =>
     !c ? 0 : c.posDue == null ? null : Number(c.posDue) + Number(c.jobDue);
@@ -75,7 +78,7 @@ export async function directory(db) {
         customerId: u.customerId || linked?.customerId,
         name: u.username,
         phone: u.phone ? "+" + phoneKey(u.phone, u.country) : "",
-        outstanding: balance(linked),
+        outstanding: balance(linked)==null?null:balance(linked)+(webDue.get(String(u._id))||0),
         delivered: delivered.get(String(u._id)) || 0,
         email: u.email,
         source: "Website",

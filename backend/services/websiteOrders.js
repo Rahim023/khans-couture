@@ -1,0 +1,310 @@
+import { createHash } from "node:crypto";
+import Order from "../models/orders.js";
+import Product from "../models/Products.js";
+import Signature from "../models/Signature.js";
+import {
+  normalizeProduct,
+  normalizeSignature,
+} from "../utils/normalizeProduct.js";
+import { withStock, mode, database } from "./inventory.js";
+import { previewItem } from "./demoCatalogue.js";
+import { nextOrderId } from "./idService.js";
+
+class OrderIssue extends Error {}
+function check(ok, message) {
+  if (!ok) throw new OrderIssue(message);
+}
+function field(s = "", limit = 150) {
+  check(typeof s === "string" && s.length <= limit, "Check the order details.");
+  return s.trim();
+}
+export function priceLines(lines, products) {
+  const sums = new Map();
+  let total = 0;
+  const items = lines.map((line) => {
+    const p = products.get(line.productId);
+    check(
+      p &&
+        !p.isDemo &&
+        !previewItem(p._id) &&
+        !["draft", "archived"].includes(p.status) &&
+        p.salesChannels?.online !== false,
+      "An item is no longer available online.",
+    );
+    const quantity = line.quantity,
+      colour = field(line.colour),
+      size = field(line.size),
+      price = Number(p.price);
+    check(
+      Number.isSafeInteger(quantity) && quantity > 0 && quantity <= 999,
+      "Check item quantities.",
+    );
+    check(
+      price > 0 && Number.isFinite(price) && price === line.price,
+      "A price changed. Update your bag before continuing.",
+    );
+    const tracked = p.inventoryMode === "postgres";
+    const variant = tracked
+      ? p.variants.find(
+          (v) => (v.size || "") === size && (v.colour || "") === colour,
+        )
+      : p;
+    if (!tracked) {
+      const shades = p.colours?.length ? p.colours : p.colors || [],
+        sizes = p.sizes || [];
+      const need =
+        sizes.length &&
+        p.stitchingType !== "unstitched" &&
+        !p.collections?.includes("unstitched") &&
+        !["discover", "unstitched"].includes(p.section);
+      check(
+        (!shades.length ? !colour : shades.includes(colour)) &&
+          (size ? sizes.includes(size) : !need),
+        "Check the size and colour in your bag.",
+      );
+    }
+    const key = JSON.stringify([String(p._id), tracked ? variant?.sku : ""]);
+    const count = (sums.get(key) || 0) + quantity;
+    sums.set(key, count);
+    check(
+      variant && count <= Number(variant.stock),
+      "This selection is unavailable or exceeds remaining stock.",
+    );
+    if (line.sku)
+      check(line.sku === variant.sku, "The selected SKU has changed.");
+    total += Math.round(price * 100) * quantity;
+    check(Number.isSafeInteger(total), "Order amount is too large.");
+    return {
+      productId: String(p._id),
+      sku: variant.sku || "",
+      title: p.title,
+      price,
+      quantity,
+      size,
+      colour,
+      img: p.img || "",
+    };
+  });
+  return { items, totalINR: total / 100 };
+}
+async function quote(lines) {
+  check(
+    Array.isArray(lines) && lines.length > 0 && lines.length <= 60,
+    "Choose 1 to 60 items.",
+  );
+  const ids = [...new Set(lines.map((l) => field(l?.productId)))];
+  const found = await Product.find({
+    _id: { $in: ids },
+    isDemo: { $ne: true },
+  }).lean();
+  const products = new Map(
+    (await withStock(found.map((p) => normalizeProduct(p)))).map((p) => [
+      String(p._id),
+      p,
+    ]),
+  );
+  const missing = ids.filter((id) => !products.has(id));
+  if (missing.length) {
+    const signatures = await Signature.find({
+      isDemo: { $ne: true },
+      $or: [
+        { _id: { $in: missing.filter((v) => /^[a-f0-9]{24}$/i.test(v)) } },
+        {
+          id: { $in: missing.filter((v) => /^\d{1,12}$/.test(v)).map(Number) },
+        },
+      ],
+    }).lean();
+    for (const s of signatures) {
+      const p = normalizeSignature(s);
+      products.set(String(s._id), p);
+      if (s.id != null && !products.has(String(s.id)))
+        products.set(String(s.id), p);
+    }
+  }
+  return priceLines(lines, products);
+}
+function fail(res, e) {
+  if (e instanceof OrderIssue)
+    return res.status(409).json({ message: e.message });
+  console.error("Order operation failed", e.name, e.code);
+  return res
+    .status(503)
+    .json({
+      message: "Could not confirm the change. Refresh orders before retrying.",
+    });
+}
+export async function checkout(req, res) {
+  try {
+    const { key, items, note, address } = req.body || {};
+    check(
+      typeof key === "string" && /^[0-9a-f-]{36}$/i.test(key),
+      "Invalid checkout reference.",
+    );
+    const checkoutKey = req.user.id + ":" + key;
+    const fingerprint = createHash("sha256")
+      .update(JSON.stringify({ items, note, address }))
+      .digest("hex");
+    const result = (o) => {
+      check(
+        o.fingerprint === fingerprint,
+        "The bag changed. Start a new request.",
+      );
+      check(
+        o.status === "Pending",
+        "This request was already handled. Check My orders.",
+      );
+      return res.json({
+        orderId: o.orderId,
+        status: o.status,
+        totalINR: o.totalINR,
+      });
+    };
+    const existing = await Order.findOne({ checkoutKey }).lean();
+    if (existing) return result(existing);
+    const priced = await quote(items);
+    const u = req.user;
+    const data = {
+      ...priced,
+      orderId: await nextOrderId(),
+      checkoutKey,
+      fingerprint,
+      source: "Website",
+      status: "Pending",
+      paidPaise: 0,
+      user: u._id,
+      customer: {
+        name: u.username,
+        phone: u.phone,
+        email: u.email,
+        customerId: u.customerId,
+        userId: u.id,
+      },
+      deliveryText: field(address, 1500),
+      customerNote: field(note, 1000),
+    };
+    try {
+      return result(await Order.create(data));
+    } catch (e) {
+      if (e.code !== 11000) throw e;
+      const previous = await Order.findOne({ checkoutKey }).lean();
+      if (!previous) throw e;
+      return result(previous);
+    }
+  } catch (e) {
+    return fail(res, e);
+  }
+}
+export function orderChange(o, b, actor) {
+  const status = b.status;
+  const allowed = {
+    Pending: ["Ordered", "Cancelled"],
+    Ordered: ["Ordered", "Processing", "Shipped", "Delivered", "Cancelled"],
+    Processing: ["Processing", "Shipped", "Delivered", "Cancelled"],
+    Shipped: ["Shipped", "Delivered", "Out for Delivery"],
+    "Out for Delivery": ["Out for Delivery", "Delivered"],
+  };
+  check(
+    Object.hasOwn(allowed, o.status) && allowed[o.status].includes(status),
+    "Select a valid next stage.",
+  );
+  const raw = field(b.payment || "", 15);
+  check(
+    !raw || /^\d{1,11}(\.\d{1,2})?$/.test(raw),
+    "Check the payment amount.",
+  );
+  const amount = Math.round(Number(raw) * 100);
+  const paid = (o.paidPaise || 0) + amount;
+  check(paid <= Math.round(o.totalINR * 100), "Payment exceeds the balance.");
+  check(
+    status !== "Cancelled" || !paid,
+    "Resolve the payment before cancelling this order.",
+  );
+  check(
+    status !== "Delivered" ||
+      o.paidPaise == null ||
+      paid === Math.round(o.totalINR * 100),
+    "Collect the balance before delivery.",
+  );
+  check(
+    amount || status !== o.status,
+    "Choose a new stage or enter a payment.",
+  );
+  const updates = { status };
+  if (status === "Cancelled") {
+    updates.cancelledReason = field(b.reason, 300);
+    check(updates.cancelledReason, "Enter a cancellation reason.");
+    updates.cancelledAt = new Date();
+  }
+  if (status === "Delivered") updates.deliveredAt = new Date();
+  const change = { $set: updates, $inc: { revision: 1 } };
+  if (amount) {
+    check(
+      o.paidPaise != null &&
+        b.received === true &&
+        ["UPI", "Cash", "Card", "Bank transfer"].includes(b.method),
+      "Confirm the received payment and method.",
+    );
+    updates.paidPaise = paid;
+    change.$push = {
+      payments: { amount, method: b.method, at: new Date(), actor },
+    };
+  }
+  return change;
+}
+export async function manageWebsite(req, res) {
+  try {
+    const o = await Order.findById(req.params.id).lean(),
+      b = req.body || {};
+    check(
+      o && b.revision === (o.revision || 0),
+      "Order changed. Refresh and try again.",
+    );
+    const update = orderChange(o, b, String(req.user._id));
+    if (o.status === "Pending" && b.status === "Ordered") await quote(o.items);
+    const saved = await Order.findOneAndUpdate(
+      {
+        _id: o._id,
+        status: o.status,
+        revision: o.revision ?? { $exists: false },
+      },
+      update,
+      { new: true, runValidators: true },
+    );
+    check(saved, "Order changed. Refresh and try again.");
+    return res.json(saved);
+  } catch (e) {
+    return fail(res, e);
+  }
+}
+export async function linkedTailoring(userId) {
+  if (mode() !== "postgres") return [];
+  return tailoringForAccount(database(), userId);
+}
+export async function tailoringForAccount(db, userId) {
+  const { rows } = await db.query(
+    `SELECT e.reference,e.contact,e.phone,e.details->>'Garment' AS garment,
+ e.work->>'stage' AS stage,e.work->>'promised' AS promised,e."createdAt" AT TIME ZONE 'UTC' AS created,
+ t."agreedPriceInr" AS total,t."advanceInr" AS paid
+ FROM "Customer" c JOIN "TailoringOrder" t ON t."customerId"=c.id JOIN "Enquiry" e ON e."tailoringId"=t.id AND e."customerId"=c.id
+ WHERE c."mongoUserId"=$1 AND e.work->>'accepted'='true'`,
+    [String(userId)],
+  );
+  return rows.map((r) => ({
+    _id: "custom-" + r.reference,
+    orderId: r.reference,
+    custom: true,
+    createdAt: r.created,
+    status: r.stage.replaceAll("_", " ").replace(/^./, (s) => s.toUpperCase()),
+    promised: r.promised,
+    customer: { name: r.contact, phone: r.phone },
+    totalINR: Number(r.total),
+    paidPaise: Math.round(Number(r.paid) * 100),
+    items: [
+      {
+        title: r.garment || "Custom outfit",
+        price: Number(r.total),
+        quantity: 1,
+      },
+    ],
+  }));
+}

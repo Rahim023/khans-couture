@@ -26,19 +26,22 @@ export default function WhatsAppOrderButton({
       setShowConfigError(true);
       return;
     }
+    let outgoing=message;
     if (onBeforeOpen) {
       setChecking(true);
       try {
-        if (await onBeforeOpen() === false) return;
+        const prepared=await onBeforeOpen();
+        if(prepared===false)return;
+        if(typeof prepared==="string")outgoing=prepared;
       } finally {
         setChecking(false);
       }
     }
-    if (!message) {
+    if (!outgoing) {
       setCopyFallback(true);
       return;
     }
-    openWhatsApp(message);
+    openWhatsApp(outgoing);
   };
 
   const handleCopy = async () => {

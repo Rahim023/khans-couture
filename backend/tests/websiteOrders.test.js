@@ -1,0 +1,147 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import {
+  checkout,
+  orderChange,
+  priceLines,
+  manageWebsite,
+} from "../services/websiteOrders.js";
+import Product from "../models/Products.js";
+import Order from "../models/orders.js";
+import Sequence from "../models/Sequence.js";
+const product = {
+  _id: "kc-test",
+  title: "Noor",
+  price: 6500,
+  stock: 2,
+  sku: "N",
+  sizes: ["M"],
+  colours: ["Wine"],
+};
+const line = {
+  productId: "kc-test",
+  title: "Fake",
+  price: 6500,
+  quantity: 1,
+  size: "M",
+  colour: "Wine",
+};
+const price = (lines, p = product) => priceLines(lines, new Map([[p._id, p]]));
+test("catalogue pricing and combined stock use server values", () => {
+  const quoted = price([line]);
+  assert.equal(quoted.totalINR, 6500);
+  assert.equal(quoted.items[0].title, "Noor");
+  assert.throws(() => price([line, { ...line, quantity: 2 }]), /stock/);
+  for (const change of [
+    { size: "S" },
+    { colour: "Ivory" },
+    { price: 1 },
+    { quantity: -1 },
+  ])
+    assert.throws(() => price([{ ...line, ...change }]));
+  for (const change of [
+    { isDemo: true },
+    { status: "archived" },
+    { salesChannels: { online: false } },
+  ])
+    assert.throws(() => price([line], { ...product, ...change }));
+  const tracked = {
+    ...product,
+    inventoryMode: "postgres",
+    variants: [{ size: "M", colour: "Wine", stock: 1, sku: "variant" }],
+  };
+  assert.equal(price([line], tracked).items[0].sku, "variant");
+  assert.throws(() => price([line, line], tracked), /stock/);
+});
+test("payment and delivery use paise, reject unconfirmed money and overpayment", () => {
+  const o = { status: "Processing", totalINR: 100.1, paidPaise: 10000 };
+  const b = { status: "Delivered", method: "Cash", received: true };
+  assert.throws(() => orderChange(o, b, "staff"), /balance/);
+  assert.throws(
+    () => orderChange(o, { ...b, payment: "0.11" }, "staff"),
+    /exceeds/,
+  );
+  assert.throws(
+    () => orderChange(o, { ...b, payment: "0.10", received: false }, "staff"),
+    /Confirm/,
+  );
+  const changes = orderChange(o, { ...b, payment: "0.10" }, "staff");
+  assert.equal(changes.$push.payments.amount, 10);
+  assert.equal(changes.$set.paidPaise, 10010);
+  assert.equal(changes.$inc.revision, 1);
+  assert.throws(
+    () => orderChange({ ...o, status: "Pending" }, b, "staff"),
+    /stage/,
+  );
+  assert.throws(
+    () => orderChange(o, { status: "Cancelled" }, "staff"),
+    /payment/,
+  );
+});
+test("checkout retries reuse the reference and confirmation checks stock and revision", async (t) => {
+  const old = process.env.KC_INVENTORY_MODE;
+  process.env.KC_INVENTORY_MODE = "mongo";
+  t.after(() => {
+    if (old === undefined) delete process.env.KC_INVENTORY_MODE;
+    else process.env.KC_INVENTORY_MODE = old;
+  });
+  let saved,
+    stock = 2;
+  t.mock.method(Sequence, "findByIdAndUpdate", async () => ({ value: 10 }));
+  t.mock.method(Product, "find", () => ({
+    lean: async () => [{ ...product, stock }],
+  }));
+  t.mock.method(Order, "findOne", () => ({ lean: async () => saved }));
+  t.mock.method(Order, "create", async (data) => {
+    const doc = new Order(data);
+    await doc.validate();
+    saved = doc.toObject();
+    return saved;
+  });
+  const req = {
+    user: {
+      id: "a".repeat(24),
+      _id: "a".repeat(24),
+      username: "Test",
+      phone: "1234567890",
+      email: "test@example.test",
+    },
+    body: { key: randomUUID(), items: [line], totalINR: 1 },
+  };
+  const res = {
+    status(n) {
+      this.code = n;
+      return this;
+    },
+    json(o) {
+      return o;
+    },
+  };
+  const first = await checkout(req, res);
+  assert.equal(first.status, "Pending");
+  assert.equal(first.totalINR, 6500);
+  assert.deepEqual(await checkout(req, res), first);
+  await checkout({ ...req, body: { ...req.body, note: "different" } }, res);
+  assert.equal(res.code, 409);
+  t.mock.method(Order, "findById", () => ({ lean: async () => saved }));
+  t.mock.method(Order, "findOneAndUpdate", async (q, u) => {
+    assert.equal(q.revision, 0);
+    saved = { ...saved, ...u.$set, revision: 1 };
+    return saved;
+  });
+  const confirm = {
+    params: { id: saved._id },
+    body: { status: "Ordered", revision: 0 },
+    user: req.user,
+  };
+  stock = 0;
+  await manageWebsite(confirm, res);
+  assert.equal(saved.status, "Pending");
+  stock = 2;
+  await manageWebsite(confirm, res);
+  assert.equal(saved.status, "Ordered");
+  res.code = 200;
+  await manageWebsite(confirm, res);
+  assert.equal(res.code, 409);
+});

@@ -24,7 +24,12 @@ const orderSchema = new mongoose.Schema({
     username: String,
   },
 
-  shippingAddress: { type: shippingAddressSchema, required: true },
+  checkoutKey:{type:String,unique:true,sparse:true},
+  fingerprint:String,source:String,customerNote:String,deliveryText:String,
+  revision:{type:Number,default:0},paidPaise:Number,
+  payments:[{amount:Number,at:Date,method:String,actor:String}],
+  hiddenByCustomer:Boolean,deliveredAt:Date,
+  shippingAddress: { type: shippingAddressSchema, required: function(){return !this.checkoutKey} },
 
   items: [
     {

@@ -1,5 +1,5 @@
 import express from "express";
-import { protect } from "../middleware/authMiddleware.js";
+import { protect, requireAdmin } from "../middleware/authMiddleware.js";
 
 import {
   addToCart,
@@ -25,7 +25,7 @@ router.delete("/cart/:id", protect, removeFromCart);
 router.delete("/cart/clear", protect, clearCart);
 
 // ORDER ROUTES
-router.get("/orders", protect, getAllOrders);
+router.get("/orders", protect, requireAdmin, getAllOrders);
 router.get("/orders/my-orders", protect, getMyOrders);
 router.post("/orders", protect, (_req, res) => res.status(410).json({
   message: "Online order creation is disabled. Please complete your enquiry through WhatsApp.",

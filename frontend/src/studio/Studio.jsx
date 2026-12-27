@@ -75,7 +75,7 @@ function Check({ v, set, k, children, disabled }) {
     </label>
   );
 }
-function Editor({ open, item, people, jobs, save, close, busy, error }) {
+export function Editor({ open, item, people, jobs, save, close, busy, error }) {
   const ref = useRef(),
     r = item.job,
     c = item.person,
@@ -585,7 +585,7 @@ export default function Studio({ page, request, initial, go }) {
     ? ["Lead", "Phone", "Garment", "Follow-up", "Match", "Action"]
     : customers
       ? ["Customer ID", "Customer", "Phone", "Source", "Purchases", "Outstanding", "Actions"]
-      : ["Enquiry", "Customer", "Stage", "Schedule", "Balance", "Action"];
+      : ["Enquiry", "Customer", "Stage", "Schedule", "Total", "Paid", "Balance", "Action"];
   return (
     <div className="kc-studio">
       <header>
@@ -650,7 +650,7 @@ export default function Studio({ page, request, initial, go }) {
           }}
         />
       </div>
-      {customers && !reviewing && <p className="kc-dir-caption">Purchases include showroom sales and delivered website orders. Outstanding includes showroom and tailoring balances. KC-WLK groups anonymous sales.</p>}
+      {customers && !reviewing && <p className="kc-dir-caption">Purchases include showroom sales and delivered website orders. Outstanding includes known showroom, website and tailoring balances. KC-WLK groups anonymous sales.</p>}
       {reviewing && (
         <p className="kc-notice">
           Each open, unlinked enquiry appears separately. Verify the person
@@ -716,7 +716,7 @@ export default function Studio({ page, request, initial, go }) {
                     <small>{r.customerCode}</small>
                   </td>
                   <td data-label={headers[2]}>
-                    {label(r.work.stage)}
+                    {label(r.work.stage)}<small>{label(r.source)}</small>
                     <small>{r.work.assigned || "Unassigned"}</small>
                     {active(r) && !r.work.contacted && (
                       <small>Contact unconfirmed</small>
@@ -740,6 +740,9 @@ export default function Studio({ page, request, initial, go }) {
                     )}
                   </td>
                   <td data-label={headers[4]}>
+                    {r.work.quote ? money(r.work.quote) : "—"}</td>
+                  <td data-label={headers[5]}>{money(paid(r))}</td>
+                  <td data-label={headers[6]}>
                     {r.work.stage === "cancelled"
                       ? "—"
                       : r.work.accepted
@@ -748,7 +751,7 @@ export default function Studio({ page, request, initial, go }) {
                           ? "Quoted"
                           : "Pending"}
                   </td>
-                  <td data-label={headers[5]}>
+                  <td data-label={headers[7]}>
                     <button onClick={() => open({ job: r })}>
                       Manage <ArrowUpRight size={15} />
                     </button>
@@ -776,7 +779,7 @@ export default function Studio({ page, request, initial, go }) {
       )}
       {item?.review ? <RecordActions r={item.review} {...{open,go,save,error,busy}} close={()=>open(null)}/> : item && (item.profile || item.lead) ? (
         <CustomerCard
-          {...{ item, people, open, request, busy, error, save }}
+          {...{ item, people, open, request, busy, error, save,go }}
           close={() => open(null)}
         />
       ) : (

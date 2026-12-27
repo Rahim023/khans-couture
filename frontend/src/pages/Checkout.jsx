@@ -38,6 +38,9 @@ export default function Checkout() {
     return summary&&address?summary+"\nDelivery address: "+address:summary;
   }, [cart, country, note,address,shop]);
 
+  const attempt=React.useRef(null);
+  const [saved,setSaved]=useState(null);
+  const signed=!!localStorage.getItem("token");
   async function review() {
     if (!cart.length) { setError("Your bag is empty. Add a piece before contacting us."); return false; }
     if (cart.some((item) => !Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1)) {
@@ -50,10 +53,16 @@ export default function Checkout() {
     }
     try {
       await checkBag(cart);
-      return true;
+      if(!signed) return true;
+      const items=cart.map(i=>({productId:String(i.productId||i.id||i._id||""),size:i.size||"",colour:i.colour||i.color||"",price:Number(i.price),quantity:Number(i.quantity)}));
+      const fingerprint=JSON.stringify({items,note,address});
+      if(attempt.current?.fingerprint!==fingerprint)attempt.current={fingerprint,key:crypto.randomUUID()};
+      const {data}=await api.post("/orders/requests",{items,note,address,key:attempt.current.key});
+      setSaved({message,reference:data.orderId});
+      return "Request "+data.orderId+"\n"+message;
     } catch (e) {
       refresh();
-      setError(e.isAxiosError ? "Could not verify stock. Try again." : e.message);
+      setError(e.response?.data?.message || (e.isAxiosError ? "Unable to confirm your request. Check My orders before retrying." : e.message));
       return false;
     }
   }
@@ -87,7 +96,7 @@ export default function Checkout() {
                     <strong>{currencySymbol}{formatMinorUnits(getLineMinorUnits(item.price, item.quantity))}</strong>
                   </article>
                 ))}
-                {!!addresses.length&&<label className="cf-share">Include an address in WhatsApp (optional)<select value={address} onChange={e=>select(e.target.value)}><option value="">Do not share an address</option>{addresses.map((a,i)=><option value={displayAddress(a)} key={i}>{a.label} · {a.street}</option>)}</select>{address&&<span>{address}</span>}</label>}
+                {!!addresses.length&&<label className="cf-share">Delivery address for the request and WhatsApp (optional)<select value={address} onChange={e=>select(e.target.value)}><option value="">Do not share an address</option>{addresses.map((a,i)=><option value={displayAddress(a)} key={i}>{a.label} · {a.street}</option>)}</select>{address&&<span>{address}</span>}</label>}
                 <label htmlFor="order-note" className="kc-note-label">Message to the boutique <span>(optional)</span></label>
                 <textarea id="order-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} rows={4} placeholder="Share any questions or special requests" className="kc-order-note" />
               </div>
@@ -99,7 +108,9 @@ export default function Checkout() {
                 {hasDemo(cart) && <p role="status">Remove demo pieces before ordering.</p>}
                 {issue?<p role="alert">{issue} <button className="cf-link" onClick={refresh}>Retry</button></p>:!hasDemo(cart)&&!ready&&<p role="status">Checking prices and stock…</p>}
                 {soldOut&&<RequestPiece product={soldOut.product} colour={soldOut.item.colour||soldOut.item.color} size={soldOut.item.size} quantity={soldOut.item.quantity}/>}
-                <WhatsAppOrderButton message={message} label="Continue on WhatsApp" onBeforeOpen={review} disabled={hasDemo(cart)||!ready} className="at-btn" />
+                {signed ? <p>Continuing saves a pending request to your account before WhatsApp opens.</p> : <p><Link to="/login" className="cf-link">Sign in</Link> to track your request. Guest messages are sent through WhatsApp only.</p>}
+                {saved?.message===message && <p role="status">Request {saved.reference} saved. <Link className="cf-link" to={"/order-status/"+saved.reference}>Track request</Link></p>}
+                <WhatsAppOrderButton message={saved?.message===message ? "Request "+saved.reference+"\n"+message : message} label="Continue on WhatsApp" onBeforeOpen={review} disabled={hasDemo(cart)||!ready} className="at-btn" />
               </aside>
             </div>
           )}

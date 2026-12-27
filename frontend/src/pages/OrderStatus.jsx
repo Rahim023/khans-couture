@@ -43,6 +43,8 @@ const money = (n) =>
 const ref = (o) => o.orderId || o._id;
 
 function Progress({ order: o }) {
+  if(o.custom)return <p role="status">Custom order · {o.status}{o.promised && " · Promised "+date(o.promised+"T12:00:00")}</p>;
+  if(o.status==="Pending")return <p role="status">Waiting for boutique confirmation. Send your WhatsApp message with this reference.</p>;
   const steps =
     o.status === "Out for Delivery"
       ? [...standard.slice(0, 3), o.status, "Delivered"]
@@ -209,12 +211,18 @@ export default function OrderStatus() {
                     </div>
                   ))}
                   <div className="cf-bar">
-                    <b>Order total</b>
+                    <b>{o.status==="Pending"?"Estimated total":"Order total"}</b>
                     <b>{money(o.totalINR)}</b>
                   </div>
+                  {o.paidPaise!=null && !["Pending","Cancelled"].includes(o.status) && <>
+                    <div className="cf-bar"><span>Received</span><b>{money(o.paidPaise/100)}</b></div>
+                    <div className="cf-bar"><span>Balance</span><b>{money((Math.round(o.totalINR*100)-o.paidPaise)/100)}</b></div>
+                  </>}
+                  {o.customerNote && <p>{o.customerNote}</p>}
+                  {o.cancelledReason && <p>{o.cancelledReason}</p>}
                 </section>
                 <aside className="cf-panel">
-                  <h2>Delivery details</h2>
+                  <h2>Delivery details</h2>{o.deliveryText && <p>{o.deliveryText}</p>}
                   <b>
                     {[a.firstName, a.lastName].filter(Boolean).join(" ") ||
                       o.customer?.name}
@@ -233,7 +241,7 @@ export default function OrderStatus() {
                   </p>
                   <p>{o.customer?.phone}</p>
                   <div className="cf-actions">
-                    {!!o.items.length && (
+                    {!o.custom && !!o.items.length && (
                       <button className="at-btn" onClick={() => open("again")}>
                         Order again
                       </button>
@@ -247,7 +255,7 @@ export default function OrderStatus() {
                         "?"
                       }
                     />
-                    {["Ordered", "Processing", "Cancelled"].includes(
+                    {!o.custom && !o.paidPaise && ["Pending","Ordered", "Processing", "Cancelled"].includes(
                       o.status,
                     ) && (
                       <button
@@ -256,13 +264,13 @@ export default function OrderStatus() {
                           warn("");
                           open(
                             o.status === "Cancelled"
-                              ? "Delete cancelled order"
+                              ? "Hide cancelled order"
                               : "Cancel order",
                           );
                         }}
                       >
                         {o.status === "Cancelled"
-                          ? "Delete cancelled order"
+                          ? "Hide cancelled order"
                           : "Cancel order"}
                       </button>
                     )}
@@ -320,7 +328,7 @@ export default function OrderStatus() {
                         </label>
                       ) : (
                         <p>
-                          This permanently deletes the cancelled order record.
+                          This hides the cancelled order from your account. The boutique retains its records.
                         </p>
                       )}
                       {problem && <p role="alert">{problem}</p>}

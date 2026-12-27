@@ -21,11 +21,11 @@ export const getAdminOverview = async (req, res) => {
       User.countDocuments(),
       CustomOrder.countDocuments(),
       Order.aggregate([
-        { $match: { status: { $ne: "Cancelled" } } },
+        { $match: { status: { $nin: ["Pending","Cancelled"] } } },
         { $group: { _id: null, revenue: { $sum: "$totalINR" } } },
       ]),
     ]);
-    const pendingOrders = await Order.countDocuments({ status: { $in: ["Ordered", "Processing"] } });
+    const pendingOrders = await Order.countDocuments({ status: { $in: ["Pending","Ordered", "Processing"] } });
     res.json({
       orders,
       products,
@@ -132,15 +132,7 @@ export const deleteAdminProduct=async(req,res)=>{
   res.json({success:true});
  }catch{res.status(500).json({message:"Unable to archive product."})}
 };
-export const updateAdminOrder = async (req, res) => {
-  const allowed = ["Ordered", "Processing", "Shipped", "Delivered"];
-  const status = cleanText(req.body.status);
-  if (!allowed.includes(status)) return res.status(400).json({ message: "Invalid order status" });
-  const updates = { status, cancelledAt: undefined, cancelledReason: undefined };
-  const order = await Order.findByIdAndUpdate(req.params.id, updates, { new: true });
-  if (!order) return res.status(404).json({ message: "Order not found" });
-  res.json(order);
-};
+export {manageWebsite as updateAdminOrder} from "../services/websiteOrders.js";
 
 export const updateAdminCustomOrder = async (req, res) => {
   const allowed = ["Pending", "In Progress", "Completed"];
@@ -194,6 +186,7 @@ export const createAdminOrder = async (req, res) => {
     const totalINR = normalizedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const order = await Order.create({
       orderId: await nextOrderId(),
+      source:"Admin",paidPaise:0,
       user: user._id,
       customer: {
         userId: String(user._id),

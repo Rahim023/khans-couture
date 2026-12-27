@@ -100,7 +100,7 @@ export async function profile(db, key) {
   const c = await person(db, key);
   const [sales, jobs, online, notes] = await Promise.all([
     db.query(
-      `SELECT s."invoiceNumber",s.status,s."createdAt" AT TIME ZONE 'UTC' AS "createdAt",
+      `SELECT s.id,s."invoiceNumber",s.status,s."createdAt" AT TIME ZONE 'UTC' AS "createdAt",
  (SELECT json_agg(json_build_object('id',p.id,'method',p.method,'status',p.status,
  'amount',round(p."amountInr"*100),'at',coalesce(p."verifiedAt",p."createdAt") AT TIME ZONE 'UTC') ORDER BY p."createdAt")
  FROM "Payment" p WHERE p."saleId"=s.id AND p.status IN ('verified','refunded')) AS payments,
@@ -110,7 +110,7 @@ export async function profile(db, key) {
       [c.id || null],
     ),
     db.query(
-      `SELECT reference,kind,details->>'Garment' AS garment,work->>'stage' AS stage,
+      `SELECT id,reference,kind,details->>'Garment' AS garment,work->>'stage' AS stage,
  work->>'measurements' AS measurements,work->'quote' AS quote,work->'accepted' AS accepted,
  (SELECT json_agg(json_build_object('amount',p->'amount','method',p->>'method','at',p->>'at')) FROM jsonb_array_elements(work->'payments') p) AS payments,
  (SELECT COALESCE(sum((p->>'amount')::bigint),0) FROM jsonb_array_elements(work->'payments') p) AS paid,
@@ -120,7 +120,7 @@ export async function profile(db, key) {
     ),
     c.source === "Website"
       ? Order.find({ user: c.key })
-          .select("orderId totalINR status createdAt -_id")
+          .select("orderId totalINR paidPaise payments.amount payments.at payments.method status createdAt -_id")
           .sort({ createdAt: -1 })
           .lean()
       : [],

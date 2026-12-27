@@ -1,3 +1,4 @@
+import { linkedTailoring } from "../services/websiteOrders.js";
 import Order from "../models/orders.js";
 import User from "../models/User.js";
 import { nextOrderId } from "../services/idService.js";
@@ -11,7 +12,9 @@ const normaliseText = (value) => String(value ?? "").trim();
 const buildCustomer = (user, supplied = {}) => ({
   userId: String(user?._id || supplied.userId || ""),
   customerId: String(user?.customerId || supplied.customerId || ""),
-  name: normaliseText(supplied.name || supplied.fullName || user?.username || "Customer"),
+  name: normaliseText(
+    supplied.name || supplied.fullName || user?.username || "Customer",
+  ),
   email: normaliseText(supplied.email || user?.email || "").toLowerCase(),
   phone: normaliseText(supplied.phone || user?.phone || ""),
   username: normaliseText(supplied.username || user?.username || ""),
@@ -20,7 +23,9 @@ const buildCustomer = (user, supplied = {}) => ({
 const buildShippingAddress = (supplied = {}) => ({
   firstName: normaliseText(supplied.firstName || supplied.first_name || ""),
   lastName: normaliseText(supplied.lastName || supplied.last_name || ""),
-  addressLine1: normaliseText(supplied.addressLine1 || supplied.address || supplied.address1 || ""),
+  addressLine1: normaliseText(
+    supplied.addressLine1 || supplied.address || supplied.address1 || "",
+  ),
   addressLine2: normaliseText(supplied.addressLine2 || supplied.address2 || ""),
   city: normaliseText(supplied.city || ""),
   state: normaliseText(supplied.state || ""),
@@ -49,18 +54,31 @@ export const createOrder = async (req, res) => {
     const { items, totalINR, customer, shippingAddress } = req.body;
 
     if (!Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ message: "Order must contain at least one item." });
+      return res
+        .status(400)
+        .json({ message: "Order must contain at least one item." });
     }
 
     const orderCustomer = buildCustomer(user, customer || {});
     const orderShippingAddress = buildShippingAddress(shippingAddress || {});
 
     if (!orderCustomer.name || !orderCustomer.email || !orderCustomer.phone) {
-      return res.status(400).json({ message: "Customer name, email, and phone are required." });
+      return res
+        .status(400)
+        .json({ message: "Customer name, email, and phone are required." });
     }
 
-    if (!orderShippingAddress.firstName || !orderShippingAddress.lastName || !orderShippingAddress.addressLine1 || !orderShippingAddress.city || !orderShippingAddress.postalCode || !orderShippingAddress.country) {
-      return res.status(400).json({ message: "Complete shipping address is required." });
+    if (
+      !orderShippingAddress.firstName ||
+      !orderShippingAddress.lastName ||
+      !orderShippingAddress.addressLine1 ||
+      !orderShippingAddress.city ||
+      !orderShippingAddress.postalCode ||
+      !orderShippingAddress.country
+    ) {
+      return res
+        .status(400)
+        .json({ message: "Complete shipping address is required." });
     }
 
     const order = await Order.create({
@@ -70,12 +88,12 @@ export const createOrder = async (req, res) => {
       shippingAddress: orderShippingAddress,
       items,
       totalINR: Number(totalINR || 0),
-      status: "Ordered"
+      status: "Ordered",
     });
 
     if (user && user.email) {
       sendOrderEmails(order, user).catch((err) =>
-        console.error("Order email error:", err)
+        console.error("Order email error:", err),
       );
     }
 
@@ -87,8 +105,17 @@ export const createOrder = async (req, res) => {
 
 export const getMyOrders = async (req, res) => {
   try {
-    const orders = await Order.find({ user: req.user.id }).sort({ createdAt: -1 });
-    res.json(orders);
+    const [orders, jobs] = await Promise.all([
+      Order.find({ user: req.user.id, hiddenByCustomer: { $ne: true } })
+        .select("-checkoutKey -fingerprint -payments.actor")
+        .lean(),
+      linkedTailoring(req.user.id),
+    ]);
+    res.json(
+      [...orders, ...jobs].sort(
+        (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
+      ),
+    );
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -96,7 +123,9 @@ export const getMyOrders = async (req, res) => {
 
 export const getAllOrders = async (req, res) => {
   try {
-    const orders = await Order.find().populate("user", "username email phone").sort({ createdAt: -1 });
+    const orders = await Order.find()
+      .populate("user", "username email phone")
+      .sort({ createdAt: -1 });
     res.json(orders);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -109,8 +138,9 @@ export const getOrder = async (req, res) => {
 
     const order = await Order.findOne({
       _id: req.params.id,
-      user: userId
-    });
+      user: userId,
+      hiddenByCustomer: { $ne: true },
+    }).select("-checkoutKey -fingerprint -payments.actor");
 
     if (!order) return res.status(404).json({ message: "Order not found" });
 
@@ -123,20 +153,37 @@ export const getOrder = async (req, res) => {
 export const cancelOrder = async (req, res) => {
   try {
     const userId = req.user.id;
-    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 300) : "";
-    if (!reason) return res.status(400).json({message:"Please enter a cancellation reason."});
+    const reason =
+      typeof req.body?.reason === "string"
+        ? req.body.reason.trim().slice(0, 300)
+        : "";
+    if (!reason)
+      return res
+        .status(400)
+        .json({ message: "Please enter a cancellation reason." });
 
     const updated = await Order.findOneAndUpdate(
-      { _id: req.params.id, user: userId, status: {$in:["Ordered","Processing"]} },
       {
-        status: "Cancelled",
-        cancelledReason: reason,
-        cancelledAt: new Date()
+        _id: req.params.id,
+        user: userId,
+        status: { $in: ["Pending", "Ordered", "Processing"] },
+        $or: [{ paidPaise: 0 }, { paidPaise: { $exists: false } }],
       },
-      { new: true }
-    );
+      {
+        $inc: { revision: 1 },
+        $set: {
+          status: "Cancelled",
+          cancelledReason: reason,
+          cancelledAt: new Date(),
+        },
+      },
+      { new: true },
+    ).select("-checkoutKey -fingerprint -payments.actor");
 
-    if (!updated) return res.status(409).json({message:"This order can no longer be cancelled."});
+    if (!updated)
+      return res
+        .status(409)
+        .json({ message: "This order can no longer be cancelled." });
     res.json(updated);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -147,13 +194,19 @@ export const deleteOrder = async (req, res) => {
   try {
     const userId = req.user.id;
 
-    const removed = await Order.findOneAndDelete({
-      status:"Cancelled",
-      _id: req.params.id,
-      user: userId
-    });
+    const removed = await Order.findOneAndUpdate(
+      {
+        status: "Cancelled",
+        _id: req.params.id,
+        user: userId,
+      },
+      { $set: { hiddenByCustomer: true } },
+    );
 
-    if(!removed)return res.status(409).json({message:"Only cancelled orders can be deleted."});
+    if (!removed)
+      return res
+        .status(409)
+        .json({ message: "Only cancelled orders can be deleted." });
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ message: err.message });
