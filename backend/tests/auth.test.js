@@ -35,6 +35,11 @@ test("signup and login work without OTP while protecting admin access", async (t
   };
   t.mock.method(dns, "resolveMx", async () => [{ exchange: "mail.example.test" }]);
   const find = t.mock.method(User, "findOne", async () => null);
+  t.mock.method(User, "find", (filter) => ({
+    select: () => ({
+      lean: async () => [].filter(u => String(u._id) !== String(filter._id?.$ne)),
+    }),
+  }));
   t.mock.method(Sequence, "findByIdAndUpdate", async () => ({ value: 1 }));
   const save = t.mock.method(User.prototype, "save", async function () { return this; });
 

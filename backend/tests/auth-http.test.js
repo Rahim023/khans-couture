@@ -22,6 +22,11 @@ test("HTTP signup, customer login and admin authorization", async (t) => {
 
   const users = new Map();
   t.mock.method(dns, "resolveMx", async () => [{ exchange: "mail.example.test" }]);
+  t.mock.method(User, "find", (filter) => ({
+    select: () => ({
+      lean: async () => [...users.values()].filter(u => String(u._id) !== String(filter._id?.$ne)),
+    }),
+  }));
   t.mock.method(Sequence, "findByIdAndUpdate", async () => ({ value: users.size + 1 }));
   t.mock.method(User, "findOne", async ({ email }) => users.get(email) || null);
   t.mock.method(User, "findById", (id) => ({
@@ -37,7 +42,7 @@ test("HTTP signup, customer login and admin authorization", async (t) => {
     username: "Admin",
     email: "admin@example.test",
     password: "AdminPassword123",
-    phone: "1234567890",
+    phone: "2025550101",
     postalCode: "12345",
     country: "USA",
     role: "admin",
@@ -48,7 +53,7 @@ test("HTTP signup, customer login and admin authorization", async (t) => {
     username: "Pending customer",
     email: "pending@example.test",
     password: "CustomerPassword123",
-    phone: "1234567890",
+    phone: "2025550102",
     postalCode: "12345",
     country: "USA",
     role: "customer",
@@ -59,7 +64,7 @@ test("HTTP signup, customer login and admin authorization", async (t) => {
     username: "Allowlisted admin",
     email: "reserved@example.test",
     password: "AdminPassword123",
-    phone: "1234567890",
+    phone: "2025550103",
     postalCode: "12345",
     country: "USA",
     role: "customer",
@@ -89,7 +94,7 @@ test("HTTP signup, customer login and admin authorization", async (t) => {
     username: "Customer",
     email: " Customer@example.test ",
     password: "CustomerPassword123",
-    phone: "1234567890",
+    phone: "4165550104",
     postalCode: "12345",
     country: "USA",
   };
@@ -98,6 +103,11 @@ test("HTTP signup, customer login and admin authorization", async (t) => {
   assert.equal(signupResponse.status, 201);
   assert.equal(signup.email, "customer@example.test");
   assert.equal(signup.requiresVerification, true);
+  const collision = await post("/auth/register", {
+    ...signupData, email: "different@example.test", phone: "+1 (416) 555-0104",
+  });
+  assert.equal(collision.status, 409);
+  assert.equal(users.has("different@example.test"), false);
   assert.notEqual(users.get(signup.email).password, signupData.password);
   assert.equal((await accessAdmin("")).status, 401);
   users.get(signup.email).emailVerified = true;
