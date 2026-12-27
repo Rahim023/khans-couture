@@ -13,6 +13,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 import Product from "./models/Products.js";
+import reviews from "./routes/reviews.js";
 import authRoutes from "./routes/authRoutes.js";
 import cartRoutes from "./routes/cartRoutes.js";
 import wishlistRoutes from "./routes/wishlistRoutes.js";
@@ -62,6 +63,7 @@ app.use("/api/auth", rateLimit({
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 app.use("/api/auth", authRoutes);
+app.use("/api/reviews", reviews);
 app.use("/api/shop", shopRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/wishlist", wishlistRoutes); 

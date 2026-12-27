@@ -1,3 +1,4 @@
+import { Score } from "../reviews/Reviews";
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Heart, ImageOff } from "lucide-react";
@@ -21,7 +22,7 @@ const filters = {
     p.collections?.includes("bridals") ||
     /wedding|bridal/i.test([p.occasion, p.category].join(" ")),
 };
-function Piece({ product }) {
+function Piece({ product,ratings }) {
   const { currency, convertPrice } = useCurrency();
   const { wishlist, addToWishlist, removeFromWishlist } = useWishlist();
   const [broken, setBroken] = useState(false);
@@ -61,6 +62,7 @@ function Piece({ product }) {
           )}
         </div>
         <h3>{product.isDemo && "Demo · "}{product.title || product.name}</h3>
+        <Score stats={ratings?.get(String(id))}/>
         {product.price != null
           ? new Intl.NumberFormat("en-IN", {
               style: "currency",
@@ -107,7 +109,7 @@ export function useCatalogue() {
   }, [version]);
   return { items, failed, retry: () => refresh((v) => v + 1) };
 }
-export default function Featured({ items, failed, retry }) {
+export default function Featured({ items, failed, retry, ratings }) {
   const [active, setActive] = useState("New arrivals");
   const rail = useRef(null);
   const rows = items?.filter(filters[active]).slice(0, 4);
@@ -131,7 +133,7 @@ export default function Featured({ items, failed, retry }) {
       {rows?.length ? (
         <div ref={rail} className="kc-rail">
           {rows.map((p) => (
-            <Piece product={p} key={p._id} />
+            <Piece ratings={ratings} product={p} key={p._id} />
           ))}
         </div>
       ) : (

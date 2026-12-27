@@ -203,6 +203,7 @@ export default function OrderStatus() {
                       <Photo src={i.img} alt={i.title} />
                       <div>
                         {i.title || i.productId}
+                        {o.status==="Delivered" && <div><Link className="cf-link" to={o.custom||!i.productId?"/account#reviews":"/product/"+encodeURIComponent(i.productId)+"#reviews"}>Write a review</Link></div>}
                         <p>
                           {[i.size, i.colour, "Qty " + i.quantity]
                             .filter(Boolean)

@@ -1,0 +1,456 @@
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  Star,
+  BadgeCheck,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  PenLine,
+} from "lucide-react";
+import { api } from "../services/api";
+import PeekRating from "./PeekRating";
+import "./reviews.css";
+
+const labels = ["Poor", "Fair", "Good", "Great", "Superb"];
+const nice = (s) => s[0].toUpperCase() + s.slice(1);
+const message = (e) =>
+  e.response?.data?.message || "Could not save. Refresh and try again.";
+export function useRatings() {
+  const [ratings, set] = useState(null);
+  useEffect(() => {
+    const c = new AbortController();
+    function read() {
+      api
+        .get("/reviews/summary", { signal: c.signal })
+        .then(({ data }) => {
+          const stats = new Map(data.map((row) => [row._id, row]));
+          stats.verified = data.reduce((n, r) => n + r.verified, 0);
+          stats.all = data.reduce(
+            (a, r) => ({ count: a.count + r.count, sum: a.sum + r.sum }),
+            { count: 0, sum: 0 },
+          );
+          set(stats);
+        })
+        .catch(() => {});
+    }
+    read();
+    window.addEventListener("kc-reviews", read);
+    return () => {
+      c.abort();
+      window.removeEventListener("kc-reviews", read);
+    };
+  }, []);
+  return ratings;
+}
+export function Score({ stats }) {
+  return stats?.count ? (
+    <span className="kr-score">
+      <Star size={15} fill="currentColor" />{" "}
+      {(stats.sum / stats.count).toFixed(1)} <span>({stats.count})</span>
+    </span>
+  ) : null;
+}
+function Editor({ row, productId, done, close }) {
+  const [rating, rate] = useState(row?.rating || 0),
+    [body, write] = useState(row?.body || ""),
+    [busy, wait] = useState(false),
+    [error, fail] = useState("");
+  async function submit(e) {
+    e.preventDefault();
+    if (!rating || !body.trim())
+      return fail("Select a rating and add a few words.");
+    wait(true);
+    try {
+      await api.post("/reviews", {
+        rating,
+        body,
+        productId: row?.productId ?? productId,
+        id: row?._id,
+        revision: row?.revision,
+      });
+      done("Thank you. Your review is awaiting approval.");
+    } catch (e) {
+      fail(message(e));
+      wait(false);
+    }
+  }
+  return (
+    <form className="kr-editor" onSubmit={submit}>
+      <strong>
+        {row
+          ? "Edit your review of " + row.title
+          : productId
+            ? "How was this piece?"
+            : "How was your boutique experience?"}
+      </strong>
+      <div className="kr-rate">
+        <PeekRating
+          value={rating}
+          onChange={rate}
+          labels={labels}
+          activeColor="#b47c2d"
+          idleColor="#ddd2bf"
+          tipColor="#511927"
+          size={32}
+          lift={7}
+          magnify={1.15}
+          popScale={1.3}
+          disabled={busy}
+        />
+        <span aria-live="polite">{labels[rating - 1]}</span>
+      </div>
+      <label>
+        Your review
+        <textarea
+          rows="4"
+          required
+          maxLength={1200}
+          value={body}
+          onChange={(e) => write(e.target.value)}
+          placeholder="Tell us about the fabric, fit or service…"
+        />
+      </label>
+      <p>
+        Published without your name after approval. Leave out private details.{" "}
+        {body.length}/1200
+      </p>
+      {row && (
+        <p>Edits require reapproval and clear any previous boutique reply.</p>
+      )}
+      {error && (
+        <p role="alert">
+          {error} <Link to="/account#reviews">My reviews</Link>
+        </p>
+      )}
+      <div className="kr-actions">
+        <button className="kr-main" disabled={busy}>
+          {busy ? "Sending…" : "Submit for approval"}
+        </button>
+        <button type="button" disabled={busy} onClick={close}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+function Manage({ row, admin, done, edit }) {
+  const [reply, set] = useState(row.reply || ""),
+    [busy, wait] = useState(false),
+    [error, fail] = useState(""),
+    [deleting, ask] = useState(false);
+  async function update(status) {
+    wait(true);
+    try {
+      if (admin)
+        await api.patch("/reviews/admin/" + row._id, {
+          reply,
+          status,
+          revision: row.revision,
+        });
+      else await api.delete("/reviews/" + row._id);
+      done(admin ? "Review updated." : "Review removed.");
+    } catch (e) {
+      fail(message(e));
+      wait(false);
+    }
+  }
+  return (
+    <>
+      {admin && (
+        <label>
+          Boutique reply
+          <textarea
+            rows="2"
+            maxLength={600}
+            value={reply}
+            onChange={(e) => set(e.target.value)}
+            placeholder="Optional public response"
+          />
+        </label>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <div className="kr-actions">
+        {admin ? (
+          <>
+            <button
+              className="kr-main"
+              disabled={busy}
+              onClick={() => update("published")}
+            >
+              {row.status === "published" ? "Save reply" : "Publish"}
+            </button>
+            {row.status !== "hidden" && (
+              <button disabled={busy} onClick={() => update("hidden")}>
+                Hide
+              </button>
+            )}
+          </>
+        ) : deleting ? (
+          <>
+            <span>Remove permanently?</span>
+            <button disabled={busy} onClick={() => update()}>
+              Confirm removal
+            </button>
+            <button onClick={() => ask(false)}>Cancel</button>
+          </>
+        ) : (
+          <>
+            <button onClick={edit}>Edit</button>
+            <button onClick={() => ask(true)}>Remove</button>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+export default function Reviews({
+  mine = false,
+  admin = false,
+  productId = "",
+  stats,
+  orders = [],
+}) {
+  useEffect(() => {
+    if (window.location.hash === "#reviews")
+      document.getElementById("reviews")?.scrollIntoView();
+  }, []);
+  const [status, filter] = useState("pending"),
+    [page, move] = useState(1),
+    [version, reload] = useState(0),
+    [data, set] = useState(null),
+    [error, fail] = useState(false),
+    [note, notify] = useState(""),
+    [editor, open] = useState(null);
+  const signed = !!localStorage.getItem("token");
+  let staff;
+  try {
+    staff = JSON.parse(localStorage.getItem("user") || "null");
+  } catch {}
+  const canWrite = !admin && !staff?.isAdmin && staff?.role !== "admin";
+  const products = new Map();
+  if (mine)
+    for (const o of orders)
+      if (!o.custom && o.status === "Delivered")
+        for (const i of o.items || [])
+          if (i.productId) products.set(i.productId, i.title);
+  useEffect(() => {
+    const c = new AbortController();
+    set(null);
+    fail(false);
+    api
+      .get(admin ? "/reviews/admin" : mine ? "/reviews/mine" : "/reviews", {
+        params: {
+          page,
+          status: admin ? status : undefined,
+          productId: productId || undefined,
+        },
+        signal: c.signal,
+      })
+      .then(({ data: r }) => {
+        if (!c.signal.aborted) {
+          if (page > 1 && page > r.pages) move(Math.max(1, r.pages));
+          else set(r);
+        }
+      })
+      .catch(() => {
+        if (!c.signal.aborted) fail(true);
+      });
+    return () => c.abort();
+  }, [admin, mine, productId, status, page, version]);
+  function done(msg) {
+    notify(msg);
+    open(null);
+    reload((v) => v + 1);
+    window.dispatchEvent(new Event("kc-reviews"));
+  }
+  function begin(id) {
+    const row = mine ? data?.items.find((x) => x.productId === id) : null;
+    notify("");
+    open({ id, row });
+  }
+  return (
+    <section
+      className={"kr " + (admin ? "kr-admin" : mine ? "kr-mine" : "kr-public")}
+      id="reviews"
+    >
+      <div className="kr-head">
+        <div>
+          <small>
+            {admin
+              ? "Moderation"
+              : mine
+                ? "Your feedback"
+                : productId
+                  ? "The finer details"
+                  : "Khan’s Couture"}
+          </small>
+          <h2>
+            {mine
+              ? "My reviews"
+              : admin
+                ? "Customer reviews"
+                : productId
+                  ? "Piece reviews"
+                  : "Customer stories"}{" "}
+            <Score stats={stats} />
+          </h2>
+        </div>
+        {admin ? (
+          <button
+            aria-label="Refresh reviews"
+            onClick={() => reload((v) => v + 1)}
+          >
+            <RefreshCw size={17} />
+          </button>
+        ) : (
+          canWrite &&
+          !editor &&
+          (signed ? (
+            <button className="kr-main" onClick={() => begin(productId)}>
+              <PenLine size={15} />{" "}
+              {mine ? "Review the boutique" : "Write a review"}
+            </button>
+          ) : (
+            <Link to="/login">Sign in to review</Link>
+          ))
+        )}
+      </div>
+      {mine && canWrite && products.size > 0 && (
+        <label>
+          Review a delivered piece
+          <select
+            value={editor?.id || ""}
+            onChange={(e) =>
+              e.target.value ? begin(e.target.value) : open(null)
+            }
+          >
+            <option value="">Choose a piece</option>
+            {[...products].map(([id, title]) => (
+              <option key={id} value={id}>
+                {title || id}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {admin && (
+        <div className="kr-actions">
+          {["pending", "published", "hidden"].map((s) => (
+            <button
+              key={s}
+              aria-pressed={s === status}
+              onClick={() => {
+                filter(s);
+                move(1);
+                notify("");
+              }}
+            >
+              {nice(s)}
+            </button>
+          ))}
+        </div>
+      )}
+      {editor && (
+        <Editor
+          key={editor.id}
+          row={editor.row}
+          productId={editor.id}
+          done={done}
+          close={() => open(null)}
+        />
+      )}
+      {note && (
+        <p role="status">
+          {note}{" "}
+          {!admin && !mine && <Link to="/account#reviews">My reviews</Link>}
+        </p>
+      )}
+      {error ? (
+        <p role="alert">
+          Unable to load reviews.{" "}
+          <button onClick={() => reload((v) => v + 1)}>Try again</button>
+        </p>
+      ) : !data ? (
+        <p role="status">Loading reviews…</p>
+      ) : !data.total ? (
+        <p>
+          {admin
+            ? "No " + status + " reviews."
+            : mine
+              ? "Your submitted reviews will appear here."
+              : "No published reviews yet."}
+        </p>
+      ) : (
+        <div className="kr-grid">
+          {data.items.map((r) => (
+            <article key={r._id + "-" + r.revision}>
+              <div className="kr-meta">
+                <span className="kr-stars" aria-label={r.rating + " out of 5"}>
+                  {labels.map((s, i) => (
+                    <Star
+                      key={s}
+                      size={16}
+                      fill={i < r.rating ? "currentColor" : "none"}
+                    />
+                  ))}
+                </span>
+                {r.verified && (
+                  <span>
+                    <BadgeCheck size={15} /> Verified order
+                  </span>
+                )}
+                {(mine || admin) && <b>{nice(r.status)}</b>}
+              </div>
+              <h3>{r.title}</h3>
+              <time>
+                {new Date(r.createdAt).toLocaleDateString("en-GB", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </time>
+              <p className="kr-text">{r.body}</p>
+              {r.reply && !admin && (
+                <blockquote>
+                  <strong>Khan’s Couture</strong>
+                  <p className="kr-text">{r.reply}</p>
+                </blockquote>
+              )}
+              {(mine || admin) && (
+                <Manage
+                  row={r}
+                  admin={admin}
+                  done={done}
+                  edit={() => {
+                    open({ id: r.productId, row: r });
+                    document.getElementById("reviews")?.scrollIntoView();
+                  }}
+                />
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+      {data?.pages > 1 && (
+        <div className="kr-actions">
+          <button
+            disabled={page === 1}
+            aria-label="Previous reviews"
+            onClick={() => move(page - 1)}
+          >
+            <ChevronLeft size={16} />
+          </button>
+          {page} / {data.pages}
+          <button
+            disabled={page >= data.pages}
+            aria-label="Next reviews"
+            onClick={() => move(page + 1)}
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

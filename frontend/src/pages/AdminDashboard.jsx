@@ -1,3 +1,5 @@
+import Reviews from "../reviews/Reviews";
+import { Star as ReviewIcon } from "lucide-react";
 import OrderDesk from "../studio/OrderDesk";
 import PopupModal from "../components/PopupModal";
 import Studio from "../studio/Studio";
@@ -143,7 +145,7 @@ export default function AdminDashboard() {
         : new URLSearchParams(query).get("tab");
   const tab = [
     "products",
-    "upload","settings","business",
+    "upload","settings","business","reviews",
     "inventory", "pos", "sales",
     "users",
     "custom",
@@ -481,6 +483,7 @@ export default function AdminDashboard() {
     ["upload", "Bulk upload", CloudUpload],
     ["inventory", "Inventory", Store],
     ["users", "Customers", Users],
+    ["reviews","Reviews",ReviewIcon],
     ["settings","Product settings",Settings2],
     ["business","Business settings",Settings2],
     ["announcement", "Announcement", Megaphone],
@@ -552,7 +555,7 @@ export default function AdminDashboard() {
         <nav aria-label="Administration" className={menu ? "ko-open" : ""}>
           {nav.map(([key, label, Icon], i) => (
             <React.Fragment key={key}>
-              {[0, 5, 9].includes(i) && (
+              {[0, 5, 10].includes(i) && (
                 <small>
                   {i === 0 ? "Business" : i === 5 ? "Management" : "Tools"}
                 </small>
@@ -917,6 +920,7 @@ export default function AdminDashboard() {
                   </section>
                 </div>
               )}
+              {tab==="reviews" && <Reviews admin/>}
               {tab==="orders" && <OrderDesk onOrders={setOrders} request={authFetch} initial={jump} postgres={inventoryMode==="postgres"} onSaved={refreshCatalogue}/>}
               {tab === "custom" && (
                 <section>

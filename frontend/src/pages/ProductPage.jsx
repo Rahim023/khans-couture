@@ -1,3 +1,4 @@
+import Reviews, { Score, useRatings } from "../reviews/Reviews";
 import { useStockRefresh } from "../storefront/useStockRefresh";
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -17,6 +18,7 @@ import { useWishlist } from "./WishlistContext";
 import "../storefront/product.css";
 
 export default function ProductPage({ signature = false }) {
+  const ratings=useRatings();
   const { id, slug } = useParams();
   const [product, setProduct] = useState(null);
   const [loadError, setLoadError] = useState("");
@@ -181,6 +183,7 @@ export default function ProductPage({ signature = false }) {
         <section className="kc-product-info">
           <p className="at-tag">{product.isDemo ? "Demo piece" : signature ? "Signature collection" : product.category || "Khan's Couture"}</p>
           <h1>{product.title}</h1>
+          {!product.isDemo && <a href="#reviews" className="at-under">{ratings?.has(String(productId))?<Score stats={ratings.get(String(productId))}/>:"Review this piece"}</a>}
           <p className="kc-product-price">{product.priceFrom && "Starting from "}{currencySymbol}{convertPrice(product.price)}</p>
           <p aria-live="polite" className={`kc-product-stock ${available ? "" : "unavailable"}`}>{available ? (sizeRequired && !size ? "Choose a size" : stock + " available") : "Out of stock"}</p>
           {import.meta.env.DEV && product.inventoryMode === "setup" && <p role="alert">Setup mode uses MongoDB stock. Restart the API in postgres mode to use showroom balances.</p>}
@@ -208,6 +211,7 @@ export default function ProductPage({ signature = false }) {
         </section>
       </div>
     </main>
+    {!product.isDemo && productId && <Reviews key={productId} productId={String(productId)} stats={ratings?.get(String(productId))}/>}
     <PopupModal isOpen={!!popup} title={popup?.title} message={popup?.message} redirectTo={popup?.redirectTo} actionLabel={popup?.actionLabel} tone={popup?.title?.startsWith("Unable") ? "warning" : "success"} closeModal={() => setPopup(null)} />
     <LoginGuard isOpen={cartLogin || wishlistLogin} onClose={() => { setCartLogin(false); setWishlistLogin(false); }} />
     <Foot />

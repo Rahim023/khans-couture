@@ -1,3 +1,4 @@
+import Reviews from "../reviews/Reviews";
 import Footer from "../components/Footer";
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -76,6 +77,7 @@ export default function Account() {
         <nav aria-label="Account shortcuts" className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Link to="/my-atelier" className="flex items-center gap-3 rounded-2xl border border-[#e5dac8] bg-white p-4 text-[#470707]"><ClipboardList size={20} /> My enquiries <ArrowRight size={16} className="ml-auto" /></Link>
           <Link to="/orders" className="flex items-center gap-3 rounded-2xl border border-[#e5dac8] bg-white p-4 text-[#470707]"><Package size={20} /> My orders <ArrowRight size={16} className="ml-auto" /></Link>
+          {!user.isAdmin&&user.role!=="admin"&&<a href="#reviews" className="flex items-center gap-3 rounded-2xl border border-[#e5dac8] bg-white p-4 text-[#470707]">My reviews <ArrowRight size={16} className="ml-auto" /></a>}
           <Link to="/wishlist" className="flex items-center gap-3 rounded-2xl border border-[#e5dac8] bg-white p-4 text-[#470707]"><Heart size={20} /> Wishlist <ArrowRight size={16} className="ml-auto" /></Link>
           <Link to="/cart" className="flex items-center gap-3 rounded-2xl border border-[#e5dac8] bg-white p-4 text-[#470707]"><ShoppingBag size={20} /> Shopping bag <ArrowRight size={16} className="ml-auto" /></Link>
           {(user.isAdmin || user.role === "admin") && <Link to="/admin" className="flex items-center gap-3 rounded-2xl border border-[#e5dac8] bg-white p-4 text-[#470707]"><ShieldCheck size={20} /> Admin dashboard <ArrowRight size={16} className="ml-auto" /></Link>}
@@ -116,6 +118,7 @@ export default function Account() {
           </section>
         </div>
         </div>
+        {!user.isAdmin&&user.role!=="admin"&&<Reviews mine orders={orders}/>}
       </main>
       <Footer />
     </>

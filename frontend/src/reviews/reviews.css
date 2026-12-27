@@ -1,0 +1,229 @@
+.kr {
+  width: 100%;
+  min-width: 0;
+  scroll-margin-top: 160px;
+  color: #491522;
+  font:
+    400 14px/1.55 Manrope,
+    Arial,
+    sans-serif;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.kr.kr-public,
+.kr.kr-mine {
+  width: min(92%, 1190px);
+  margin: 42px auto;
+  padding: clamp(20px, 3vw, 42px);
+  background: linear-gradient(120deg, #fbf6ec, #fffefa);
+  border: 1px solid #e9ddc7;
+  border-radius: 18px;
+}
+.kr-head,
+.kr-actions,
+.kr-rate,
+.kr-meta,
+.kr-meta span,
+.kr-score,
+.kr button:not(.peek-rating__star) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.kr-head,
+.kr-actions,
+.kr-rate,
+.kr-meta {
+  flex-wrap: wrap;
+}
+.kr-head {
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.kr .kr-head small {
+  letter-spacing: 0.17em;
+  color: #846132;
+  text-transform: uppercase;
+  font-size: 10px;
+  font-weight: 700;
+}
+.kr .kr-head h2,
+.kr .kr-grid h3 {
+  font:
+    600 clamp(30px, 3vw, 42px)/1.15 "Cormorant Garamond",
+    Georgia,
+    serif;
+  letter-spacing: -0.02em;
+  text-align: left;
+  color: #511927;
+  margin: 5px 0;
+}
+.kr .kr-grid h3 {
+  font-size: 24px;
+  margin: 16px 0 0;
+}
+.kr-score {
+  display: inline-flex;
+  gap: 5px;
+  font:
+    600 13px Manrope,
+    Arial,
+    sans-serif;
+  vertical-align: middle;
+  margin: 5px 0;
+  color: #81582b;
+}
+.kr-score svg,
+.kr-stars {
+  color: #ae7729;
+}
+.kr .kr-actions {
+  margin: 14px 0 0;
+}
+.kr button:not(.peek-rating__star) {
+  background: #fffcf7;
+  color: #551927;
+  border: 1px solid #dfd1b9;
+  min-height: 40px;
+  padding: 9px 15px;
+  border-radius: 8px;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+.kr button:is(.kr-main, [aria-pressed="true"]):not(.peek-rating__star) {
+  background: #551927;
+  color: #fff9eb;
+  border-color: #551927;
+}
+.kr a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-weight: 600;
+}
+.kr button:disabled {
+  opacity: 0.55;
+}
+.kr .kr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+  margin-top: 20px;
+  align-items: start;
+}
+.kr .kr-grid article,
+.kr-editor {
+  border: 1px solid #eadfce;
+  background: white;
+  border-radius: 14px;
+  text-align: left;
+  padding: clamp(16px, 2vw, 26px);
+  min-width: 0;
+}
+.kr .kr-meta span {
+  gap: 4px;
+}
+.kr-meta,
+.kr time,
+.kr .kr-editor p {
+  font:
+    500 12px/1.6 Manrope,
+    Arial,
+    sans-serif;
+  color: #705e50;
+}
+.kr .kr-meta span:nth-child(2) {
+  color: #345d43;
+}
+.kr .kr-grid p.kr-text {
+  white-space: pre-wrap;
+  text-align: left;
+  color: #42332e;
+  font:
+    400 15px/1.7 Manrope,
+    Arial,
+    sans-serif;
+  margin: 12px 0 0;
+}
+.kr blockquote {
+  margin-top: 14px;
+  border-left: 2px solid #b89256;
+  padding: 8px 15px;
+  background: #fcf8f1;
+}
+.kr .kr-editor {
+  margin: 14px 0 22px;
+  max-width: 660px;
+}
+.kr .kr-rate {
+  align-items: end;
+  gap: 14px;
+}
+.kr-rate > span {
+  padding-bottom: 8px;
+}
+.kr label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 14px;
+}
+.kr textarea,
+.kr select {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  max-width: 580px;
+  background: #fffdfa;
+  border: 1px solid #d7c9b4;
+  border-radius: 8px;
+  padding: 12px;
+  font:
+    400 16px/1.4 Manrope,
+    Arial,
+    sans-serif;
+  resize: vertical;
+  color: #351321;
+}
+.kr :is(textarea, select, button):focus-visible {
+  outline: 2px solid #9a6d36;
+  outline-offset: 3px;
+}
+.kr p[role] {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #f2ecdf;
+}
+.kr p[role="alert"] {
+  color: #8e1d26;
+}
+.kr .peek-rating__star {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  width: calc(var(--pr-size) + var(--pr-gap));
+  height: calc(var(--pr-size) + 8px);
+  display: grid;
+  place-items: center;
+}
+@media (max-width: 450px) {
+  .kr.kr-public,
+  .kr.kr-mine {
+    padding: 15px;
+  }
+  .kr .kr-editor {
+    padding: 12px;
+  }
+  .kr .kr-grid {
+    gap: 12px;
+  }
+  .kr .kr-rate {
+    gap: 4px;
+  }
+  .kr .kr-meta {
+    gap: 6px;
+  }
+}

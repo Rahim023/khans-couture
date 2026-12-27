@@ -1,3 +1,4 @@
+import { Score, useRatings } from "../reviews/Reviews";
 import RequestPiece from "../components/RequestPiece";
 import { useStockRefresh } from "../storefront/useStockRefresh";
 import React, { useEffect, useState, useRef, useLayoutEffect } from "react";
@@ -422,6 +423,7 @@ function Filter({ rows, q, apply, close }) {
   );
 }
 export default function Shop({ collection = "all" }) {
+  const ratings=useRatings();
   return <Catalogue key={collection} collection={collection} />;
 }
 function Catalogue({ collection }) {
@@ -669,6 +671,7 @@ function Catalogue({ collection }) {
                     {p.isDemo && "Demo · "}
                     {p.title}
                   </h3>
+                  <Score stats={ratings?.get(String(p._id))}/>
                   {format(p)}
                   {!available(p) && <small>Out of stock</small>}
                 </button>

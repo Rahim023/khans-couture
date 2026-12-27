@@ -1,3 +1,4 @@
+import Reviews, { useRatings } from "../reviews/Reviews";
 import {useShop} from "../business/shop";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
@@ -89,6 +90,7 @@ function Atelier() {
 }
 export default function Home() {
   const {instagram}=useShop();
+  const ratings=useRatings();
   const products = useCatalogue();
   const available = products.items?.filter((p) => !p.isDemo && Number(p.stock) > 0).length;
   return (
@@ -140,7 +142,7 @@ export default function Home() {
             ))}
           </div>
         </section>
-        <Featured {...products} />
+        <Featured ratings={ratings} {...products} />
         <section className="kc-evening">
           <img
             src="/kc/pret.webp"
@@ -177,7 +179,7 @@ export default function Home() {
           {[
             ["Available pieces", available ?? "—"],
             ["Customers", "—"],
-            ["Verified reviews", "—"],
+            ["Verified reviews", ratings?.verified ?? "—"],
             ["Shipping", "By enquiry"],
           ].map(([label, value]) => (
             <div key={label}>
@@ -215,6 +217,7 @@ export default function Home() {
             Share your experience →
           </Link>
         </section>
+        <Reviews stats={ratings?.all}/>
         {instagram && <section className="kc-social">
           <h2>On Instagram</h2>
           <a href={instagram} target="_blank" rel="noreferrer">
