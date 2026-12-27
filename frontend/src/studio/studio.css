@@ -246,3 +246,27 @@
   text-underline-offset: 3px;
   font-weight: 600;
 }
+
+.kc-studio .kc-directory-bar,
+.kc-studio .kc-payment-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: #53232d;
+  font-size: 13px;
+  padding: 12px 0;
+}
+.kc-directory-bar strong { font: 26px Georgia, serif; }
+.kc-studio .kc-directory-bar label { display:flex; align-items:center; gap:10px; white-space:nowrap; }
+.kc-studio .kc-directory-bar select { width:auto; padding:8px 12px; background:#fffaf2; }
+.kc-studio .kc-dir-caption { color:#715f54; font-size:12px; line-height:1.6; margin:10px 0 16px; }
+.kc-directory-table tbody tr:hover { background:#fdf9f3; }
+.kc-directory-table td { font-variant-numeric:tabular-nums; }
+.kc-directory-table .kc-origin { display:inline-block; color:#752839; background:#f8e9e9; border-radius:20px; padding:4px 10px; font-size:12px; }
+.kc-directory-table .kc-origin[data-web=true] { color:#675027; background:#f7eedc; }
+.kc-studio .kc-payment-line { border-top:1px solid var(--edge); font-variant-numeric:tabular-nums; }
+@media(min-width:741px) {
+  .kc-studio .kc-directory-table td:nth-child(4) { max-width:190px; white-space:normal; overflow-wrap:anywhere; }
+}

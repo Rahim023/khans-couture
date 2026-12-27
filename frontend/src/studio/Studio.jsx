@@ -27,10 +27,7 @@ const date = (s) =>
         timeZone: "Asia/Kolkata",
       })
     : "—";
-const number = (s) => {
-  const d = String(s || "").replace(/\D/g, "");
-  return d.length === 10 ? "91" + d : d;
-};
+const number = phoneId;
 const money = (n) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(
     n / 100,
@@ -133,7 +130,7 @@ function Editor({ open, item, people, jobs, save, close, busy, error }) {
   function submit(e) {
     e.preventDefault();
     if (duplicate) return;
-    if (item.walk) return save("/customers", { name: v.name, phone: v.phone });
+    if (item.walk) return save("/customers", { name: v.name, phone: v.phone, email:v.email });
     if (r) {
       const changes = { ...v };
       delete changes.history;
@@ -193,6 +190,7 @@ function Editor({ open, item, people, jobs, save, close, busy, error }) {
               <div className="st-pair">
                 {f("Full name", "name", { required: true, maxLength: 100 })}
                 {f("Mobile number", "phone", { type: "tel", required: true })}
+                {f("Email (optional)", "email", {type:"email",maxLength:254})}
               </div>
               {duplicate && (
                 <p className="kc-notice" role="status">
@@ -440,6 +438,7 @@ function Editor({ open, item, people, jobs, save, close, busy, error }) {
 }
 export default function Studio({ page, request, initial }) {
   const customers = page === "users";
+  const [sort, setSort] = useState("customerId");
   const [people, setPeople] = useState([]),
     [jobs, setJobs] = useState([]),
     [leads, setLeads] = useState([]),
@@ -472,7 +471,7 @@ export default function Studio({ page, request, initial }) {
           if(job)edit({job});
         }else if(customers && target.number){
           const person=p.find(r=>r.customerId===target.number);
-          if(person)edit({person,profile:true});
+          if(person && !person.walkIn)edit({person,profile:true});
         }
       }
       if (customers) setLeads(j);
@@ -523,13 +522,15 @@ export default function Studio({ page, request, initial }) {
   const due = (r) =>
     active(r) && r.consent && r.followUp && r.followUp <= today;
   const reviewing = customers && filter === "Leads";
-  const all = reviewing ? leads : customers ? people : jobs;
+  const directory = [...people,{key:"walk",customerId:"KC-WLK",source:"Showroom",name:"Walk-in customer",walkIn:true}];
+  const all = reviewing ? leads : customers ? directory : jobs;
   const filters = customers
     ? {
         All: () => true,
         Leads: () => true,
         Website: (p) => p.source === "Website",
         Showroom: (p) => p.source === "Showroom",
+        Outstanding: p=>p.outstanding>0,
         "Repeat POS buyers": (p) => p.sales > 1,
         "With enquiries": (p) => p.enquiries > 0,
       }
@@ -565,10 +566,16 @@ export default function Studio({ page, request, initial }) {
         (/^[+\d ()-]+$/.test(q) &&
           number(r.phone).includes(q.replace(/\D/g, "")))),
   );
+  if(customers && !reviewing) list.sort((a,b)=>{
+    if(a.walkIn || b.walkIn) return Number(!!a.walkIn)-Number(!!b.walkIn);
+    if(sort==="balance") return (b.outstanding ?? -1)-(a.outstanding ?? -1);
+    if(sort==="purchases") return (b.sales+(b.delivered||0))-(a.sales+(a.delivered||0));
+    return String(a[sort]||"").localeCompare(String(b[sort]||""),"en",{numeric:true});
+  });
   const headers = reviewing
     ? ["Lead", "Phone", "Garment", "Follow-up", "Match", "Action"]
     : customers
-      ? ["Customer", "Contact", "Source", "POS sales", "Enquiries", "Action"]
+      ? ["Customer ID", "Name", "Phone", "Email", "Source", "Purchases", "Outstanding", "Action"]
       : ["Enquiry", "Customer", "Stage", "Schedule", "Balance", "Action"];
   return (
     <div className="kc-studio">
@@ -604,12 +611,19 @@ export default function Studio({ page, request, initial }) {
               {customers
                 ? name === "Leads"
                   ? leads.length
-                  : people.filter(test).length
+                  : directory.filter(test).length
                 : all.filter(test).length}
             </b>
           </button>
         ))}
       </nav>
+      {customers && !reviewing && <div className="kc-directory-bar">
+        <div><strong>{people.length}</strong> registered · {people.filter(p=>p.source==="Showroom").length} showroom · {people.filter(p=>p.source==="Website").length} website</div>
+        <label>Sort by <select value={sort} onChange={e=>{setSort(e.target.value);move(0);}}>
+          <option value="customerId">Customer ID</option><option value="name">Name</option>
+          <option value="purchases">Most purchases</option><option value="balance">Highest balance</option>
+        </select></label>
+      </div>}
       <div className="st-search">
         <Search size={16} />
         <input
@@ -627,6 +641,7 @@ export default function Studio({ page, request, initial }) {
           }}
         />
       </div>
+      {customers && !reviewing && <p className="kc-dir-caption">Purchases include showroom sales and delivered website orders. Outstanding includes showroom and tailoring balances. KC-WLK groups anonymous sales.</p>}
       {reviewing && (
         <p className="kc-notice">
           Each open, unlinked enquiry appears separately. Verify the person
@@ -636,7 +651,7 @@ export default function Studio({ page, request, initial }) {
       {notice && <p role="status">{notice}</p>}
       {!item && error && <p role="alert">{error}</p>}
       <div className="st-scroll">
-        <table>
+        <table className={customers && !reviewing ? "kc-directory-table" : undefined}>
           <thead>
             <tr>
               {headers.map((h) => (
@@ -677,24 +692,18 @@ export default function Studio({ page, request, initial }) {
                 </tr>
               ) : customers ? (
                 <tr key={r.key}>
-                  <td className="kc-customer" data-label={headers[0]}>
-                    <button
-                      className="st-name"
-                      onClick={() => open({ person: r, profile: true })}
-                    >
-                      {r.name}
-                    </button>
-                    <small>{r.customerId || "Legacy account"}</small>
+                  <td data-label={headers[0]}><strong>{r.customerId || "Legacy account"}</strong></td>
+                  <td className="kc-customer" data-label={headers[1]}>
+                    {r.walkIn ? r.name : <button className="st-name" onClick={()=>open({person:r,profile:true})}>{r.name}</button>}
+                    <small>{r.walkIn ? "Anonymous" : "Registered"}</small>
                   </td>
-                  <td data-label={headers[1]}>{masked(r.phone)}</td>
-                  <td data-label={headers[2]}>{r.source}</td>
-                  <td data-label={headers[3]}>{r.sales}</td>
-                  <td data-label={headers[4]}>{r.enquiries}</td>
-                  <td data-label={headers[5]}>
-                    <button onClick={() => open({ person: r })}>
-                      New enquiry <ArrowUpRight size={15} />
-                    </button>
-                  </td>
+                  <td data-label={headers[2]}>{r.phone || "—"}</td>
+                  <td data-label={headers[3]}>{r.email || "—"}</td>
+                  <td data-label={headers[4]}><span className="kc-origin" data-web={r.source==="Website"}>{r.source}</span></td>
+                  <td data-label={headers[5]}>{r.walkIn ? "—" : r.sales+(r.delivered||0)}</td>
+                  <td data-label={headers[6]}>{r.walkIn ? "—" : r.outstanding==null ? "Unverified" : money(r.outstanding)}</td>
+                  <td data-label={headers[7]}>{r.walkIn ? "View in Sales" :
+                    <button onClick={()=>open({person:r})}>New enquiry <ArrowUpRight size={15}/></button>}</td>
                 </tr>
               ) : (
                 <tr key={r.id}>

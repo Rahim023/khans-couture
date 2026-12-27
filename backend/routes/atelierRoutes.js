@@ -44,7 +44,7 @@ atelierAdmin.get(
 atelierAdmin.post(
   "/customers",
   route((pool, req) =>
-    tx(pool, (db) => addCustomer(db, req.body.name, req.body.phone)),
+    tx(pool, (db) => addCustomer(db, req.body.name, req.body.phone, req.body.email)),
   ),
 );
 atelierAdmin.get(

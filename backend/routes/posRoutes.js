@@ -17,7 +17,7 @@ const lookup = {
     Product.find({ _id: { $in: ids.filter((id) => !previewItem(id)) } })
       .select("title status isDemo salesChannels sellingUnit price")
       .lean(),
-  user: (id) => User.findById(id).select("username phone email role customerId").lean(),
+  user: (id) => User.findById(id).select("username phone country email role customerId").lean(),
 };
 const handle = (fn) => async (req, res) => {
   res.set("Cache-Control", "no-store");
@@ -72,6 +72,9 @@ for (const preview of [false, true]) {
     }),
   );
 }
+// Read older receipts using their sale link without rewriting historical snapshots.
+const buyerCode = `coalesce(i.snapshot->'buyer'->>'customerId',c."customerId",
+  CASE WHEN s."customerId" IS NULL AND i.snapshot->'buyer'->>'name'='Walk-in customer' THEN 'KC-WLK' END)`;
 pos.get(
   "/sales",
   handle(async (req, res, db) => {
@@ -83,11 +86,11 @@ pos.get(
       Math.min(1000000, parseInt(req.query.offset, 10) || 0),
     );
     const { rows } = await db.query(
-      `SELECT s.id,s."invoiceNumber" AS number,s.status,i.snapshot->>'date' AS date,
+      `SELECT s.id,s."invoiceNumber" AS number,s.status,${buyerCode} AS "customerId",i.snapshot->>'date' AS date,
  i.snapshot->'buyer'->>'name' AS name,i.snapshot->'total' AS total,i.snapshot->'due' AS due
- FROM "Sale" s JOIN "Invoice" i ON i."saleId"=s.id WHERE i.snapshot IS NOT NULL
+ FROM "Sale" s JOIN "Invoice" i ON i."saleId"=s.id LEFT JOIN "Customer" c ON c.id=s."customerId" WHERE i.snapshot IS NOT NULL
  AND (NOT $3::boolean OR (s.status<>'cancelled' AND (i.snapshot->>'due')::bigint>0))
- AND strpos(lower(concat_ws(' ',s."invoiceNumber",i.snapshot->'buyer'->>'name',i.snapshot->'buyer'->>'phone')),lower($1))>0
+ AND strpos(lower(concat_ws(' ',${buyerCode},s."invoiceNumber",i.snapshot->'buyer'->>'name',i.snapshot->'buyer'->>'phone')),lower($1))>0
  ORDER BY s."createdAt" DESC,s.id DESC LIMIT 21 OFFSET $2`,
       [query, offset, req.query.outstanding === "true"],
     );
@@ -98,11 +101,13 @@ pos.get(
   "/sales/:id",
   handle(async (req, res, db) => {
     const { rows } = await db.query(
-      'SELECT snapshot FROM "Invoice" WHERE "saleId"=$1',
+      `SELECT i.snapshot,${buyerCode} AS "customerId" FROM "Invoice" i
+       JOIN "Sale" s ON s.id=i."saleId" LEFT JOIN "Customer" c ON c.id=s."customerId" WHERE s.id=$1`,
       [req.params.id],
     );
     if (!rows[0]?.snapshot)
       return res.status(404).json({ message: "Invoice not found." });
+    if (rows[0].snapshot.buyer && rows[0].customerId) rows[0].snapshot.buyer.customerId = rows[0].customerId;
     if (req.query.pdf === "1") {
       const d = rows[0].snapshot,
         doc = invoicePdf(d);

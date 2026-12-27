@@ -1,21 +1,19 @@
 import { randomUUID } from "node:crypto";
+import Order from "../models/orders.js";
 import User from "../models/User.js";
 import { nextCustomerId } from "./idService.js";
 import { SaleError } from "./pos.js";
 
-export const digits = (v) => String(v || "").replace(/\D/g, "");
-export function contactNumber(v) {
-  const phone = digits(v);
-  if (typeof v !== "string") throw new SaleError("Enter a mobile number.");
-  if (!/^\+?[\d ()-]{7,30}$/.test(String(v)) || !/^\d{7,15}$/.test(phone))
+import { phoneKey, digits, validPhone } from "./customerIdentity.js";
+export { phoneKey, digits };
+export function contactNumber(value) {
+  if (typeof value !== "string" || !validPhone(value))
     throw new SaleError(
-      "Enter a valid phone number including the country code.",
+      "Enter a valid mobile number including the country code.",
     );
-  return phone;
+  const key = phoneKey(value);
+  return key.length === 10 ? "+" + key : key;
 }
-// A locally entered ten-digit showroom mobile defaults to India.
-export const phoneKey = (v) =>
-  digits(v).length === 10 ? "91" + digits(v) : digits(v);
 export function isCustomer(user) {
   const owners = (process.env.ADMIN_EMAILS || "")
     .toLowerCase()
@@ -30,26 +28,40 @@ export function isCustomer(user) {
   );
 }
 export async function directory(db) {
-  const [accounts, local] = await Promise.all([
+  const [accounts, local, orders] = await Promise.all([
     User.find()
-      .select("_id username phone email customerId role emailVerified")
+      .select("_id username phone country email customerId role emailVerified")
       .lean(),
     db.query(`SELECT c.id,c."customerId",c."mongoUserId",c.name,c.phone,c.email,
  (SELECT count(*)::int FROM "Sale" s WHERE s."customerId"=c.id AND s.status NOT IN ('returned','cancelled')) AS sales,
+ (SELECT CASE WHEN count(*) FILTER (WHERE i.snapshot->>'due' IS NULL)>0 THEN NULL
+   ELSE coalesce(sum((i.snapshot->>'due')::bigint),0) END FROM "Sale" s
+   LEFT JOIN "Invoice" i ON i."saleId"=s.id WHERE s."customerId"=c.id AND s.status NOT IN ('returned','cancelled')) AS "posDue",
+ (SELECT coalesce(sum(greatest(0,(e.work->>'quote')::bigint -
+     (SELECT coalesce(sum((p->>'amount')::bigint),0) FROM jsonb_array_elements(e.work->'payments') p))),0)
+   FROM "Enquiry" e WHERE e."customerId"=c.id AND e.work->>'accepted'='true' AND e.work->>'stage'<>'cancelled') AS "jobDue",
  (SELECT count(*)::int FROM "Enquiry" e WHERE e."customerId"=c.id) AS enquiries
  FROM "Customer" c ORDER BY c."createdAt" DESC`),
+    Order.aggregate([
+      { $match: { status: "Delivered" } },
+      { $group: { _id: "$user", count: { $sum: 1 } } },
+    ]),
   ]);
+  const delivered = new Map(orders.map((o) => [String(o._id), o.count]));
+  const balance = (c) =>
+    !c ? 0 : c.posDue == null ? null : Number(c.posDue) + Number(c.jobDue);
   const byWeb = new Map(
     local.rows.filter((x) => x.mongoUserId).map((x) => [x.mongoUserId, x]),
   );
   const known = new Set(accounts.map((u) => String(u._id)));
   return [
     ...local.rows
-      .filter((c) => !known.has(c.mongoUserId))
+      .filter((c) => !known.has(c.mongoUserId) && c.customerId !== "KC-WLK")
       .map((c) => ({
         ...c,
+        outstanding: balance(c),
         key: "pos:" + c.id,
-        source: c.mongoUserId ? "Previous account" : "Showroom",
+        source: c.mongoUserId ? "Website" : "Showroom",
       })),
     ...accounts.filter(isCustomer).map((u) => {
       const linked = byWeb.get(String(u._id));
@@ -58,7 +70,9 @@ export async function directory(db) {
         id: linked?.id,
         customerId: u.customerId || linked?.customerId,
         name: u.username,
-        phone: u.phone,
+        phone: u.phone ? "+" + phoneKey(u.phone, u.country) : "",
+        outstanding: balance(linked),
+        delivered: delivered.get(String(u._id)) || 0,
         email: u.email,
         source: "Website",
         sales: linked?.sales || 0,
@@ -68,21 +82,39 @@ export async function directory(db) {
   ];
 }
 
-export async function checkPhone(db, phone) {
-  const key = phoneKey(phone);
-  await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-    "kc-contact:" + key,
-  ]);
+export async function checkPhone(db, phone, exceptId, country) {
+  const key = phoneKey(phone, country);
+  if (db)
+    await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
+      "kc-contact:" + key,
+    ]);
   const [local, users] = await Promise.all([
-    db.query('SELECT phone FROM "Customer" WHERE phone IS NOT NULL'),
-    User.find().select("phone").lean(),
+    db
+      ? db.query(
+          'SELECT phone,"mongoUserId" FROM "Customer" WHERE phone IS NOT NULL AND ("mongoUserId" IS DISTINCT FROM $1 OR $1 IS NULL)',
+          [exceptId ? String(exceptId) : null],
+        )
+      : { rows: [] },
+    User.find(exceptId ? { _id: { $ne: exceptId } } : {})
+      .select("phone country")
+      .lean(),
   ]);
-  if ([...local.rows, ...users].some((c) => phoneKey(c.phone) === key))
+  if (
+    [...local.rows, ...users].some((c) => phoneKey(c.phone, c.country) === key)
+  )
     throw new SaleError(
       "This number is already registered. Search and select the existing customer.",
     );
 }
-export async function addCustomer(db, name, number) {
+export async function addCustomer(db, name, number, email = "") {
+  email = String(email || "")
+    .trim()
+    .toLowerCase();
+  if (
+    email &&
+    (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+  )
+    throw new SaleError("Enter a valid email or leave it blank.");
   const phone = contactNumber(number);
   if (typeof name !== "string" || !name.trim() || name.length > 100)
     throw new SaleError("Enter the customer’s name.");
@@ -91,8 +123,8 @@ export async function addCustomer(db, name, number) {
   const {
     rows: [row],
   } = await db.query(
-    `INSERT INTO "Customer"(id,"customerId",name,phone,"updatedAt") VALUES($1,$2,$3,$4,now()) RETURNING id,"customerId",name,phone`,
-    [id, await nextCustomerId(), name.trim(), phoneKey(phone)],
+    `INSERT INTO "Customer"(id,"customerId",name,phone,email,"updatedAt") VALUES($1,$2,$3,$4,$5,now()) RETURNING id,"customerId",name,phone,email`,
+    [id, await nextCustomerId(), name.trim(), phone, email || null],
   );
   return { ...row, key: "pos:" + id, source: "Showroom" };
 }
@@ -102,13 +134,13 @@ export async function resolveContact(db, key) {
     const {
       rows: [c],
     } = await db.query(
-      'SELECT id,"customerId",name,phone FROM "Customer" WHERE id=$1 AND "mongoUserId" IS NULL',
+      'SELECT id,"customerId",name,phone FROM "Customer" WHERE id=$1 AND "mongoUserId" IS NULL AND "customerId"<>\'KC-WLK\'',
       [key.slice(4)],
     );
     if (c) return c;
   } else if (/^[a-f0-9]{24}$/i.test(key)) {
     const u = await User.findOne({ _id: key, role: { $ne: "admin" } })
-      .select("customerId username phone email role emailVerified")
+      .select("customerId username phone country email role emailVerified")
       .lean();
     if (u && isCustomer(u)) {
       const {
@@ -122,7 +154,7 @@ export async function resolveContact(db, key) {
           u.customerId || "WEB-" + key,
           u.username,
           u.email,
-          u.phone,
+          "+" + phoneKey(u.phone, u.country),
         ],
       );
       if (c) return c;
@@ -132,7 +164,12 @@ export async function resolveContact(db, key) {
           [key],
         )
       ).rows[0];
-      if (existing) return { ...existing, name: u.username, phone: u.phone };
+      if (existing)
+        return {
+          ...existing,
+          name: u.username,
+          phone: "+" + phoneKey(u.phone, u.country),
+        };
     }
   }
   throw new SaleError("Select an existing customer.");

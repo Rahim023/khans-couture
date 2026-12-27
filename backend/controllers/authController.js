@@ -1,3 +1,4 @@
+import { saveContact, contactError } from "../services/webContact.js";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import User from "../models/User.js";
@@ -68,7 +69,10 @@ export const register = async (req, res) => {
       user.country = country;
     }
     Object.assign(user, verificationData);
-    await user.save();
+    await saveContact(user, existing?._id, key => {
+      user.phoneKey = key;
+      return user.save();
+    });
 
     try {
       await sendOTPVerificationEmail(email, code, username);
@@ -81,6 +85,7 @@ export const register = async (req, res) => {
       requiresVerification: true,
     });
   } catch (err) {
+    if (contactError(res,err)) return;
     res.status(500).json({ message: err.message });
   }
 };

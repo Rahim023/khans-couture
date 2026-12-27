@@ -199,7 +199,7 @@ export default function SaleDesk({
           }}
         >
           <span>
-            <b>{u.username}</b>
+            <b>{u.username} · {u.customerId || "Legacy account"}</b>
             <small>{u.phone || "Phone unavailable"}</small>
           </span>
           <small>{u._id.startsWith("pos:") ? "Showroom" : "Website"}</small>
@@ -212,10 +212,10 @@ export default function SaleDesk({
   );
   const buyer =
     s.customer === "walk"
-      ? "Walk-in customer"
+      ? "KC-WLK · Walk-in customer"
       : s.customer === "new"
         ? [s.name, s.phone].join(" · ")
-        : [client?.username, client?.phone].filter(Boolean).join(" · ");
+        : [client?.customerId, client?.username, client?.phone].filter(Boolean).join(" · ");
   const amount = (key, name) => (
     <Amount name={name} value={s[key]} set={(v) => update({ [key]: v })} />
   );
@@ -252,6 +252,8 @@ export default function SaleDesk({
         )
           throw Error("Select a customer or choose walk-in.");
         const data = bill(s, fresh);
+        if(s.customer==="walk" && data.due) throw Error("Collect full payment or register a customer to leave a balance.");
+        if(s.customer==="new" && s.email?.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s.email.trim())) throw Error("Enter a valid email or leave it blank.");
         if (!data.total) throw Error("The total must be positive.");
         accept(false);
         show({ ...data, key: crypto.randomUUID(), buyer });
@@ -271,6 +273,7 @@ export default function SaleDesk({
       customer: s.customer,
       name: s.customer === "new" ? s.name : "",
       phone: s.customer === "new" ? s.phone : "",
+      email: s.customer === "new" ? s.email || "" : "",
       notes: s.notes,
       stitching: s.stitching,
       extra: s.extra,
@@ -584,11 +587,11 @@ export default function SaleDesk({
                 ["walk", "new"].includes(s.customer) ? s.customer : "existing"
               }
               onChange={(e) => {
-                update({ customer: e.target.value, selectedCustomer: null });
+                update({ customer: e.target.value, selectedCustomer: null, name:"",phone:"",email:"" });
                 look("");
               }}
             >
-              <option value="walk">Walk-in customer</option>
+              <option value="walk">Walk-in · KC-WLK</option>
               <option value="existing">Find customer</option>
               <option value="new">New customer</option>
             </select>
@@ -603,12 +606,15 @@ export default function SaleDesk({
                 />
               </label>
               <label>
-                Mobile
+                Mobile · include +code outside India
                 <input
                   type="tel"
                   value={s.phone}
                   onChange={(e) => update({ phone: e.target.value })}
                 />
+              </label>
+              <label>Email (optional)
+                <input type="email" maxLength={254} value={s.email || ""} onChange={e=>update({email:e.target.value})}/>
               </label>
             </div>
           ) : ["walk", "existing"].includes(s.customer) ? (
@@ -617,7 +623,7 @@ export default function SaleDesk({
                 type="search"
                 autoComplete="off"
                 aria-label="Find customer"
-                placeholder="Name or mobile number"
+                placeholder="Customer ID, name or mobile"
                 value={customerQuery}
                 onChange={(e) => {
                   look(e.target.value);

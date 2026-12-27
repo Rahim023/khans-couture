@@ -1,5 +1,6 @@
 import { createHash, randomUUID as uuid } from "node:crypto";
 
+import { walkIn, WALK_ID, phoneKey } from "./customerIdentity.js";
 import {readBusiness} from "./businessSettings.js";
 export class SaleError extends Error {}
 function check(condition, message) {
@@ -28,7 +29,7 @@ const lock = (db, key) =>
 
 async function customer(db, s, lookup) {
   const key = text(s.customer);
-  if (key === "walk") return { id: null, name: "Walk-in customer", phone: "" };
+  if (key === "walk") return walkIn(db);
   let row;
   if (key.startsWith("pos:")) {
     row = (
@@ -38,7 +39,7 @@ async function customer(db, s, lookup) {
       )
     ).rows[0];
   } else if (key === "new") {
-    row=await lookup.addCustomer(db,text(s.name),text(s.phone,30));
+    row=await lookup.addCustomer(db,text(s.name),text(s.phone,30),s.email);
   } else {
     check(/^[0-9a-f]{24}$/i.test(key), "Choose a customer.");
     const user = await lookup.user(key);
@@ -47,16 +48,17 @@ async function customer(db, s, lookup) {
       await db.query(
         `INSERT INTO "Customer"(id,"mongoUserId","customerId",name,email,phone,"updatedAt")
     VALUES($1,$2,$3,$4,$5,$6,now()) ON CONFLICT ("mongoUserId") DO NOTHING RETURNING *`,
-        [uuid(), key, user.customerId || "WEB-" + key, user.username, user.email, user.phone],
+        [uuid(), key, user.customerId || "WEB-" + key, user.username, user.email, "+" + phoneKey(user.phone,user.country)],
       )
     ).rows[0];
     if(!row){
-      const saved=(await db.query('SELECT id FROM "Customer" WHERE "mongoUserId"=$1',[key])).rows[0];
-      if(saved)row={id:saved.id,name:user.username,phone:user.phone};
+      const saved=(await db.query('SELECT id,"customerId" FROM "Customer" WHERE "mongoUserId"=$1',[key])).rows[0];
+      if(saved)row={...saved,name:user.username,phone:"+"+phoneKey(user.phone,user.country)};
     }
   }
-  check(row, "Customer unavailable.");
-  return { id: row.id, name: row.name, phone: row.phone || "" };
+  check(row && row.customerId !== WALK_ID, "Customer unavailable.");
+  return { id: row.id, customerId: row.customerId, name: row.name, phone: row.phone || "",
+    source: key === "new" || key.startsWith("pos:") ? "Showroom" : "Website", type:"Registered" };
 }
 
 async function quote(db, s, lookup) {
@@ -212,6 +214,7 @@ export async function confirmSale(pool, s, admin, lookup) {
     const { rows, receipt: d } = await quote(db, s, lookup.products);
     const {values: shop} = await readBusiness(db);
     if(shop.methods && Object.keys(d.payments).some(k=>d.payments[k]>0&&!shop.methods.includes(k))) throw new SaleError("Payment method disabled. Review the payment split.");
+    check(text(s.customer) !== "walk" || !d.due, "Register the customer before leaving a balance due.");
     const buyer = await customer(db, s, lookup);
     const id = uuid();
     const number =

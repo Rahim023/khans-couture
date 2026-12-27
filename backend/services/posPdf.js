@@ -107,7 +107,8 @@ export function invoicePdf(d) {
   label("BILL TO", left, y, 200);
   txt(d.buyer.name, left, y + 14, 325, 15, serif);
   const nameH = height(d.buyer.name, 325, 15, serif);
-  if (d.buyer.phone) txt(d.buyer.phone, left, y + 19 + nameH, 340, 10);
+  const contact = [d.buyer.customerId, d.buyer.phone].filter(Boolean).join("  /  ");
+  if (contact) txt(contact, left, y + 19 + nameH, 340, 10);
   doc
     .roundedRect(right - 108, y + 6, 108, 23, 11)
     .fill(d.due ? cream : "#eaf5ee");
@@ -127,7 +128,7 @@ export function invoicePdf(d) {
     d.due ? gold : "#245640",
     "center",
   );
-  y += Math.max(50, nameH + (d.buyer.phone ? 46 : 30));
+  y += Math.max(50, nameH + (contact ? 46 : 30));
   columns();
   for (const l of d.lines) {
     const meta =

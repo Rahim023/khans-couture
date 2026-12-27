@@ -39,6 +39,7 @@ function Sheet({ data: d }) {
         <div>
           <small>Bill to</small>
           <b>{d.buyer.name}</b>
+          {d.buyer.customerId && <div>{d.buyer.customerId}</div>}
           {d.buyer.phone && <div>{d.buyer.phone}</div>}
         </div>
         <span data-paid={!d.due}>
@@ -252,7 +253,7 @@ export default function Invoices({ request, onStockChange, initial }) {
         <input
           type="search"
           aria-label="Search sales"
-          placeholder="Invoice, name or mobile"
+          placeholder="Invoice, customer ID, name or mobile"
           value={q}
           onChange={(e) => {
             page(0);
@@ -284,7 +285,7 @@ export default function Invoices({ request, onStockChange, initial }) {
             <small>{date(s.date)}</small>
           </span>
           <span>
-            {s.name}
+            {s.name} {s.customerId && <small>{s.customerId}</small>}
             <small>{s.status.replaceAll("_", " ")}</small>
           </span>
           <span>

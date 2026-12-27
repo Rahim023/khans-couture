@@ -11,6 +11,9 @@ function score(row, term) {
   const phone = digits(row.phone),
     n = digits(term);
   if (!q) return 0;
+  const code = compact(row.customerId);
+  if (code && code === q) return 7;
+  if (code && code.startsWith(q)) return 6;
   if (n && /^[\d\s+().-]+$/.test(term)) {
     if (!phone) return 0;
     if (phone === n) return 5;
@@ -31,10 +34,10 @@ export async function searchCustomers(db, User, term) {
   if (!q) return [];
   const [sales, web] = await Promise.all([
     db.query(
-      `SELECT 'pos:'||id AS "_id",name AS username,phone FROM "Customer" WHERE "mongoUserId" IS NULL`,
+      `SELECT 'pos:'||id AS "_id",name AS username,phone,"customerId" FROM "Customer" WHERE "mongoUserId" IS NULL AND "customerId"<>'KC-WLK'`,
     ),
     User.find({ role: { $ne: "admin" } })
-      .select("_id username phone")
+      .select("_id username phone customerId")
       .lean(),
   ]);
   const results = [];
@@ -44,6 +47,7 @@ export async function searchCustomers(db, User, term) {
       results.push({
         _id: String(row._id),
         username: row.username,
+        customerId: row.customerId,
         phone: row.phone || "",
         rank,
       });

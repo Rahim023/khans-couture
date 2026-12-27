@@ -18,9 +18,20 @@ const date = (s) =>
 const stage = (s) => s?.replaceAll("_", " ");
 export const phoneId = (s) => {
   const d = String(s || "").replace(/\D/g, "");
+  if(String(s).trim().startsWith("+")) return d;
+  if(d.startsWith("00")) return d.slice(2);
   return d.length === 10 ? "91" + d : d;
 };
 export const masked = (s) => (s ? "•••• " + String(s).slice(-4) : "No phone");
+function Payments({entries}) {
+  if(!entries?.length) return null;
+  return <details><summary>Payment history · {entries.length}</summary>
+    {entries.map((p,i)=><div className="kc-payment-line" key={p.id || i}>
+      <span>{date(p.at)} · {p.method?.toUpperCase()}</span>
+      <strong>{p.status==="refunded" ? "Refund " : ""}{money(p.amount)}</strong>
+    </div>)}
+  </details>;
+}
 function History({ data }) {
   const { sales, jobs, online } = data;
   const totals = sales.reduce(
@@ -62,6 +73,7 @@ function History({ data }) {
                   " · Due " + money(j.quote - Number(j.paid))}
               </div>
             )}
+            <Payments entries={j.payments}/>
             {j.measurements && (
               <details>
                 <summary>Confirmed measurements</summary>
@@ -79,6 +91,7 @@ function History({ data }) {
             <div>
               Paid {money(s.paid)} · Due {money(s.due)}
             </div>
+            <Payments entries={s.payments}/>
           </article>
         ))}
       </details>

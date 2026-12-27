@@ -6,6 +6,7 @@ const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true },
   password: { type: String, required: true },
   phone: { type: String, required: true },
+  phoneKey: { type: String, unique: true, sparse: true, select: false },
   addresses: {type:[new mongoose.Schema({label:String,recipient:String,street:String,city:String,region:String,postalCode:String,country:String},{_id:false})],default:[],select:false},
   postalCode: { type: String, required: true },
   country: { type: String, required: true },

@@ -1,3 +1,4 @@
+import { saveContact, contactError } from "../services/webContact.js";
 import User from "../models/User.js";
 const fields = ["username", "phone", "country", "postalCode"];
 const addressKeys = [
@@ -54,14 +55,15 @@ export async function editProfile(req, res) {
   )
     return res.status(400).json({ message: "Complete the delivery address." });
   try {
-    const user = await User.findByIdAndUpdate(
+    const user = await saveContact(patch, req.user.id, key => User.findByIdAndUpdate(
       req.user.id,
-      { $set: patch },
+      { $set: {...patch,phoneKey:key} },
       { new: true, runValidators: true },
-    ).select("+addresses");
+    ).select("+addresses"));
     if (!user) return res.sendStatus(404);
     return res.json(profile(user));
-  } catch {
+  } catch (error) {
+    if (contactError(res,error)) return;
     return res.status(500).json({ message: "Unable to save your changes." });
   }
 }

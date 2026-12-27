@@ -1,3 +1,4 @@
+import { saveContact, contactError } from "../services/webContact.js";
 import CustomOrder from "../models/CustomOrder.js";
 import { uploadImages } from "../services/imageUpload.js";
 import { sendAdminNotification, sendCustomerConfirmation } from "../services/emailService.js";
@@ -44,7 +45,7 @@ export const createCustomOrder = async (req, res) => {
       user.customerId = await nextCustomerId();
       await user.save();
     } else if (!user) {
-      user = await User.create({
+      const account = {
         username: String(req.body.fullName || "").trim(),
         email: String(req.body.email || "").trim().toLowerCase(),
         password: randomBytes(16).toString("hex"),
@@ -52,7 +53,8 @@ export const createCustomOrder = async (req, res) => {
         postalCode: "N/A",
         country: "India",
         customerId: await nextCustomerId(),
-      });
+      };
+      user = await saveContact(account,null,key=>User.create({...account,phoneKey:key}));
     }
     const order = await CustomOrder.create({
       ...data,
@@ -67,6 +69,7 @@ export const createCustomOrder = async (req, res) => {
 
     res.status(201).json(order);
   } catch (err) {
+    if (contactError(res,err)) return;
     console.error(err);
     res.status(500).json({ message: "Failed to create custom order", error: err.message });
   }

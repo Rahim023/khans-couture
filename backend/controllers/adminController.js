@@ -1,3 +1,4 @@
+import { saveContact, contactError } from "../services/webContact.js";
 import {enrich,attributes,syncReference} from "../services/catalogueSettings.js";
 import crypto from "crypto";
 import ExcelJS from "exceljs";
@@ -161,7 +162,7 @@ export const createAdminOrder = async (req, res) => {
 
     let user = await User.findOne({ email: cleanText(customer.email).toLowerCase() });
     if (!user) {
-      user = await User.create({
+      const account = {
         username: cleanText(customer.name),
         email: cleanText(customer.email).toLowerCase(),
         password: crypto.randomBytes(16).toString("hex"),
@@ -169,7 +170,8 @@ export const createAdminOrder = async (req, res) => {
         postalCode: cleanText(shippingAddress.postalCode),
         country: cleanText(shippingAddress.country),
         customerId: await nextCustomerId(),
-      });
+      };
+      user = await saveContact(account,null,key=>User.create({...account,phoneKey:key}));
     } else if (!user.customerId) {
       user.customerId = await nextCustomerId();
       await user.save();
@@ -195,6 +197,7 @@ export const createAdminOrder = async (req, res) => {
       user: user._id,
       customer: {
         userId: String(user._id),
+        customerId: user.customerId,
         name: cleanText(customer.name),
         email: cleanText(customer.email).toLowerCase(),
         phone: cleanText(customer.phone),
@@ -216,6 +219,7 @@ export const createAdminOrder = async (req, res) => {
     });
     res.status(201).json(order);
   } catch (error) {
+    if (contactError(res,error)) return;
     res.status(400).json({ message: error.message });
   }
 };
