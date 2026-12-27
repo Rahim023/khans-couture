@@ -194,6 +194,8 @@ test(
       await assert.rejects(act({ ...exchange, token: "old" }), /Terms changed/);
       const swapped = await act({ ...exchange, token: terms.token });
       assert.equal(swapped.due, terms.due);
+      assert.equal(swapped.activity.at(-1).costSnapshotPaise, 5000);
+      assert.equal(terms.replacement.costSnapshotPaise, undefined);
       assert.equal(
         swapped.total,
         21525 - terms.credit - details.credit + 10500,

@@ -120,7 +120,9 @@ function Modal({ modal, onClose, onConfirm, confirming }) {
   );
 }
 
+const BusinessDashboard = React.lazy(() => import("../dashboard/Dashboard"));
 export default function AdminDashboard() {
+  const [jump,setJump]=useState(null);
   const navigate = useNavigate();
   const [sale, setSale] = useState(emptySale);
   const [inventoryMode, setInventoryMode] = useState("");
@@ -148,7 +150,9 @@ export default function AdminDashboard() {
   ].includes(section)
     ? section
     : "overview";
-  const setTab = (name) => {
+  const setTab = (name, target=null) => {
+    setJump(target ? {tab:name,...target} : null);
+    if(name==="products" && target?.create)setEditingProduct(null);
     expand(false);
     setSearch("");
     filterStatus("");
@@ -166,8 +170,9 @@ export default function AdminDashboard() {
     expand(false);
     inspect(null);
     setSelectedCustomOrder(null);
-    setSearch("");
+    setSearch(tab==="orders" && jump?.tab===tab ? jump.number || "" : "");
     filterStatus("");
+    if(jump?.tab!==tab)setJump(null);
   }, [tab]);
   useEffect(() => {
     function escape(e) {
@@ -471,6 +476,7 @@ export default function AdminDashboard() {
     ["announcement", "Announcement", Megaphone],
     ["excel", "Excel export", FileSpreadsheet],
   ];
+  const dashboard=tab==="overview" && inventoryMode==="postgres";
   const current = nav.find(([k]) => k === tab);
   const match = (...values) =>
     values.join(" ").toLowerCase().includes(search.trim().toLowerCase());
@@ -579,8 +585,8 @@ export default function AdminDashboard() {
           </button>
         </div>
       </aside>
-      <main className="ko-main">
-        <header className="ko-head">
+      <main className={dashboard?"ko-main kd-main":"ko-main"}>
+        {!dashboard && <header className="ko-head">
           <div>
             <small>Khan’s Couture　 /　 Admin</small>
             <h1>{current[1]}</h1>
@@ -605,7 +611,7 @@ export default function AdminDashboard() {
               View store <ArrowUpRight size={16} />
             </button>
           </div>
-        </header>
+        </header>}
         <AnimatePresence>
           {toast && (
             <motion.div
@@ -661,7 +667,10 @@ export default function AdminDashboard() {
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.24 }}
             >
-              {tab === "overview" && (
+              {dashboard && <React.Suspense fallback={<p>Opening dashboard…</p>}>
+                <BusinessDashboard request={authFetch} go={setTab} user={user} logout={logout} people={users.filter(u=>u.role!=="admin")} orders={orders}/>
+              </React.Suspense>}
+              {tab === "overview" && !dashboard && (
                 <Overview
                   inspect={inspect}
                   overview={overview}
@@ -670,7 +679,7 @@ export default function AdminDashboard() {
                 />
               )}
               {tab === "announcement" && <AnnouncementEditor />}
-              {tab === "sales" && <Invoices request={authFetch} onStockChange={refreshCatalogue} />}
+              {tab === "sales" && <Invoices initial={jump} request={authFetch} onStockChange={refreshCatalogue} />}
               {tab === "pos" && (
                 <SaleDesk request={authFetch} sale={sale} setSale={setSale} products={products} users={users}
                   mode={inventoryMode} reload={async () => {
@@ -680,7 +689,7 @@ export default function AdminDashboard() {
                   }} />
               )}
               {tab === "inventory" && (
-                <InventoryPanel
+                <InventoryPanel initialProduct={jump?.product}
                   products={products} editProduct={editProduct} archive={deleteProduct}
                   mode={inventoryMode}
                   onChange={() =>
@@ -946,7 +955,7 @@ export default function AdminDashboard() {
               )}
               {tab === "custom" && (
                 <section>
-                  <Studio page="custom" request={authFetch} />
+                  <Studio initial={jump} page="custom" request={authFetch} />
                   <details className="kc-earlier"><summary>Earlier custom orders</summary>
                   <TableToolbar
                     value={search}
@@ -975,7 +984,7 @@ export default function AdminDashboard() {
               )}
               {tab === "users" && (
                 <section className="overflow-hidden rounded-[22px] border border-[#dfd5c4] bg-white shadow-[0_14px_40px_rgba(71,7,7,.05)]">
-                  <Studio page="users" request={authFetch} />
+                  <Studio initial={jump} page="users" request={authFetch} />
                   <details className="kc-earlier"><summary>Website accounts and roles</summary>
                   <TableToolbar
                     value={search}

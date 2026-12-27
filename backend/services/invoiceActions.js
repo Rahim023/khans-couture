@@ -18,7 +18,7 @@ const amount = (v) => {
 };
 // Differences between cumulative rounded allocations preserve every paise,
 // including when items from one line are returned in several visits.
-function share(total, part, whole) {
+export function share(total, part, whole) {
   if (!whole) return 0;
   return Number(
     (2n * BigInt(total) * BigInt(part) + BigInt(whole)) / (2n * BigInt(whole)),
@@ -181,7 +181,11 @@ async function recordReturn(db, d, event, rows) {
     );
   }
   if (e.restock) await movement(e.sku, e.qty);
-  if (e.replacement) await movement(e.replacement.sku, -e.qty);
+  if (e.replacement) {
+    const replacement = rows.find((row) => row.sku === e.replacement.sku);
+    e.costSnapshotPaise = amount(replacement.cost);
+    await movement(e.replacement.sku, -e.qty);
+  }
   if (e.refund) await payment(db, d.id, e, true);
   d.originalTotal ??= d.total;
   d.total = e.total;

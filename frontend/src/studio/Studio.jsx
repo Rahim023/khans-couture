@@ -438,7 +438,7 @@ function Editor({ open, item, people, jobs, save, close, busy, error }) {
     </dialog>
   );
 }
-export default function Studio({ page, request }) {
+export default function Studio({ page, request, initial }) {
   const customers = page === "users";
   const [people, setPeople] = useState([]),
     [jobs, setJobs] = useState([]),
@@ -448,8 +448,9 @@ export default function Studio({ page, request }) {
     [error, fail] = useState(""),
     [notice, tell] = useState(""),
     [filter, choose] = useState("All"),
-    [term, search] = useState(""),
+    [term, search] = useState(initial?.search || initial?.number || ""),
     [offset, move] = useState(0);
+  const pending = useRef(initial);
   async function load() {
     wait(true);
     fail("");
@@ -462,6 +463,18 @@ export default function Studio({ page, request }) {
         ),
       );
       setPeople(p);
+      if(pending.current){
+        const target=pending.current;
+        pending.current=null;
+        if(target.create)edit({walk:customers});
+        else if(!customers && target.id){
+          const job=j.find(r=>r.id===target.id);
+          if(job)edit({job});
+        }else if(customers && target.number){
+          const person=p.find(r=>r.customerId===target.number);
+          if(person)edit({person,profile:true});
+        }
+      }
       if (customers) setLeads(j);
       else setJobs(j);
       move(0);
@@ -489,6 +502,7 @@ export default function Studio({ page, request }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       }).then((r) => r.json());
+      try { localStorage.setItem("kc-report-change",String(Date.now())); } catch {}
       edit(null);
       tell("Saved · " + (result.reference || result.customerId));
       if (method !== "PATCH" && !path.startsWith("/leads/")) {

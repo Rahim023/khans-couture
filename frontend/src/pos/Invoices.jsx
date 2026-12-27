@@ -113,6 +113,7 @@ export function Invoice({
     notify(message);
     report("");
     onUpdate?.(next);
+    try { localStorage.setItem("kc-report-change",String(Date.now())); } catch {}
     if (next.originalTotal != null)
       try {
         localStorage.setItem("kc-stock-change", String(Date.now()));
@@ -191,9 +192,9 @@ export function Invoice({
   );
 }
 
-export default function Invoices({ request, onStockChange }) {
+export default function Invoices({ request, onStockChange, initial }) {
   const [outstanding, filter] = useState(false);
-  const [q, search] = useState(""),
+  const [q, search] = useState(initial?.search || ""),
     [offset, page] = useState(0),
     [data, set] = useState(null),
     [active, open] = useState(null),
@@ -219,6 +220,7 @@ export default function Invoices({ request, onStockChange }) {
       c.abort();
     };
   }, [q, offset, version, outstanding]);
+  useEffect(()=>{if(initial?.id)select(initial.id)},[]);
   async function select(id) {
     try {
       report("");

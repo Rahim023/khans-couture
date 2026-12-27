@@ -1,3 +1,4 @@
+import {businessReport} from "../services/businessReport.js";
 import jwt from "jsonwebtoken";
 import { protect, requireAdmin } from "../middleware/authMiddleware.js";
 import test from "node:test";
@@ -37,6 +38,7 @@ test(
       customerId: "testAdmin",
     });
     let token = "";
+    app.get("/admin/business-report",protect,requireAdmin,businessReport);
     app.use("/admin", protect, requireAdmin, atelierAdmin);
     const server = app.listen(0, "127.0.0.1");
     t.after(async () => {
@@ -91,11 +93,14 @@ test(
     token = jwt.sign({ id: web.insertedId }, process.env.JWT_SECRET);
     process.env.ADMIN_EMAILS = "";
     await call("/admin/customers", null, 403);
+    await call("/admin/business-report",null,403);
     token = jwt.sign({ id: admin.insertedId }, process.env.JWT_SECRET);
     const c = await call("/admin/customers", { phone, name });
     assert.notEqual(c.customerId, uid);
     await call("/admin/customers", { phone: "+91 " + phone, name }, 409);
     assert.equal((await call("/admin/customers")).length, 2);
+    await call("/admin/business-report?preset=invalid",null,400);
+    assert.equal((await call("/admin/business-report")).totals.sales,0);
     const b = {
       key: randomUUID(),
       details: {

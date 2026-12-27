@@ -6,8 +6,8 @@ const input =
   "mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
 const button =
   "rounded-lg bg-[#551927] px-5 py-2 text-white disabled:opacity-50";
-export default function InventoryPanel({ products, mode, onChange, editProduct,archive }) {
-  const [id, setId] = useState("");
+export default function InventoryPanel({ initialProduct, products, mode, onChange, editProduct,archive }) {
+  const [id, setId] = useState(initialProduct || "");
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
   const [result, setResult] = useState(null);
@@ -15,6 +15,7 @@ export default function InventoryPanel({ products, mode, onChange, editProduct,a
   const [rowId, setRowId] = useState("");
   const [action, setAction] = useState("purchase");
   const focus=React.useRef(null)
+  useEffect(()=>{if(initialProduct)focus.current?.scrollIntoView({block:"start"})},[])
   function manage(p,b,a){
     setId(p._id);setNotice("");setAction(["opening","history"].includes(a)?"purchase":a)
     setRowId(a==="opening"?"":b.id||"")
