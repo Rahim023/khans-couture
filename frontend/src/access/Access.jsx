@@ -1,3 +1,4 @@
+import BackButton from "../components/BackButton";
 import React, { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -68,7 +69,7 @@ const titles = {
   ],
   verify: [
     "Check your inbox",
-    "Enter the verification code we emailed you.",
+    "Enter the six-digit code from your email.",
     "Verify & sign in",
   ],
   complete: [
@@ -221,7 +222,7 @@ export default function Access({ signup = false }) {
         );
       }
       if (mode === "signup") {
-        await api.post("/auth/register", {
+        const { data } = await api.post("/auth/register", {
           email,
           password: pass,
           username,
@@ -229,6 +230,10 @@ export default function Access({ signup = false }) {
           country,
           postalCode,
         });
+        if (data.emailSent === false) {
+          tick(0);
+          return move("verify", { email }, data.message);
+        }
         tick(60);
         return move("verify");
       }
@@ -288,10 +293,7 @@ export default function Access({ signup = false }) {
         alt=""
         fetchpriority="high"
       />
-      <Link className="ka-back" to="/" aria-label="Back to boutique">
-        <ArrowLeft size={19} />
-        <span>Back to boutique</span>
-      </Link>
+      <BackButton className="ka-back" label />
       <div className="ka-caption">
         <span>Made to measure</span>
         <p>

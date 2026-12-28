@@ -1,3 +1,4 @@
+import BackButton from "./BackButton";
 import {useShop} from "../business/shop";
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -9,7 +10,6 @@ import {
   Menu,
   X,
   ChevronDown,
-  ArrowLeft,
 } from "lucide-react";
 import { useCart } from "../pages/CartContext";
 import { useWishlist } from "../pages/WishlistContext";
@@ -89,6 +89,7 @@ export default function Header() {
           }}
         >
           <div className="kc-mobile">
+            {pathname !== "/" && <BackButton />}
             <button
               aria-label="Menu"
               aria-expanded={mobile}
@@ -102,9 +103,10 @@ export default function Header() {
           </div>
           <div className="kc-desktop">
             {pathname !== "/" && (
-              <Link to="/" aria-label="Back to home">
-                <ArrowLeft size={19} />
-              </Link>
+              <>
+                <BackButton />
+                <Link to="/">Home</Link>
+              </>
             )}
             <button
               aria-expanded={panel === "collections"}
@@ -147,6 +149,7 @@ export default function Header() {
             <div className={"kc-fly " + panel}>
               {panel !== "account" && (
                 <>
+                  {mobile && pathname !== "/" && <Link to="/">Home</Link>}
                   <Link to="/products">All pieces</Link>
                   {collections.map(([s, path]) => (
                     <Link key={path} to={path}>

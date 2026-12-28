@@ -2,6 +2,7 @@
 import dotenv from "dotenv";
 dotenv.config();
 
+import { mode, database } from "./services/inventory.js";
 import { recoverStockChanges } from "./services/websiteStock.js";
 import {publicEnquiries} from "./routes/atelierRoutes.js";
 import {bestsellers} from "./services/bestsellers.js";
@@ -94,6 +95,9 @@ app.get("/api/ready", async (_req, res) => {
   }
   try {
     await mongoose.connection.db.admin().ping();
+    if (mode() !== "mongo") {
+      await database().query('SELECT 1 FROM "Inventory", "BusinessSettings", "Enquiry" LIMIT 0');
+    }
     return res.status(200).json({ status: "ready" });
   } catch {
     return res.status(503).json({ status: "not-ready" });

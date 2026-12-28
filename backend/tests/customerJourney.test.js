@@ -44,7 +44,9 @@ test(
       EMAIL_USER: "qa",
       EMAIL_PASS: randomUUID(),
     });
-    let server, mail;
+    let server,
+      mail,
+      offline = false;
     t.after(async () => {
       server?.close();
       await database().end();
@@ -59,6 +61,7 @@ test(
     ]);
     t.mock.method(nodemailer, "createTransport", () => ({
       sendMail: async (message) => {
+        if (offline) throw Error("Test SMTP offline");
         mail = message;
         return { messageId: "test" };
       },
@@ -176,7 +179,19 @@ test(
         );
       },
     );
-    await call("/auth/register", form, 201);
+    await t.test(
+      "An email outage allows a retry without duplicating the account",
+      async () => {
+        offline = true;
+        const pending = await call("/auth/register", form, 201);
+        assert.equal(pending.emailSent, false);
+        assert.equal(pending.requiresVerification, true);
+        await call("/auth/resend-verification", { email: form.email }, 503);
+        offline = false;
+        await call("/auth/resend-verification", { email: form.email });
+        assert.equal(await User.countDocuments({ email: form.email }), 1);
+      },
+    );
     await call("/auth/login", form, 403);
     const code = mail.html.match(/class="otp-code">(\d{6})/)[1];
     await call(

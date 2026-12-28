@@ -1,31 +1,96 @@
 import React from "react";
+import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import { useShop } from "../business/shop";
+import "../storefront/care.css";
 
 export default function OurStory() {
+  const shop = useShop();
   return (
-    <div className="min-h-screen bg-[#fff9f2]">
+    <>
       <Header />
-      <main>
-        <section className="grid min-h-[560px] items-end overflow-hidden bg-[#470707] px-5 pb-16 pt-32 text-[#fff9f2] sm:px-8 lg:grid-cols-2 lg:px-16">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.28em] text-[#b89556]">Family craft · Nawanshahr</p>
-            <h1 className="mt-5 font-serif text-6xl leading-[.88] sm:text-8xl">A heritage shaped by hand</h1>
-          </div>
-          <p className="mt-8 max-w-xl text-lg leading-8 text-[#efe4d3]/80 lg:ml-auto">Khan's Couture represents the continuing relationship between SK Boutique's family tailoring tradition and a modern, personal wardrobe.</p>
-        </section>
-        <section className="mx-auto grid max-w-6xl gap-10 px-5 py-20 lg:grid-cols-[1fr_1fr] sm:px-8">
+      <main className="kc-story">
+        <section className="kc-story-cover">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.24em] text-[#b89556]">The craft</p>
-            <h2 className="mt-4 font-serif text-5xl leading-none text-[#470707]">Cloth becomes personal</h2>
+            <span className="kc-kicker">Our story</span>
+            <h1>
+              From Bareilly
+              <br />
+              to <em>Nawanshahr</em>
+            </h1>
+            <p>
+              Our family started with a tailoring workshop in Bareilly called SK
+              Boutique. Today, we bring that same craft to Khan’s Couture in
+              Punjab.
+            </p>
           </div>
-          <div className="space-y-5 leading-8 text-[#5f5552]">
-            <p>Our approach is grounded in hand embroidery, careful tailoring and fabric selection. Each garment is considered through fit, movement and the occasion it will serve.</p>
-            <p>Specific family histories and dates are presented only after approved source information is available. No unverified awards, statistics or testimonials are published here.</p>
+          <img
+            src="/kc/embroidery.webp"
+            alt="A close look at hand embroidery on the frame"
+            fetchPriority="high"
+          />
+        </section>
+        <section className="kc-story-chapter">
+          <img
+            src="/kc/pattern.webp"
+            alt="Marking out a garment pattern"
+            loading="lazy"
+          />
+          <div>
+            <span className="kc-kicker">In the workroom</span>
+            <h2>Where a fitting begins</h2>
+            <p>
+              At SK Boutique, we learned how much a few centimetres can change.
+              A sleeve sits differently when you raise your arm. A hem that
+              falls perfectly in flats may need another look with wedding heels.
+            </p>
+            <p>
+              That’s why we like to start with a conversation. Tell us how you
+              want to wear your dupatta, the neckline you keep coming back to,
+              or what you would change about a suit you already love.
+            </p>
+            <Link to="/custom-order">
+              Start a custom design <ArrowRight size={18} />
+            </Link>
           </div>
+        </section>
+        <section className="kc-story-chapter">
+          <img
+            src="/kc/fabric.webp"
+            alt="Fabrics selected for a suit"
+            loading="lazy"
+          />
+          <div>
+            <span className="kc-kicker">The collection</span>
+            <h2>Cloth, colour and handwork</h2>
+            <p>
+              Our tailors and embroidery artisans work with the same silhouette
+              in mind. Before stitching begins, we consider where a border will
+              meet the cuff and how much weight the fabric can carry.
+            </p>
+            <p>
+              Come to our showroom to compare an unstitched suit with a
+              ready-to-wear piece, or bring your ideas for a bridal outfit. If
+              you’re choosing from afar, send us a reference and your occasion
+              date.
+            </p>
+            <Link to="/products">
+              Explore the collection <ArrowRight size={18} />
+            </Link>
+          </div>
+        </section>
+        <section className="kc-story-visit">
+          <span className="kc-kicker">Visit our showroom</span>
+          <h2>{shop.address}</h2>
+          {shop.hours && <p>{shop.hours}</p>}
+          <Link to="/contact">
+            Plan your visit <ArrowRight size={18} />
+          </Link>
         </section>
       </main>
       <Footer />
-    </div>
+    </>
   );
 }

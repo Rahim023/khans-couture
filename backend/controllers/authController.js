@@ -82,8 +82,15 @@ export const register = async (req, res) => {
       await sendOTPVerificationEmail(email, code, username);
     } catch (emailError) {
       console.warn("Registration saved, but verification email could not be sent:", emailError.message);
+      return res.status(201).json({
+        message: "We saved your details but couldn’t send your code. Please select Resend code to try again.",
+        requiresVerification: true,
+        emailSent: false,
+        email,
+      });
     }
     res.status(201).json({
+      emailSent: true,
       message: "Verification code sent to your email address",
       email,
       requiresVerification: true,
@@ -152,6 +159,7 @@ export const resendVerificationEmail = async (req, res) => {
       await sendOTPVerificationEmail(email, code, user.username);
     } catch (emailError) {
       console.warn("Verification record updated, but resend email could not be sent:", emailError.message);
+      return res.status(503).json({message: "We couldn’t send your new code. Please try again shortly."});
     }
 
     res.json({ message: "A new verification code was sent to your email address" });

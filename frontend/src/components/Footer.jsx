@@ -53,7 +53,7 @@ export default function Footer() {
   return (
     <footer className="kc-bottom">
       <div>
-        <Newsletter />
+        <div className="kc-house-news"><Newsletter /><SocialLinks /></div>
         <div>
           <h2>Shop</h2>
           {collections.map(([title, url]) => (
@@ -85,22 +85,34 @@ export default function Footer() {
           {shop.hours&&<p>{shop.hours}</p>}
           {shop.phone&&<a href={"tel:"+shop.phone.replace(/[^+0-9]/g,"")}>{shop.phone}</a>}
           {shop.email&&<a href={"mailto:"+shop.email}>{shop.email}</a>}
-          <SocialLinks/>
         </div>
       </div>
       <div>
         <span>© {new Date().getFullYear()} {shop.name}</span>
         <span>Developed by Abdul Rahim</span>
         <span>
-          <Link to="/faq">FAQs</Link>　·　<Link to="/terms">Terms</Link>
+          <Link to="/terms">Terms</Link>
         </span>
       </div>
     </footer>
   );
 }
 
-export function SocialLinks(){
- const shop=useShop();
- const links=[["Instagram",shop.instagram,FaInstagram],["WhatsApp",validateWhatsAppNumber(shop.whatsapp)&&"https://wa.me/"+shop.whatsapp,FaWhatsapp],["Facebook",shop.facebook,FaFacebookF]];
- return <span className="kc-networks">{links.map(([title,url,Icon])=>url?<a key={title} href={url} target="_blank" rel="noopener noreferrer" title={title} aria-label={title}><Icon size={19} aria-hidden="true"/></a>:null)}</span>
+export function SocialLinks() {
+  const shop = useShop();
+  const links = [
+    ["Instagram", shop.instagram, FaInstagram],
+    ["WhatsApp", validateWhatsAppNumber(shop.whatsapp) && "https://wa.me/" + shop.whatsapp.replace(/\D/g, ""), FaWhatsapp],
+    ["Facebook", shop.facebook, FaFacebookF],
+  ].filter(([, url]) => url);
+  if (!links.length) return null;
+  return (
+    <span className="kc-networks" role="group" aria-label="Social media">
+      {links.map(([title, url, Icon]) => (
+        <a key={title} href={url} target="_blank" rel="noopener noreferrer">
+          <Icon size={17} aria-hidden="true" />{title}
+        </a>
+      ))}
+    </span>
+  );
 }

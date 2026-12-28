@@ -18,7 +18,8 @@ export function Foot() {
       <nav>
         <Link to="/custom-order?guide=1">Size guide</Link>
         <Link to="/shipping">Shipping</Link>
-        <Link to="/returns">Returns</Link>
+        <Link to="/returns">Returns &amp; exchanges</Link>
+        <Link to="/our-story">Our story</Link>
         <Link to="/contact">Contact us</Link>
         <SocialLinks/>
       </nav>

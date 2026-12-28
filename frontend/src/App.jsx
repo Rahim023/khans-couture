@@ -25,12 +25,12 @@ import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 
 // ⭐ NEW IMPORTS ⭐
-import ReturnPolicy from "./pages/ReturnPolicy";
-import Shipping from "./pages/Shipping";
-import FAQ from "./pages/FAQ";
+const ReturnPolicy = React.lazy(() => import("./pages/ReturnPolicy"));
+const Shipping = React.lazy(() => import("./pages/Shipping"));
+const FAQ = React.lazy(() => import("./pages/FAQ"));
 import Contact from "./pages/Contact";
 import Terms from "./pages/Terms";
-import OurStory from "./pages/OurStory";
+const OurStory = React.lazy(() => import("./pages/OurStory"));
 const AdminCustomOrders = React.lazy(() => import("./pages/AdminCustomOrders"));
 const AdminOrders = React.lazy(() => import("./pages/AdminOrders"));
 const AdminDashboard = React.lazy(() => import("./pages/AdminDashboard"));
