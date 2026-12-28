@@ -155,6 +155,8 @@ export function summarize(
               : "",
       });
   }
+  const customers = { walk: 0, registered: web.length };
+  const bookings = { regular: [], bridal: [] };
   const unresolved = new Set();
   for (const row of sales) {
     const d = row.snapshot;
@@ -168,6 +170,11 @@ export function summarize(
       buyer: d.buyer?.name || "Walk-in",
     };
     if (d.due > 0) balances.push({ ...ref, due: d.due, kind: "POS" });
+    if (within(ist(d.date)) && row.status !== "returned") {
+      const code = row.customerCode || d.buyer?.customerId;
+      const walk = code === "KC-WLK" || (!code && (!d.buyer || d.buyer.name === "Walk-in customer"));
+      customers[walk ? "walk" : "registered"]++;
+    }
     if (within(ist(d.date)))
       recent.push({ ...ref, day: ist(d.date), total: d.total, due: d.due });
     // Match only returns against their own original invoice line in this period.
@@ -214,6 +221,7 @@ export function summarize(
     const base = {
       id: j.id,
       kind: "Tailoring",
+      service: j.kind === "bridal" ? "bridal" : "regular",
       number: j.reference,
       buyer: j.contact,
     };
@@ -226,6 +234,8 @@ export function summarize(
           amount: p.amount,
         });
     if (w.stage === "cancelled") continue;
+    if (w.accepted && j.booked && within(ist(j.booked)))
+      bookings[base.service].push({...base, day:ist(j.booked), amount:w.quote});
     if (w.accepted && w.quote > paid)
       balances.push({ ...base, due: w.quote - paid });
     if (w.stage === "delivered") continue;
@@ -258,6 +268,8 @@ export function summarize(
     tasks,
     balances,
     deposits,
+    bookings,
+    customers,
     web,
     recent: recent.slice(0, 10),
     warnings: [...warnings],
@@ -296,9 +308,9 @@ export async function report(pool, range) {
     ).rows;
     sales = (
       await db.query(
-        `SELECT s.id,i.snapshot,
+        `SELECT s.id,i.snapshot,s.status,c."customerId" AS "customerCode",
  (SELECT jsonb_object_agg(l."skuSnapshot",round(l."costSnapshotInr"*100)) FROM "SaleItem" l WHERE l."saleId"=s.id AND l."skuSnapshot" IS NOT NULL) costs
- FROM "Sale" s LEFT JOIN "Invoice" i ON i."saleId"=s.id WHERE s.status!='cancelled' AND
+ FROM "Sale" s LEFT JOIN "Customer" c ON c.id=s."customerId" LEFT JOIN "Invoice" i ON i."saleId"=s.id WHERE s.status!='cancelled' AND
  (s."createdAt">=($1::timestamptz AT TIME ZONE 'UTC') OR i."updatedAt">=$1::timestamptz::timestamp OR (i.snapshot->>'due')::bigint>0 OR i.snapshot IS NULL) ORDER BY s."createdAt" DESC`,
         [since],
       )
@@ -313,7 +325,9 @@ export async function report(pool, range) {
     ).rows;
     jobs = (
       await db.query(
-        `SELECT id,reference,contact,consent,to_char("followUp",'YYYY-MM-DD') AS follow,work-'history'-'measurements' AS work FROM "Enquiry" ORDER BY "createdAt" DESC`,
+        `SELECT e.id,e.reference,e.kind,e.contact,e.consent,to_char(e."followUp",'YYYY-MM-DD') AS follow,
+ e.work-'history'-'measurements' AS work,t."createdAt" AT TIME ZONE 'UTC' AS booked
+ FROM "Enquiry" e LEFT JOIN "TailoringOrder" t ON t.id=e."tailoringId" ORDER BY e."createdAt" DESC`,
       )
     ).rows;
     await db.query("COMMIT");
@@ -323,23 +337,25 @@ export async function report(pool, range) {
   } finally {
     db.release();
   }
+  const dates = { $gte: new Date(since), $lt: new Date(Date.parse(range.end + "T00:00:00+05:30") + DAY) };
   const [products, orders] = await Promise.all([
     Product.find({ _id: { $in: stocks.map((s) => s.sourceId) } })
       .select("collections status img images isDemo")
       .lean(),
     Order.find({
-      createdAt: {
-        $gte: new Date(since),
-        $lt: new Date(Date.parse(range.end + "T00:00:00+05:30") + DAY),
-      },
       status: "Delivered",
+      $or: [{ deliveredAt: dates }, { deliveredAt: null, createdAt: dates }],
     })
-      .select("orderId totalINR createdAt")
+      .select("orderId totalINR deliveredAt createdAt items.productId items.title items.quantity items.price")
       .lean(),
   ]);
   const web = orders.map((o) => ({
     number: o.orderId || String(o._id),
-    day: ist(o.createdAt),
+    day: ist(o.deliveredAt || o.createdAt),
+    items: (o.items || []).map(i => ({
+      product: i.productId, name: i.title || i.productId, qty: i.quantity,
+      amount: Math.round((i.price || 0) * 100) * i.quantity
+    })),
     amount: Math.round(o.totalINR * 100),
   }));
   return summarize(range, { stocks, sales, payments, jobs, products, web });

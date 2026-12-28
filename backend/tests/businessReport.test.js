@@ -159,3 +159,21 @@ test("Legacy replacement and return cancel only for the same line and reporting 
     null,
   );
 });
+
+test("Bookings, payment dates and customer types stay separate", () => {
+  const work = { accepted:true, stage:"stitching", quote:5000, payments:[{amount:400,at:now}] };
+  const d = summarize(period({},now), {
+    stocks:[],products:[],payments:[],web:[{amount:300}],
+    sales:[{snapshot,customerCode:"KC-WLK"},{snapshot,customerCode:"KC-123"}],
+    jobs:[
+      {kind:"regular", work, booked:now},
+      {kind:"bridal", work, booked:"2026-10-01"},
+      {kind:"bridal",work:{...work,stage:"cancelled"},booked:now},
+      {kind:"bridal",work:{...work,payments:[]},booked:now}
+    ]
+  });
+  assert.deepEqual(d.customers,{walk:1,registered:2});
+  assert.equal(d.bookings.regular.length,1);
+  assert.equal(d.bookings.bridal.length,1);
+  assert.equal(d.deposits.filter(p=>p.service==="regular").length,1);
+});

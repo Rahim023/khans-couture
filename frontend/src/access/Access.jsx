@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   ArrowLeft,
@@ -85,6 +85,8 @@ const titles = {
 export default function Access({ signup = false }) {
   const start = signup ? "signup" : "login",
     navigate = useNavigate();
+  const destination = useLocation().state?.reviewPath;
+  const afterLogin = typeof destination === "string" && /^\/(product|signature)\/[^/?#]+#reviews$/.test(destination) ? destination : "/account";
   const [mode, setMode] = useState(start),
     [values, set] = useState({}),
     [error, fail] = useState(""),
@@ -123,7 +125,7 @@ export default function Access({ signup = false }) {
     localStorage.setItem("user", JSON.stringify(user));
     localStorage.setItem("token", token);
     window.dispatchEvent(new Event("kc-session"));
-    navigate(user.isAdmin || user.role === "admin" ? "/admin" : "/account", {
+    navigate(user.isAdmin || user.role === "admin" ? "/admin" : afterLogin, {
       replace: true,
     });
   }

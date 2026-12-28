@@ -7,6 +7,7 @@ export const defaults = {
   instagram,
   address: "Nawanshahr, Punjab, India",
   hours: "",
+  mapsUrl: "",
   email: "",
   phone: "",
   facebook: "",

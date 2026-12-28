@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import {
-  AreaChart,
-  Area,
+  LineChart,
+  Line,
   CartesianGrid,
   ResponsiveContainer,
   Tooltip,
@@ -64,6 +64,7 @@ function tip({ active, payload }) {
 }
 export function Trend({ d, show }) {
   const [grain, set] = useState("Daily"),
+    [payments, compare] = useState(false),
     [hidden, hide] = useState("");
   const bins = new Map();
   const key = (t) =>
@@ -85,7 +86,7 @@ export function Trend({ d, show }) {
         rows: [],
       });
   }
-  for (const r of [...d.lines, ...d.receipts]) {
+  for (const r of [...d.lines, ...(payments ? d.receipts : d.web)]) {
     const p = bins.get(key(r.day));
     if (!p) continue;
     if (r.net != null) p.sales += r.net;
@@ -101,7 +102,7 @@ export function Trend({ d, show }) {
   return (
     <article className="kd-panel kd-trend">
       <div className="kd-row">
-        <h2>Sales &amp; payments</h2>
+        <h2>Sales trend</h2>
         <div className="kd-tabs">
           {["Daily", "Weekly", "Monthly"].map((g) => (
             <button key={g} aria-pressed={grain === g} onClick={() => set(g)}>
@@ -111,6 +112,11 @@ export function Trend({ d, show }) {
         </div>
       </div>
       <div className="kd-legend">
+        <select aria-label="Compare showroom sales with" value={payments?"receipts":"web"}
+          onChange={e=>{compare(e.target.value==="receipts");hide("")}}>
+          <option value="web">Sales by channel</option>
+          <option value="receipts">POS sales &amp; payments</option>
+        </select>
         {["sales", "paid"].map((k, i) => (
           <button
             key={k}
@@ -118,13 +124,14 @@ export function Trend({ d, show }) {
             onClick={() => hide(hidden === k ? "" : k)}
           >
             <i style={{ background: colors[i] }} />
-            {i ? "Payments received" : "Sales"}
+            {i ? (payments ? "POS payments" : "Website") : "Showroom"}
           </button>
         ))}
       </div>
+      {data.length === 1 && <small>One period selected. Choose more dates or a finer interval to see a line.</small>}
       <div className="kd-graph">
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-          <AreaChart
+          <LineChart
             data={data}
             margin={{ left: 0, right: 16, top: 14, bottom: 0 }}
             onClick={(e) => {
@@ -152,16 +159,15 @@ export function Trend({ d, show }) {
             />
             <Tooltip content={tip} isAnimationActive={false} />
             {["sales", "paid"].map((k, i) => (
-              <Area
+              <Line
                 key={k}
                 type="linear"
                 dataKey={k}
                 hide={hidden === k}
-                name={i ? "Payments received" : "Sales"}
+                name={i ? (payments ? "POS payments" : "Website") : "Showroom"}
                 stroke={colors[i]}
                 strokeWidth={2.5}
-                fill={colors[i]}
-                fillOpacity={i ? 0 : 0.055}
+                strokeDasharray={i ? "6 4" : undefined}
                 dot={
                   data.length <= 32
                     ? { r: 3, fill: "white", strokeWidth: 2 }
@@ -171,7 +177,7 @@ export function Trend({ d, show }) {
                 isAnimationActive={false}
               />
             ))}
-          </AreaChart>
+          </LineChart>
         </ResponsiveContainer>
       </div>
       <button
@@ -202,9 +208,13 @@ function Breakdown({ items, onSelect }) {
   ));
 }
 export function Mix({ d, show }) {
+  const [website, switchChannel] = useState(false);
+  const ranking = website ? d.web.flatMap(o => o.items.map(i => ({
+    ...i, number:o.number, day:o.day, tab:"orders", collection:"Website"
+  }))) : d.lines.map(l => ({...l, product:l.product || l.sku}));
   const groups = by(d.lines, "collection", "net"),
     methods = by(d.receipts, "method", "amount"),
-    top = by(d.lines, "sku", "qty")
+    top = by(ranking, "product", "qty")
       .filter((t) => t.value > 0)
       .slice(0, 3);
   const click = (item) => show(item.name, item.rows);
@@ -286,7 +296,7 @@ export function Mix({ d, show }) {
           </button>
         ))}
         <small>
-          Online shows delivered orders by order date, separately from POS.
+          Website uses delivery date, or order date for older records without a delivery date.
         </small>
         <button
           className="kd-link"
@@ -300,6 +310,9 @@ export function Mix({ d, show }) {
         <div className="kd-row">
           <h2>Best sellers</h2>
           <small>Units sold</small>
+        </div>
+        <div className="kd-tabs">
+          {["Showroom","Website"].map((channel,i)=><button key={channel} aria-pressed={website===!!i} onClick={()=>switchChannel(!!i)}>{channel}</button>)}
         </div>
         {top.map(({ name, value, rows }) => {
           const l = rows[0];
@@ -347,4 +360,28 @@ export function Mix({ d, show }) {
       </article>
     </div>
   );
+}
+
+export function OrdersSummary({d,show}) {
+  const {walk, registered} = d.customers;
+  const total = walk + registered;
+  return <div className="kd-three kd-summary">
+    {["regular","bridal"].map(kind=>{
+      const rows=d.bookings[kind], title=kind==="regular"?"Custom orders":"Bridal orders";
+      const receipts=d.deposits.filter(r=>r.service===kind);
+      return <article className="kd-panel" key={kind}>
+        <h2>{title}</h2>
+        <button className="kd-row" onClick={()=>show(title, rows)}>Booked <b>{rows.length}</b></button>
+        <button className="kd-row" onClick={()=>show(title+" · Payments",receipts)}>Received <b>{money(sum(receipts,"amount"))}</b></button>
+      </article>
+    })}
+    <article className="kd-panel">
+      <h2>Customer types</h2>
+      {total ? <>
+        <div className="kd-stack" aria-hidden="true"><span style={{width:registered/total*100+"%",background:colors[0]}}/><span style={{flex:1,background:colors[1]}}/></div>
+        <div className="kd-row"><span>Registered · {registered}</span><span>Walk-in · {walk}</span></div>
+        <small>Product purchases, including website deliveries</small>
+      </> : <p>No purchases in this period.</p>}
+    </article>
+  </div>
 }

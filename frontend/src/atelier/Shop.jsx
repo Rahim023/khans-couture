@@ -423,10 +423,10 @@ function Filter({ rows, q, apply, close }) {
   );
 }
 export default function Shop({ collection = "all" }) {
-  const ratings=useRatings();
   return <Catalogue key={collection} collection={collection} />;
 }
 function Catalogue({ collection }) {
+  const ratings = useRatings();
   const [title, copy] = descriptions[collection],
     bridal = collection === "bridals",
     cloth = collection === "unstitched";

@@ -191,7 +191,8 @@ export default function Business({ request }) {
                     )}
                     {field("email", "Contact email", 120, "email")}
                     {field("address", "Showroom address", 160, "area")}
-                    {field("hours", "Opening hours", 100, "area")}
+                    {field("mapsUrl", "Google Maps link", 2048, "url", "Paste the showroom’s Google Maps share link. Leave blank to hide Visit our store.")}
+          {field("hours", "Opening hours", 100, "area")}
                   </div>
                 </>
               )}

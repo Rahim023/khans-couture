@@ -4,6 +4,7 @@ const methods = ["Cash", "UPI", "Card"];
 const fields = {
   name: 42,
   address: 160,
+  mapsUrl: 2048,
   hours: 100,
   phone: 22,
   whatsapp: 22,
@@ -44,6 +45,18 @@ export function validate(input) {
     }
   if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email))
     fail("Check the contact email.");
+  if (data.mapsUrl) {
+    let url;
+    try { url = new URL(data.mapsUrl); } catch {}
+    const host = url?.hostname;
+    const path = url?.pathname;
+    const maps = ["google.com","www.google.com","google.co.in","www.google.co.in","google.ca","www.google.ca","goo.gl"].includes(host) && /^\/maps(\/|$)/.test(path);
+    const share = host === "maps.app.goo.gl" && path.length > 1;
+    const direct = ["maps.google.com","maps.google.co.in","maps.google.ca"].includes(host) && (path === "/" || /^\/maps(\/|$)/.test(path));
+    if (!url || url.protocol !== "https:" || url.username || url.password || url.port || !(maps || share || direct))
+      fail("Paste a secure Google Maps location link.");
+    data.mapsUrl = url.href;
+  }
   for (const [k, domain] of Object.entries({
     logo: "res.cloudinary.com",
     instagram: "instagram.com",

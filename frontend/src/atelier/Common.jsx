@@ -13,6 +13,7 @@ export function Foot() {
       <div>
         <Link to="/">{shop.name.toUpperCase()}</Link>
         <p>{shop.address}</p>
+        {shop.mapsUrl && <a href={shop.mapsUrl} target="_blank" rel="noopener noreferrer">Visit our store</a>}
       </div>
       <nav>
         <Link to="/custom-order?guide=1">Size guide</Link>

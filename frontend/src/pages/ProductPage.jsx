@@ -7,7 +7,8 @@ import Header from "../components/Header";
 import LoginGuard from "../components/LoginGuard";
 import PopupModal from "../components/PopupModal";
 import WhatsAppOrderButton from "../components/WhatsAppOrderButton";
-import { Foot, Photo } from "../atelier/Common";
+import Footer from "../components/Footer";
+import { Photo } from "../atelier/Common";
 import { useCurrency } from "../context/CurrencyContext";
 import { api } from "../services/api";
 import { primaryImage } from "../storefront/catalogue";
@@ -92,7 +93,7 @@ export default function ProductPage({ signature = false }) {
         <p role={loadError ? "alert" : "status"}>{loadError || "Loading piece…"}</p>
         {loadError && <Link to="/products" className="at-btn">Explore collection</Link>}
       </div></main>
-      <Foot />
+      <Footer />
     </>;
   }
 
@@ -183,7 +184,7 @@ export default function ProductPage({ signature = false }) {
         <section className="kc-product-info">
           <p className="at-tag">{product.isDemo ? "Demo piece" : signature ? "Signature collection" : product.category || "Khan's Couture"}</p>
           <h1>{product.title}</h1>
-          {!product.isDemo && <a href="#reviews" className="at-under">{ratings?.has(String(productId))?<Score stats={ratings.get(String(productId))}/>:"Review this piece"}</a>}
+          {!product.isDemo && <a href="#reviews" className="at-under">{ratings?.has(String(productId))?<Score stats={ratings.get(String(productId))}/>:"Customer reviews"}</a>}
           <p className="kc-product-price">{product.priceFrom && "Starting from "}{currencySymbol}{convertPrice(product.price)}</p>
           <p aria-live="polite" className={`kc-product-stock ${available ? "" : "unavailable"}`}>{available ? (sizeRequired && !size ? "Choose a size" : stock + " available") : "Out of stock"}</p>
           {import.meta.env.DEV && product.inventoryMode === "setup" && <p role="alert">Setup mode uses MongoDB stock. Restart the API in postgres mode to use showroom balances.</p>}
@@ -214,6 +215,6 @@ export default function ProductPage({ signature = false }) {
     {!product.isDemo && productId && <Reviews key={productId} productId={String(productId)} stats={ratings?.get(String(productId))}/>}
     <PopupModal isOpen={!!popup} title={popup?.title} message={popup?.message} redirectTo={popup?.redirectTo} actionLabel={popup?.actionLabel} tone={popup?.title?.startsWith("Unable") ? "warning" : "success"} closeModal={() => setPopup(null)} />
     <LoginGuard isOpen={cartLogin || wishlistLogin} onClose={() => { setCartLogin(false); setWishlistLogin(false); }} />
-    <Foot />
+    <Footer />
   </>;
 }

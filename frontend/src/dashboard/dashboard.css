@@ -722,3 +722,10 @@
 .kd .rdp-root .rdp-day_button {
   justify-content: center;
 }
+.kd-summary .kd-row {width:100%;margin-top:12px;font-size:14px;flex-wrap:wrap}
+.kd-summary b {color:var(--wine);font-size:18px}
+.kd-summary small {display:block;margin-top:9px}
+.kd .kd-legend {flex-wrap:wrap;gap:12px}
+.kd-legend select {border:1px solid var(--rule);border-radius:7px;padding:6px 8px;color:var(--wine);background:white;font-size:13px}
+.kd .kd-graph .recharts-line-curve {stroke-width:2.5px}
+.kd-top .kd-tabs {margin:12px 0;max-width:100%}

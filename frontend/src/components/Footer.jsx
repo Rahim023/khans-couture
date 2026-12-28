@@ -2,7 +2,7 @@ import {FaInstagram,FaWhatsapp,FaFacebookF} from "react-icons/fa";
 import {useShop} from "../business/shop";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, MapPin, ArrowUpRight } from "lucide-react";
 import { api } from "../services/api";
 import { collections } from "../storefront/brand";
 import { validateWhatsAppNumber } from "../utils/whatsapp";
@@ -81,6 +81,7 @@ export default function Footer() {
         <div>
           <h2>Contact</h2>
           <Link to="/contact">{shop.address}</Link>
+          {shop.mapsUrl && <a className="kc-location" href={shop.mapsUrl} target="_blank" rel="noopener noreferrer"><MapPin size={16}/>Visit our store<ArrowUpRight size={15}/></a>}
           {shop.hours&&<p>{shop.hours}</p>}
           {shop.phone&&<a href={"tel:"+shop.phone.replace(/[^+0-9]/g,"")}>{shop.phone}</a>}
           {shop.email&&<a href={"mailto:"+shop.email}>{shop.email}</a>}

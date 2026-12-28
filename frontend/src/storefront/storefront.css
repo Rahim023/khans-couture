@@ -954,3 +954,26 @@ button.kc-request,.kc-bag-details button.kc-request {display:inline-flex;align-i
   .kc-nav .kc-wordmark {font-size:0}
   .kc-nav .kc-wordmark img {width:74px}
 }
+
+.kc-home .kc-numbers {
+  background: linear-gradient(110deg,#f8f0e2,#fffdf7 52%,#f8f0e2);
+  border-block: 1px solid #e9dece;
+  color: #45212b;
+}
+.kc-home .kc-numbers dd {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  color: #501525;
+  font: 600 clamp(28px,3.5vw,50px)/1 "Cormorant Garamond",Georgia,serif;
+  font-variant-numeric: lining-nums;
+}
+.kc-home .kc-numbers dd svg {color:#996d33}
+.kc-home .kc-numbers dt {letter-spacing:.02em}
+.kc-bottom a.kc-location {display:inline-flex;gap:7px;align-items:center;font-weight:700}
+@media(max-width:600px){
+ .kc-home .kc-numbers dd svg{width:24px;height:24px}
+ .kc-home .kc-numbers dd{gap:9px}
+}

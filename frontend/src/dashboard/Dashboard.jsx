@@ -33,7 +33,7 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
-import { money, date, Trend, Mix } from "./Performance";
+import { money, date, Trend, Mix, OrdersSummary } from "./Performance";
 import "./dashboard.css";
 const alerts = [
   ["Overdue orders", AlarmClock],
@@ -401,14 +401,14 @@ function Desk({ request, user, go, logout, people, orders }) {
           <div className="kd-stats">
             {[
               [
-                "Sales",
+                "Showroom sales",
                 t.sales,
                 money(t.todaySales) + " today",
                 ShoppingBag,
                 d.lines,
               ],
               [
-                "Payments received",
+                "POS payments",
                 t.paid,
                 money(t.todayPaid) + " today",
                 Wallet,
@@ -474,6 +474,7 @@ function Desk({ request, user, go, logout, people, orders }) {
               })}
             </article>
           </div>
+          <OrdersSummary d={d} show={show} />
           <Mix d={d} show={show} />
           <article className="kd-panel kd-invoices">
             <div className="kd-row">
@@ -539,6 +540,9 @@ function Desk({ request, user, go, logout, people, orders }) {
           <details>
             <summary>How these numbers work</summary>
             <p>
+              Custom and bridal bookings use the approval date and exclude cancelled jobs.
+              Receipts use payment dates, including payments on earlier bookings.
+              Customer types count showroom invoices excluding full returns, plus delivered website orders.
               Sales are POS merchandise after discounts and returns, excluding
               tax and services. Returns count on the return date. Gross profit
               deducts recorded product costs. If a cost is missing, a fully

@@ -1,6 +1,8 @@
 import Reviews, { useRatings } from "../reviews/Reviews";
 import {useShop} from "../business/shop";
-import React, { useState } from "react";
+import { api } from "../services/api";
+import { Shirt, UsersRound, BadgeCheck, Truck } from "lucide-react";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, ArrowLeft, ArrowRight } from "lucide-react";
 import Header, { Monogram } from "../components/Header";
@@ -91,6 +93,15 @@ function Atelier() {
 export default function Home() {
   const {instagram}=useShop();
   const ratings=useRatings();
+  const [customers, setCustomers] = useState(null);
+  useEffect(() => {
+    const c = new AbortController();
+    const refresh = () => api.get("/customer-count", { signal: c.signal })
+      .then(({data}) => setCustomers(data.label)).catch(() => {});
+    refresh();
+    window.addEventListener("focus",refresh);
+    return () => { c.abort(); window.removeEventListener("focus",refresh); };
+  }, []);
   const products = useCatalogue();
   const available = products.items?.filter((p) => !p.isDemo && Number(p.stock) > 0).length;
   return (
@@ -177,14 +188,14 @@ export default function Home() {
         </section>
         <dl className="kc-numbers">
           {[
-            ["Available pieces", available ?? "—"],
-            ["Customers", "—"],
-            ["Verified reviews", ratings?.verified ?? "—"],
-            ["Shipping", "By enquiry"],
-          ].map(([label, value]) => (
+            ["Available pieces", available ?? "—", Shirt],
+            ["Customers", customers ?? "—", UsersRound],
+            ["Verified reviews", ratings?.verified ?? "—", BadgeCheck],
+            ["Shipping", "By enquiry", Truck],
+          ].map(([label, value, Icon]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>{value}</dd>
+              <dd><Icon aria-hidden="true" size={30} strokeWidth={1.4}/>{value}</dd>
             </div>
           ))}
         </dl>
@@ -209,15 +220,7 @@ export default function Home() {
             alt="Suit sketches with silk and embroidery samples"
           />
         </section>
-        <section className="kc-clients">
-          <p className="kc-kicker">Client stories</p>
-          <h2>Worn by you</h2>
-          <p>Have a Khan’s Couture piece in your wardrobe?</p>
-          <Link className="kc-more" to="/contact">
-            Share your experience →
-          </Link>
-        </section>
-        <Reviews stats={ratings?.all}/>
+        {ratings?.all.count > 0 && <Reviews stats={ratings.all}/>}
         {instagram && <section className="kc-social">
           <h2>On Instagram</h2>
           <a href={instagram} target="_blank" rel="noreferrer">

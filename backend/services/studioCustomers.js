@@ -1,3 +1,5 @@
+import { isCustomer } from "./customerCount.js";
+export { isCustomer };
 import { randomUUID } from "node:crypto";
 import Order from "../models/orders.js";
 import User from "../models/User.js";
@@ -13,19 +15,6 @@ export function contactNumber(value) {
     );
   const key = phoneKey(value);
   return key.length === 10 ? "+" + key : key;
-}
-export function isCustomer(user) {
-  const owners = (process.env.ADMIN_EMAILS || "")
-    .toLowerCase()
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return (
-    user.role !== "admin" &&
-    !(
-      user.emailVerified !== false && owners.includes(user.email?.toLowerCase())
-    )
-  );
 }
 export async function directory(db) {
   const [accounts, local, orders] = await Promise.all([

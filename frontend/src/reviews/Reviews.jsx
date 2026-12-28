@@ -227,7 +227,8 @@ export default function Reviews({
   try {
     staff = JSON.parse(localStorage.getItem("user") || "null");
   } catch {}
-  const canWrite = !admin && !staff?.isAdmin && staff?.role !== "admin";
+  const customer = !signed || (!staff?.isAdmin && staff?.role !== "admin");
+  const canWrite = !admin && customer && (mine || productId !== "");
   const products = new Map();
   if (mine)
     for (const o of orders)
@@ -269,6 +270,7 @@ export default function Reviews({
     notify("");
     open({ id, row });
   }
+  if (!admin && !mine && !productId && !data?.total && page === 1) return null;
   return (
     <section
       className={"kr " + (admin ? "kr-admin" : mine ? "kr-mine" : "kr-public")}
@@ -282,7 +284,7 @@ export default function Reviews({
               : mine
                 ? "Your feedback"
                 : productId
-                  ? "The finer details"
+                  ? "Your experience"
                   : "Khan’s Couture"}
           </small>
           <h2>
@@ -291,7 +293,7 @@ export default function Reviews({
               : admin
                 ? "Customer reviews"
                 : productId
-                  ? "Piece reviews"
+                  ? "Customer reviews"
                   : "Customer stories"}{" "}
             <Score stats={stats} />
           </h2>
@@ -312,10 +314,11 @@ export default function Reviews({
               {mine ? "Review the boutique" : "Write a review"}
             </button>
           ) : (
-            <Link to="/login">Sign in to review</Link>
+            <Link className="kr-main" to="/login" state={{reviewPath:window.location.pathname+"#reviews"}}><PenLine size={15}/>Sign in to write a review</Link>
           ))
         )}
       </div>
+      {productId && !customer && <p>Admin view · Sign in with a customer account to write a review.</p>}
       {mine && canWrite && products.size > 0 && (
         <label>
           Review a delivered piece
@@ -373,13 +376,13 @@ export default function Reviews({
         </p>
       ) : !data ? (
         <p role="status">Loading reviews…</p>
-      ) : !data.total ? (
+      ) : !data.total && editor ? null : !data.total ? (
         <p>
           {admin
             ? "No " + status + " reviews."
             : mine
               ? "Your submitted reviews will appear here."
-              : "No published reviews yet."}
+              : customer ? "Be the first to share how this piece fits and feels." : "No customer reviews yet."}
         </p>
       ) : (
         <div className="kr-grid">
