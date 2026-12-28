@@ -1,3 +1,4 @@
+import {recordOrderCost} from "../services/orderCosts.js";
 import { restoreProduct } from "../services/productArchive.js";
 import {adminBusiness} from "../services/businessSettings.js";
 import {businessReport} from "../services/businessReport.js";
@@ -40,6 +41,7 @@ const productUpload = multer({
 router.use(protect, requireAdmin);
 router.route("/business-settings").get(adminBusiness).put(adminBusiness);
 router.get("/business-report",businessReport);
+router.put("/orders/:id/cost",recordOrderCost);
 router.use("/atelier",atelierAdmin);
 router.use("/pos",pos);
 router.route("/product-settings").get(configure).put(configure);

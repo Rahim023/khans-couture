@@ -35,7 +35,9 @@ test("POS and website revenue, profit, collections and current balances", () => 
   assert.equal(hours[12].total, 1100);
   assert.equal(hours[12].orders, 2);
   d.website.sales[0].profit = null;
-  assert.equal(performanceFor(d, "Both").profit, null);
+  assert.equal(performanceFor(d, "Both").profit, 200);
+  assert.equal(performanceFor(d, "Both").missingCosts, 1);
+  assert.equal(performanceFor(d, "Website").profit, null);
   assert.equal(performanceFor(d, "Showroom").profit, 200);
 });
 test("Walk-in and cancelled invoices never get WhatsApp links", () => {

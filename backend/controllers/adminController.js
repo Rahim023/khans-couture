@@ -1,3 +1,4 @@
+import {snapshotCost} from "../services/orderCosts.js";
 import { saveContact, contactError } from "../services/webContact.js";
 import {enrich,attributes,syncReference} from "../services/catalogueSettings.js";
 import crypto from "crypto";
@@ -210,6 +211,7 @@ export const createAdminOrder = async (req, res) => {
         country: cleanText(shippingAddress.country),
       },
       items: normalizedItems,
+      merchandiseCostPaise: await snapshotCost(normalizedItems),
       totalINR,
       status: "Ordered",
     });

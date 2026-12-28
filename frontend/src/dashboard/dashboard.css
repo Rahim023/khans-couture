@@ -742,3 +742,7 @@
 .kd-hour-key span.kd-web-key:first-child:before{border-top-style:solid}
 .kd-hours small{display:block;margin-top:9px;color:#75675f}
 .kd .kd-all-title{margin:26px 0 12px}
+.kd-cost-entry {padding:18px 0;border-top:1px solid #eae1d6;overflow-wrap:anywhere}
+.kd-cost-entry label {display:block;margin:12px 0}
+.kd-cost-entry input[type=number] {display:block;padding:9px;border:1px solid #ddd0bc;border-radius:8px;margin-top:6px}
+.kd-cost-entry input[type=checkbox] {width:16px;height:16px;vertical-align:middle}

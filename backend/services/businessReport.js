@@ -1,3 +1,4 @@
+import {costLookup} from "./orderCosts.js";
 import Product from "../models/Products.js";
 import Order from "../models/orders.js";
 import { previewItem } from "./demoCatalogue.js";
@@ -302,7 +303,8 @@ export function summarize(
     },
   };
 }
-export function websiteSummary(orders,{start,end,today}){
+export function websiteSummary(orders,{start,end,today},stocks=[]){
+  const estimate=costLookup(stocks);
   const sales=[],receipts=[],balances=[];
   let unknownBalances=0;
   for(const o of orders){
@@ -310,8 +312,13 @@ export function websiteSummary(orders,{start,end,today}){
     const base={number:o.orderId||String(o._id),tab:"orders",kind:"Website"};
     const day=ist(o.createdAt),amount=Math.round(o.totalINR*100);
     if((day>=start&&day<=end)||day===today){
+      const recorded=Number.isSafeInteger(o.merchandiseCostPaise);
+      const cost=recorded?o.merchandiseCostPaise:estimate(o.items);
       sales.push({...base,day,time:clock(o.createdAt),amount,
-       profit:Number.isSafeInteger(o.merchandiseCostPaise)?amount-o.merchandiseCostPaise:null});
+        profit:cost==null?null:amount-cost,
+        ...(!recorded && {costOrder:String(o._id),revision:o.revision||0,
+          estimatedCost:cost,name:(o.items||[]).map(i=>[i.title||i.productId,i.size,i.colour,"× "+i.quantity].filter(Boolean).join(" ")).join(", ")})
+      });
     }
     for(const p of o.payments||[]){
       if(!p.at||!Number.isSafeInteger(p.amount))continue;
@@ -333,7 +340,7 @@ export async function report(pool, range) {
   try {
     await db.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     stocks = (
-      await db.query(`SELECT v.sku,r.title,r."sourceId",i.quantity,i.quantity-i.reserved available,i."lowStockThreshold" threshold,coalesce(v."costPriceInr",r."costPriceInr") cost
+      await db.query(`SELECT v.sku,v.size,v.colour,r.title,r."sourceId",i.quantity,i.quantity-i.reserved available,i."lowStockThreshold" threshold,coalesce(nullif(v."costPriceInr",0),r."costPriceInr") cost
  FROM "ProductReference" r JOIN "ProductVariant" v ON v."productId"=r.id LEFT JOIN "Inventory" i ON i."variantId"=v.id WHERE r."sourceType"='products'`)
     ).rows;
     sales = (
@@ -370,7 +377,7 @@ export async function report(pool, range) {
   const dates = { $gte: new Date(since), $lt: new Date(Date.parse(range.end + "T00:00:00+05:30") + DAY) };
   const [confirmed, products, orders] = await Promise.all([
     Order.find({status:{$nin:["Pending","Cancelled"]}})
-      .select("orderId createdAt totalINR status paidPaise payments.amount payments.method payments.at +merchandiseCostPaise")
+      .select("orderId createdAt totalINR status paidPaise payments.amount payments.method payments.at revision items.productId items.sku items.title items.quantity items.size items.colour +merchandiseCostPaise")
       .lean(),
     Product.find({ _id: { $in: stocks.map((s) => s.sourceId) } })
       .select("collections status img images isDemo")
@@ -391,7 +398,7 @@ export async function report(pool, range) {
     })),
     amount: Math.round(o.totalINR * 100),
   }));
-  return {...summarize(range, { stocks, sales, payments, jobs, products, web }),website:websiteSummary(confirmed,range)};
+  return {...summarize(range, { stocks, sales, payments, jobs, products, web }),website:websiteSummary(confirmed,range,stocks)};
 }
 export async function businessReport(req, res) {
   res.set("Cache-Control", "private, no-store");

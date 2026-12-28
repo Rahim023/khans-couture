@@ -14,15 +14,23 @@ export function performanceFor(d, channel) {
     ...(store ? d.balances.filter((r) => r.kind === "POS") : []),
     ...(online ? w.balances : []),
   ];
-  const missing =
-    (store && d.totals.profit == null) || web.some((o) => o.profit == null);
+  const known = web.filter((o) => o.profit != null);
+  const missingCosts = web.length - known.length;
+  const estimated = known.some((o) => o.estimatedCost != null);
+  const incomplete =
+    (store && d.totals.profit == null) ||
+    (missingCosts && !known.length && !lines.length);
   return {
     salesRows,
     paymentRows,
     dueRows,
     sales: (store ? d.totals.sales : 0) + sum(web, "amount"),
     paid: sum(paymentRows, "amount"),
-    profit: missing ? null : (store ? d.totals.profit : 0) + sum(web, "profit"),
+    profit: incomplete
+      ? null
+      : (store ? d.totals.profit : 0) + sum(known, "profit"),
+    estimated,
+    missingCosts,
     due: sum(dueRows, "due"),
     unknown: online ? w.unknownBalances : 0,
     todaySales: (store ? d.totals.todaySales : 0) + (online ? w.todaySales : 0),

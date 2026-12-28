@@ -50,3 +50,75 @@ test("Ten days include today in India across a year boundary", () => {
     today: "2027-01-01",
   });
 });
+
+test("Historical estimates use matching stock and never override recorded profit", () => {
+  const day = "2026-12-27";
+  const product = { productId: "S", quantity: 2, size: "M" };
+  const stocks = [
+    { sourceId: "S", sku: "small", size: "S", cost: 10 },
+    { sourceId: "S", sku: "medium", size: "M", cost: "20.25" },
+  ];
+  const legacy = {
+    items: [product],
+    totalINR: 50,
+    createdAt: day,
+    status: "Delivered",
+  };
+  const result = websiteSummary(
+    [
+      legacy,
+      { ...legacy, merchandiseCostPaise: 5500 },
+      { ...legacy, items: [{ ...product, size: "" }] },
+      { ...legacy, items: [{ ...product, sku: "other" }] },
+      { ...legacy, items: [product, { productId: "untracked", quantity: 1 }] },
+      { ...legacy, merchandiseCostPaise: 0 },
+    ],
+    { today: day, start: day, end: day },
+    stocks,
+  );
+  assert.deepEqual(
+    result.sales.map((o) => o.profit),
+    [950, -500, null, null, null, 5000],
+  );
+  assert.equal(result.sales[0].estimatedCost, 4050);
+  assert.equal(result.sales[1].estimatedCost, undefined);
+  assert.equal(websiteCost([], stocks), null);
+});
+
+test("Only confirmed orders with no existing cost and a matching revision can be repaired", async (t) => {
+  const { recordOrderCost } = await import("../services/orderCosts.js");
+  const { default: Order } = await import("../models/orders.js");
+  const update = t.mock.method(Order, "updateOne", async () => ({
+    matchedCount: 0,
+  }));
+  const res = {
+    status(n) {
+      this.code = n;
+      return this;
+    },
+    json(body) {
+      this.result = body;
+    },
+  };
+  const req = {
+    params: { id: "a".repeat(24) },
+    body: { costPaise: -20, revision: 2 },
+  };
+  await recordOrderCost(req, res);
+  assert.equal(res.code, 400);
+  assert.equal(update.mock.callCount(), 0);
+  req.body.costPaise = 10001;
+  await recordOrderCost(req, res);
+  assert.equal(res.code, 409);
+  const [where, change] = update.mock.calls[0].arguments;
+  assert.deepEqual(where.status.$nin, ["Pending", "Cancelled"]);
+  assert.equal(where.revision, 2);
+  assert.equal(where.merchandiseCostPaise, null);
+  assert.deepEqual(change, {
+    $set: { merchandiseCostPaise: 10001 },
+    $inc: { revision: 1 },
+  });
+  update.mock.mockImplementation(async () => ({ matchedCount: 1 }));
+  await recordOrderCost(req, res);
+  assert.equal(res.result.saved, true);
+});

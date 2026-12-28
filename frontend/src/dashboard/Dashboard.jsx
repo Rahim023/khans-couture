@@ -1,3 +1,4 @@
+import CostReview from "./CostReview";
 import SalesOverview, { SalesFilters } from "./SalesOverview";
 import {performanceFor} from "./channels.mjs";
 import React, { useState, useEffect, useRef } from "react";
@@ -100,7 +101,7 @@ function Details({ detail, close, go }) {
                 ? "inventory"
                 : "orders");
         const text =
-          detail.name === "Gross profit" ? money(r.profit) : r.net != null ? money(r.net)
+          detail.name === "Gross profit" ? (r.profit==null?"Cost needed":(r.estimatedCost!=null?"Est. ":"")+money(r.profit)) : r.net != null ? money(r.net)
             : r.amount != null
               ? money(r.amount)
               : r.due != null
@@ -177,6 +178,8 @@ function Desk({ request, user, go, logout, people, orders }) {
   }, [refetch]);
   const show = (name, rows) => select({ name, rows });
   const [channel,changeChannel]=useState("Both");
+  const [reviewCosts,review]=useState(false);
+  const costRows=d && channel!=="Showroom" ? d.website.sales.filter(o=>o.costOrder).sort((a,b)=>Number(a.estimatedCost!=null)-Number(b.estimatedCost!=null)) : [];
   const t = d && performanceFor(d,channel),
     all = d ? [...d.tasks, ...d.stock.filter((r) => r.flag)] : [];
   const name = user?.username || user?.email?.split("@")[0] || "Administrator";
@@ -352,6 +355,8 @@ function Desk({ request, user, go, logout, people, orders }) {
                 t.profit,
                 t.profit == null
                   ? "Review missing costs"
+                  : t.missingCosts ? "Partial · "+t.missingCosts+" orders excluded"
+                  : t.estimated ? "Estimated · current costs"
                   : t.sales > 0
                     ? +((100 * t.profit) / t.sales).toFixed(1) +
                       "% product margin"
@@ -367,12 +372,12 @@ function Desk({ request, user, go, logout, people, orders }) {
                 t.dueRows,
               ],
             ].map(([label, v, note, Icon, rows], i) => (
-              <button key={label} onClick={() => show(label, rows)}>
+              <button key={label} disabled={i===2 && privateMode} onClick={() => show(label, rows)}>
                 <span>
                   {label}
                   <Icon size={19} />
                 </span>
-                <b>{i === 2 && privateMode ? "••••" : money(v)}</b>
+                <b>{i === 2 && privateMode ? "••••" : i===2 && t.missingCosts && v==null ? "Cost needed" : i===2 && v!=null ? (t.estimated?"≈ ":"") + money(v) : money(v)}</b>
                 <small>
                   {i === 2 && privateMode ? "Hidden" : note}
                   {i === 3 && <ArrowUpRight size={15} />}
@@ -381,7 +386,14 @@ function Desk({ request, user, go, logout, people, orders }) {
             ))}
           </div>
           {t.unknown>0&&<p className="kd-warning">Older website orders without payment records are excluded from known balances and payments.</p>}
-          {channel!=="Showroom" && d.website.sales.some(o=>o.profit==null) && <p className="kd-warning">Website cost was not recorded for some orders. Gross profit is unavailable for this selection.</p>}
+          {!privateMode && costRows.length>0 && <div className="kd-warning">
+            {t.missingCosts>0 && <span>{t.missingCosts} website order(s) lack costs and are excluded from profit. </span>}
+            {t.estimated && <span>Estimates use current inventory costs for orders without a saved cost. </span>}
+            <button className="kd-link" onClick={()=>review(true)}>Review website costs ({costRows.length})</button>
+          </div>}
+          {reviewCosts&&<Popup title="Website order costs" close={()=>review(false)}>
+            <CostReview sales={costRows} request={request} refresh={refetch}/>
+          </Popup>}
           <SalesOverview key={d.start+d.end} d={d} channel={channel} show={show} />
           {d.warnings.map((w) => (
             <p key={w} className="kd-warning">

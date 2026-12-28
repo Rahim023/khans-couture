@@ -1,3 +1,4 @@
+import {costLookup, snapshotCost} from "./orderCosts.js";
 import { createHash } from "node:crypto";
 import {syncBag} from "./submittedBag.js";
 import Order from "../models/orders.js";
@@ -256,16 +257,7 @@ export function orderChange(o, b, actor) {
   return change;
 }
 // Freeze costs at approval. Never guess missing historical costs from today's price.
-export function websiteCost(items,rows){
-  const costs=new Map(rows.map(r=>[JSON.stringify([r.sourceId,r.sku]),Number(r.cost)]));
-  let total=0;
-  for(const i of items){
-    const cost=costs.get(JSON.stringify([i.productId,i.sku]));
-    if(!(cost>0))return null;
-    total+=Math.round(cost*100)*i.quantity;
-  }
-  return Number.isSafeInteger(total)?total:null;
-}
+export const websiteCost = (items, rows) => costLookup(rows)(items);
 export async function manageWebsite(req, res) {
   try {
     const o = await Order.findById(req.params.id).lean(),
@@ -277,12 +269,7 @@ export async function manageWebsite(req, res) {
     const update = orderChange(o, b, String(req.user._id));
     if (o.status === "Pending" && b.status === "Ordered") {
       const priced=await quote(o.items);
-      if(mode()==="postgres"){
-        const {rows}=await database().query(`SELECT r."sourceId",v.sku,coalesce(v."costPriceInr",r."costPriceInr") cost
-          FROM "ProductReference" r JOIN "ProductVariant" v ON v."productId"=r.id
-          WHERE r."sourceType"='products' AND r."sourceId"=ANY($1::text[])`,[priced.items.map(i=>i.productId)]);
-        update.$set.merchandiseCostPaise=websiteCost(priced.items,rows);
-      }
+      update.$set.merchandiseCostPaise=await snapshotCost(priced.items);
     }
     const saved = await Order.findOneAndUpdate(
       {
