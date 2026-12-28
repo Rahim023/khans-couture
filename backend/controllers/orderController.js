@@ -1,3 +1,5 @@
+import { mode } from "../services/inventory.js";
+import { changeWithStock } from "../services/websiteStock.js";
 import { linkedTailoring } from "../services/websiteOrders.js";
 import Order from "../models/orders.js";
 import User from "../models/User.js";
@@ -164,23 +166,32 @@ export const cancelOrder = async (req, res) => {
         .status(400)
         .json({ message: "Please enter a cancellation reason." });
 
-    const updated = await Order.findOneAndUpdate(
-      {
-        _id: req.params.id,
-        user: userId,
-        status: { $in: ["Pending", "Ordered", "Processing"] },
-        $or: [{ paidPaise: 0 }, { paidPaise: { $exists: false } }],
+    const filter = {
+      _id: req.params.id,
+      user: userId,
+      status: { $in: ["Pending", "Ordered", "Processing"] },
+      stockTask: { $exists: false },
+      $or: [{ paidPaise: 0 }, { paidPaise: { $exists: false } }],
+    };
+    const change = {
+      $inc: { revision: 1 },
+      $set: {
+        status: "Cancelled",
+        cancelledReason: reason,
+        cancelledAt: new Date(),
+        stockDeducted: false,
       },
-      {
-        $inc: { revision: 1 },
-        $set: {
-          status: "Cancelled",
-          cancelledReason: reason,
-          cancelledAt: new Date(),
-        },
-      },
+    };
+    let updated = await Order.findOneAndUpdate(
+      { ...filter, stockDeducted: { $ne: true } },
+      change,
       { new: true },
     ).select("-checkoutKey -fingerprint -payments.actor");
+    if (!updated && mode() === "postgres") {
+      updated = await changeWithStock(
+        { ...filter, stockDeducted: true }, change, "return", null,
+      );
+    }
 
     if (!updated)
       return res
@@ -188,7 +199,7 @@ export const cancelOrder = async (req, res) => {
         .json({ message: "This order can no longer be cancelled." });
     res.json(updated);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(503).json({ message: "Refresh your orders to check cancellation before retrying." });
   }
 };
 

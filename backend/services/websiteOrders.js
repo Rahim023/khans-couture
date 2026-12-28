@@ -1,3 +1,5 @@
+import {changeWithStock} from "./websiteStock.js";
+import {StockError} from "./inventory.js";
 import {costLookup, snapshotCost} from "./orderCosts.js";
 import { createHash } from "node:crypto";
 import {syncBag} from "./submittedBag.js";
@@ -127,7 +129,7 @@ async function quote(lines) {
   return priceLines(lines, products);
 }
 function fail(res, e) {
-  if (e instanceof OrderIssue)
+  if (e instanceof OrderIssue || e instanceof StockError)
     return res.status(409).json({ message: e.message });
   console.error("Order operation failed", e.name, e.code);
   return res
@@ -268,19 +270,28 @@ export async function manageWebsite(req, res) {
       "Order changed. Refresh and try again.",
     );
     const update = orderChange(o, b, String(req.user._id));
+    const filter = {
+      _id: o._id,
+      status: o.status,
+      revision: o.revision ?? { $exists: false },
+      stockTask: { $exists: false },
+    };
+    let movement, lines;
     if (o.status === "Pending" && b.status === "Ordered") {
-      const priced=await quote(o.items);
-      update.$set.merchandiseCostPaise=await snapshotCost(priced.items);
+      const priced = await quote(o.items);
+      update.$set.merchandiseCostPaise = await snapshotCost(priced.items);
+      if (mode() === "postgres") {
+        movement = "sale";
+        lines = priced.items;
+        update.$set.stockDeducted = true;
+      }
+    } else if (o.stockDeducted && b.status === "Cancelled") {
+      movement = "return";
+      update.$set.stockDeducted = false;
     }
-    const saved = await Order.findOneAndUpdate(
-      {
-        _id: o._id,
-        status: o.status,
-        revision: o.revision ?? { $exists: false },
-      },
-      update,
-      { new: true, runValidators: true },
-    );
+    const saved = movement
+      ? await changeWithStock(filter, update, movement, String(req.user._id), lines)
+      : await Order.findOneAndUpdate(filter, update, { new: true, runValidators: true });
     check(saved, "Order changed. Refresh and try again.");
     return res.json(saved);
   } catch (e) {

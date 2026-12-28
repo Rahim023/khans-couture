@@ -27,6 +27,8 @@ const orderSchema = new mongoose.Schema({
   checkoutKey:{type:String,unique:true,sparse:true},
   fingerprint:String,source:String,customerNote:String,deliveryText:String,
   merchandiseCostPaise: {type:Number,select:false},
+  stockTask: {type:mongoose.Schema.Types.Mixed,select:false},
+  stockDeducted: Boolean,
   revision:{type:Number,default:0},paidPaise:Number,
   payments:[{amount:Number,at:Date,method:String,actor:String}],
   hiddenByCustomer:Boolean,deliveredAt:Date,
@@ -52,5 +54,7 @@ const orderSchema = new mongoose.Schema({
   cancelledAt: Date,
   exportedAt: Date,
 }, { timestamps: true });
+
+orderSchema.index({ "stockTask.id": 1 }, { sparse: true });
 
 export default mongoose.model("Order", orderSchema);

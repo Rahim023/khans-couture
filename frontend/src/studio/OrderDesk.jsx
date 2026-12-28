@@ -66,7 +66,7 @@ const balance = (r) =>
   cancelled(r) || r.status === "Pending" || r.paid == null
     ? null
     : r.total - r.paid;
-function Manage({ r, busy, error, close, save }) {
+function Manage({ r, postgres, busy, error, close, save }) {
   const ref = useRef(null),
     o = r.web,
     choices = actions[o.status],
@@ -166,9 +166,13 @@ function Manage({ r, busy, error, close, save }) {
               {o.status === "Pending" && (
                 <p>
                   Verify the WhatsApp conversation and delivery details before
-                  confirming. Confirmation checks availability but does not
-                  reserve stock.
+                  confirming. {postgres
+                    ? "Confirmation deducts stock automatically. Do not record a second sale in Inventory."
+                    : "Confirmation checks availability but does not reserve stock."}
                 </p>
+              )}
+              {o.stockDeducted && (
+                <p>Stock deducted. Cancelling this order returns the pieces to inventory.</p>
               )}
               <label>
                 Order status
@@ -516,7 +520,7 @@ export default function OrderDesk({
             people={people}
           />
         ) : (
-          <Manage {...modal} r={selected} />
+          <Manage {...modal} postgres={postgres} r={selected} />
         ))}
     </section>
   );

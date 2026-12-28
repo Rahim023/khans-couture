@@ -1,3 +1,5 @@
+import Order from "../models/orders.js";
+import { recoverStockChanges } from "../services/websiteStock.js";
 import shop from "../routes/shopRoutes.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -301,7 +303,17 @@ test(
     );
     const update = (body, status) =>
       call("/admin/orders/" + id, body, status, "PUT");
+    const stock = async () =>
+      Number(
+        (
+          await database().query(
+            "SELECT quantity FROM \"Inventory\" WHERE id='i'",
+          )
+        ).rows[0].quantity,
+      );
+    assert.equal(await stock(), 4);
     await update({ status: "Ordered", revision: 0 });
+    assert.equal(await stock(), 2);
     await update({ status: "Ordered", revision: 0 }, 409);
     await update({ status: "Delivered", revision: 1 }, 409);
     await update({
@@ -359,6 +371,7 @@ test(
     assert.equal(published.items[0].author, "Noor");
     assert.equal(published.items[0].reply, "Thank you");
     token = customer.token;
+    assert.equal(await stock(), 2);
     const extra = await call("/orders/requests", {
       ...request,
       key: randomUUID(),
@@ -367,6 +380,15 @@ test(
     const extraId = (await call("/orders/my-orders")).find(
       (o) => o.orderId === extra.orderId,
     )._id;
+    token = (await call("/auth/login", admin)).token;
+    await call(
+      "/admin/orders/" + extraId,
+      { status: "Ordered", revision: 0 },
+      200,
+      "PUT",
+    );
+    assert.equal(await stock(), 1);
+    token = customer.token;
     await call("/orders/cancel/" + extraId, { reason: " " }, 400, "PUT");
     await call(
       "/orders/cancel/" + extraId,
@@ -374,8 +396,97 @@ test(
       200,
       "PUT",
     );
+    assert.equal(await stock(), 2);
+    await call("/orders/cancel/" + extraId, { reason: "Retry" }, 409, "PUT");
+    assert.equal(await stock(), 2);
     await call("/orders/" + extraId, null, 200, "DELETE");
     assert.equal((await call("/orders/my-orders")).length, 1);
+    const adminToken = (await call("/auth/login", admin)).token;
+    const pendingPiece = async () => {
+      token = customer.token;
+      const { orderId } = await call("/orders/requests", {
+        ...request,
+        key: randomUUID(),
+        items: [item],
+        consume: false,
+      });
+      return (await Order.findOne({ orderId })).id;
+    };
+    await t.test(
+      "Two approvals compete for one unreserved unit; admin cancellation restores only the winner",
+      async () => {
+        const ids = [await pendingPiece(), await pendingPiece()];
+        const results = await Promise.all(
+          ids.map(async (id) => {
+            const res = await fetch(
+              "http://127.0.0.1:" +
+                server.address().port +
+                "/admin/orders/" +
+                id,
+              {
+                method: "PUT",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: "Bearer " + adminToken,
+                },
+                body: JSON.stringify({ status: "Ordered", revision: 0 }),
+              },
+            );
+            await res.text();
+            return res.status;
+          }),
+        );
+        assert.deepEqual([...results].sort(), [200, 409]);
+        assert.equal(await stock(), 1);
+        const loser = await Order.findById(ids[results.indexOf(409)]).select(
+          "+stockTask",
+        );
+        assert.equal(loser.status, "Pending");
+        assert.equal(loser.stockTask, undefined);
+        token = adminToken;
+        const winner = "/admin/orders/" + ids[results.indexOf(200)];
+        const cancel = {
+          status: "Cancelled",
+          revision: 1,
+          reason: "No longer required",
+        };
+        await call(winner, cancel, 200, "PUT");
+        await call(winner, cancel, 409, "PUT");
+        assert.equal(await stock(), 2);
+      },
+    );
+    await t.test(
+      "Recovery after SQL commit publishes the order and its payment once",
+      async (t) => {
+        const id = await pendingPiece();
+        token = adminToken;
+        const save = t.mock.method(Order, "findOneAndUpdate", () => {
+          throw Error("Simulated interruption");
+        });
+        const approval = {
+          status: "Ordered",
+          revision: 0,
+          payment: "10",
+          received: true,
+          method: "Cash",
+        };
+        await call("/admin/orders/" + id, approval, 503, "PUT");
+        save.mock.restore();
+        assert.equal(await stock(), 1);
+        assert.equal((await Order.findById(id)).status, "Pending");
+        token = customer.token;
+        await call("/orders/cancel/" + id, { reason: "Race" }, 409, "PUT");
+        await recoverStockChanges();
+        await recoverStockChanges();
+        const saved = await Order.findById(id).select("+stockTask");
+        assert.equal(saved.stockTask, undefined);
+        assert.equal(saved.status, "Ordered");
+        assert.equal(saved.paidPaise, 1000);
+        assert.equal(saved.payments.length, 1);
+        assert.equal(await stock(), 1);
+      },
+    );
+    token = customer.token;
     await call("/auth/forgot-password", { email: form.email });
     const reset = mail.text.match(/code is (\d{6})/)[1];
     await call("/auth/reset-password", {

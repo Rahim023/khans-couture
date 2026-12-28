@@ -2,6 +2,7 @@
 import dotenv from "dotenv";
 dotenv.config();
 
+import { recoverStockChanges } from "./services/websiteStock.js";
 import {publicEnquiries} from "./routes/atelierRoutes.js";
 import {bestsellers} from "./services/bestsellers.js";
 import express from "express";
@@ -190,6 +191,12 @@ const connectAndStart = async () => {
     await backfillVisibleIds();
     await seedProductsIfEmpty();
     await startServer();
+    const syncStock = async () => {
+      try { await recoverStockChanges(); }
+      catch (err) { console.error("Website inventory recovery failed", err.name); }
+      setTimeout(syncStock, 60000).unref();
+    };
+    void syncStock();
   } catch (err) {
     console.error("❌ DB Error:", err);
     process.exit(1);
