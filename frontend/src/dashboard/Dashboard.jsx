@@ -1,4 +1,4 @@
-import Hourly from "./Hourly";
+import SalesOverview, { SalesFilters } from "./SalesOverview";
 import {performanceFor} from "./channels.mjs";
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -7,8 +7,6 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
-import { DayPicker } from "react-day-picker";
-import "react-day-picker/style.css";
 import {
   PackagePlus,
   UserPlus,
@@ -30,13 +28,13 @@ import {
   PackageX,
   ArrowUpRight,
   ChevronRight,
-  CalendarDays,
   X,
   Eye,
   EyeOff,
 } from "lucide-react";
-import { money, date, Trend, Mix, OrdersSummary } from "./Performance";
+import { money, date, Mix, OrdersSummary } from "./Performance";
 import "./dashboard.css";
+import "./salesOverview.css";
 const alerts = [
   ["Overdue orders", AlarmClock],
   ["Fittings today", Ruler],
@@ -70,37 +68,6 @@ function Popup({ title, close, children }) {
       </div>
       {children}
     </dialog>
-  );
-}
-function Calendar({ d, choose, close }) {
-  const [range, set] = useState();
-  return (
-    <Popup title="Choose dates" close={close}>
-      <DayPicker
-        mode="range"
-        selected={range}
-        onSelect={set}
-        max={365}
-        resetOnSelect
-        disabled={{ after: parseISO(d.today) }}
-        endMonth={parseISO(d.today)}
-        defaultMonth={parseISO(d.end)}
-        weekStartsOn={1}
-      />
-      <button
-        className="kd-solid"
-        disabled={!range?.from}
-        onClick={() =>
-          choose({
-            preset: "custom",
-            start: format(range.from, "yyyy-MM-dd"),
-            end: format(range.to || range.from, "yyyy-MM-dd"),
-          })
-        }
-      >
-        Apply dates
-      </button>
-    </Popup>
   );
 }
 function Details({ detail, close, go }) {
@@ -178,8 +145,7 @@ function Details({ detail, close, go }) {
   );
 }
 function Desk({ request, user, go, logout, people, orders }) {
-  const [params, set] = useState({ preset: "week" }),
-    [calendar, dates] = useState(false),
+  const [params, set] = useState({ preset: "ten" }),
     [detail, select] = useState(null),
     [q, search] = useState(""),
     [privateMode, conceal] = useState(false);
@@ -210,10 +176,6 @@ function Desk({ request, user, go, logout, people, orders }) {
     return () => window.removeEventListener("storage", update);
   }, [refetch]);
   const show = (name, rows) => select({ name, rows });
-  const choose = (p) => {
-    set(p);
-    dates(false);
-  };
   const [channel,changeChannel]=useState("Both");
   const t = d && performanceFor(d,channel),
     all = d ? [...d.tasks, ...d.stock.filter((r) => r.flag)] : [];
@@ -368,41 +330,7 @@ function Desk({ request, user, go, logout, people, orders }) {
       {!d && !error && <p role="status">Loading business records…</p>}
       {d && (
         <>
-          <div className="kd-row kd-range">
-            <div>
-              <label className="kd-channel">Channel
-                <select value={channel} onChange={e=>changeChannel(e.target.value)}>
-                  {["Both","Showroom","Website"].map(c=><option key={c}>{c}</option>)}
-                </select>
-              </label>{" "}
-              <span>
-                {date(d.start)}
-                {d.start !== d.end ? " – " + date(d.end) : ""}
-              </span>
-            </div>
-            <div className="kd-tabs">
-              {[
-                ["today", "Today"],
-                ["week", "7 days"],
-                ["month", "Month"],
-              ].map(([preset, label]) => (
-                <button
-                  key={preset}
-                  aria-pressed={params.preset === preset}
-                  onClick={() => choose({ preset })}
-                >
-                  {label}
-                </button>
-              ))}
-              <button
-                aria-pressed={params.preset === "custom"}
-                aria-label="Custom dates"
-                onClick={() => dates(true)}
-              >
-                <CalendarDays size={16} />
-              </button>
-            </div>
-          </div>
+          <SalesFilters key={d.start+d.end} d={d} channel={channel} changeChannel={changeChannel} choose={set} />
           <div className="kd-stats">
             {[
               [
@@ -454,14 +382,15 @@ function Desk({ request, user, go, logout, people, orders }) {
           </div>
           {t.unknown>0&&<p className="kd-warning">Older website orders without payment records are excluded from known balances and payments.</p>}
           {channel!=="Showroom" && d.website.sales.some(o=>o.profit==null) && <p className="kd-warning">Website cost was not recorded for some orders. Gross profit is unavailable for this selection.</p>}
-          <Hourly key={channel+d.start+d.end} d={d} channel={channel} show={show}/>
+          <SalesOverview key={d.start+d.end} d={d} channel={channel} show={show} />
           {d.warnings.map((w) => (
             <p key={w} className="kd-warning">
               {w}
             </p>
           ))}
-          <div className="kd-two">
-            <Trend key={channel} channel={channel} d={d} show={show} />
+          <h2 className="kd-all-title">Boutique overview · All channels</h2>
+          <OrdersSummary d={d} show={show} />
+          <Mix d={d} show={show}>
             <article className="kd-panel kd-attention">
               <div className="kd-row">
                 <h2>Needs attention</h2>
@@ -481,10 +410,7 @@ function Desk({ request, user, go, logout, people, orders }) {
                 );
               })}
             </article>
-          </div>
-          <h2 className="kd-all-title">Boutique overview · All channels</h2>
-          <OrdersSummary d={d} show={show} />
-          <Mix d={d} show={show} />
+          </Mix>
           <article className="kd-panel kd-invoices">
             <div className="kd-row">
               <h2>Recent invoices</h2>
@@ -552,7 +478,7 @@ function Desk({ request, user, go, logout, people, orders }) {
               Custom and bridal bookings use the approval date and exclude cancelled jobs.
               Receipts use payment dates, including payments on earlier bookings.
               Customer types count showroom invoices excluding full returns, plus delivered website orders.
-              The channel filter covers the top four totals and sales graphs. Website value uses confirmed orders by original request date, excluding pending and cancelled requests. Payments use the actual receipt date. Outstanding is the current unpaid amount, without a late-payment assumption.
+              The channel filter covers the four totals, sales graphs and best-selling pieces. Daily sales cover the full day. Hourly views cover 9 am to midnight IST. Best sellers count net showroom units and delivered website units by delivery date. Website value uses confirmed orders by original request date, excluding pending and cancelled requests. Payments use the actual receipt date. Outstanding is the current unpaid amount, without a late-payment assumption.
               Showroom sales are POS merchandise after discounts and returns, excluding
               tax and services. Returns count on the return date. Gross profit
               deducts recorded product costs. If a cost is missing, a fully
@@ -567,9 +493,7 @@ function Desk({ request, user, go, logout, people, orders }) {
               and each SKU’s threshold.
             </p>
           </details>
-          {calendar && (
-            <Calendar d={d} close={() => dates(false)} choose={choose} />
-          )}
+
           {detail && (
             <Details detail={detail} close={() => select(null)} go={go} />
           )}

@@ -1,18 +1,7 @@
-import React, { useState } from "react";
-import {
-  LineChart,
-  Line,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-  PieChart,
-  Pie,
-  Cell,
-} from "recharts";
-import { format, parseISO, eachDayOfInterval, startOfWeek } from "date-fns";
-import { ArrowUpRight, ImageOff } from "lucide-react";
+import React from "react";
+import { PieChart, Pie, Cell } from "recharts";
+import { format, parseISO } from "date-fns";
+import { ArrowUpRight } from "lucide-react";
 export const sum = (rows, key) => rows.reduce((total, r) => total + r[key], 0);
 const currency = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -48,155 +37,6 @@ const short = (n) =>
     : Math.abs(n) >= 1e5
       ? "₹" + +(n / 1e5).toFixed(1) + "k"
       : money(n);
-function tip({ active, payload }) {
-  const p = payload?.[0]?.payload;
-  if (!active || !p) return null;
-  return (
-    <div className="kd-tip">
-      <b>{p.label}</b>
-      {payload.map((v) => (
-        <p key={v.name} style={{ color: v.color }}>
-          {v.name} · {money(v.value)}
-        </p>
-      ))}
-    </div>
-  );
-}
-export function Trend({ d, show, channel="Both" }) {
-  const [grain, set] = useState("Daily"),
-    [payments, compare] = useState(false),
-    [hidden, hide] = useState("");
-  const bins = new Map();
-  const key = (t) =>
-    grain === "Daily"
-      ? t
-      : grain === "Monthly"
-        ? t.slice(0, 7)
-        : format(startOfWeek(parseISO(t), { weekStartsOn: 1 }), "yyyy-MM-dd");
-  for (const day of eachDayOfInterval({
-    start: parseISO(d.start),
-    end: parseISO(d.end),
-  })) {
-    const k = key(format(day, "yyyy-MM-dd"));
-    if (!bins.has(k))
-      bins.set(k, {
-        label: format(day, grain === "Monthly" ? "MMM yy" : "d MMM"),
-        sales: 0,
-        paid: 0,
-        rows: [],
-      });
-  }
-  const comparePayments=payments||channel!=="Both";
-  const online=channel==="Website";
-  const first=online?d.website.sales:d.lines;
-  const second=online?d.website.receipts:payments||channel==="Showroom"?d.receipts:d.website.sales;
-  const names=[online?"Website":"Showroom",comparePayments?"Payments":"Website"];
-  const primary=new Set(first);
-  for (const r of [...first,...second]) {
-    const p = bins.get(key(r.day));
-    if (!p) continue;
-    if (primary.has(r)) p.sales += r.net??r.amount;
-    else p.paid += r.amount;
-    p.rows.push(r);
-  }
-  const data = [...bins.values()];
-  const open = (p) =>
-    show(
-      "Transactions · " + p.label,
-      p.rows.filter((r) => hidden !== (primary.has(r) ? "sales" : "paid")),
-    );
-  return (
-    <article className="kd-panel kd-trend">
-      <div className="kd-row">
-        <h2>Sales trend</h2>
-        <div className="kd-tabs">
-          {["Daily", "Weekly", "Monthly"].map((g) => (
-            <button key={g} aria-pressed={grain === g} onClick={() => set(g)}>
-              {g}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="kd-legend">
-        {channel==="Both"&&<select aria-label="Compare showroom sales with" value={payments?"receipts":"web"}
-          onChange={e=>{compare(e.target.value==="receipts");hide("")}}>
-          <option value="web">Sales by channel</option>
-          <option value="receipts">POS sales &amp; payments</option>
-        </select>}
-        {["sales", "paid"].map((k, i) => (
-          <button
-            key={k}
-            aria-pressed={hidden !== k}
-            onClick={() => hide(hidden === k ? "" : k)}
-          >
-            <i style={{ background: colors[i] }} />
-            {names[i]}
-          </button>
-        ))}
-      </div>
-      {data.length === 1 && <small>One period selected. Choose more dates or a finer interval to see a line.</small>}
-      <div className="kd-graph">
-        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-          <LineChart
-            data={data}
-            margin={{ left: 0, right: 16, top: 14, bottom: 0 }}
-            onClick={(e) => {
-              const p = data[e?.activeTooltipIndex];
-              if (p) open(p);
-            }}
-          >
-            <CartesianGrid vertical={false} stroke="#ede6df" />
-            <XAxis
-              axisLine={false}
-              tickLine={false}
-              dataKey="label"
-              tickMargin={11}
-              minTickGap={18}
-              interval="preserveStartEnd"
-              height={36}
-              padding={{ left: 10, right: 12 }}
-            />
-            <YAxis
-              tickFormatter={short}
-              width={58}
-              tickLine={false}
-              axisLine={false}
-              domain={[(n) => Math.min(n, 0), (n) => Math.max(n, 100)]}
-            />
-            <Tooltip content={tip} isAnimationActive={false} />
-            {["sales", "paid"].map((k, i) => (
-              <Line
-                key={k}
-                type="linear"
-                dataKey={k}
-                hide={hidden === k}
-                name={names[i]}
-                stroke={colors[i]}
-                strokeWidth={2.5}
-                strokeDasharray={i ? "6 4" : undefined}
-                dot={
-                  data.length <= 32
-                    ? { r: 3, fill: "white", strokeWidth: 2 }
-                    : false
-                }
-                activeDot={{ r: 5 }}
-                isAnimationActive={false}
-              />
-            ))}
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-      <button
-        className="kd-link"
-        onClick={() =>
-          show("Transactions", data.flatMap((p) => p.rows).reverse())
-        }
-      >
-        View transactions <ArrowUpRight size={14} />
-      </button>
-    </article>
-  );
-}
 function Breakdown({ items, onSelect }) {
   const total = sum(items, "value"),
     positive = items.every((i) => i.value >= 0);
@@ -213,16 +53,9 @@ function Breakdown({ items, onSelect }) {
     </button>
   ));
 }
-export function Mix({ d, show }) {
-  const [website, switchChannel] = useState(false);
-  const ranking = website ? d.web.flatMap(o => o.items.map(i => ({
-    ...i, number:o.number, day:o.day, tab:"orders", collection:"Website"
-  }))) : d.lines.map(l => ({...l, product:l.product || l.sku}));
+export function Mix({ d, show, children }) {
   const groups = by(d.lines, "collection", "net"),
-    methods = by(d.receipts, "method", "amount"),
-    top = by(ranking, "product", "qty")
-      .filter((t) => t.value > 0)
-      .slice(0, 3);
+    methods = by(d.receipts, "method", "amount");
   const click = (item) => show(item.name, item.rows);
   const total = d.totals.sales,
     valid = total > 0 && groups.every((i) => i.value >= 0);
@@ -311,47 +144,6 @@ export function Mix({ d, show }) {
           Tailoring receipts · {money(sum(d.deposits, "amount"))}{" "}
           <ArrowUpRight size={14} />
         </button>
-      </article>
-      <article className="kd-panel kd-top">
-        <div className="kd-row">
-          <h2>Best sellers</h2>
-          <small>Units sold</small>
-        </div>
-        <div className="kd-tabs">
-          {["Showroom","Website"].map((channel,i)=><button key={channel} aria-pressed={website===!!i} onClick={()=>switchChannel(!!i)}>{channel}</button>)}
-        </div>
-        {top.map(({ name, value, rows }) => {
-          const l = rows[0];
-          return (
-            <button
-              className="kd-product"
-              key={name}
-              onClick={() => show(l.name + " · " + name, rows)}
-            >
-              <span>
-                {l.image ? (
-                  <img
-                    src={l.image}
-                    alt=""
-                    onError={(e) => {
-                      e.currentTarget.style.display = "none";
-                    }}
-                  />
-                ) : (
-                  <ImageOff size={18} />
-                )}
-              </span>
-              <span>
-                {l.name}
-                <small>
-                  {l.collection} · {name}
-                </small>
-              </span>
-              <b>{value}</b>
-            </button>
-          );
-        })}
-        {!top.length && <p>No net units sold in this period.</p>}
         <button
           className="kd-cost"
           onClick={() => show("Current inventory", d.stock)}
@@ -364,6 +156,7 @@ export function Mix({ d, show }) {
           <ArrowUpRight size={16} />
         </button>
       </article>
+      {children}
     </div>
   );
 }

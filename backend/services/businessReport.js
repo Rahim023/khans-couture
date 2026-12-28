@@ -30,6 +30,8 @@ export function period(query, now = new Date()) {
       ? today
       : preset === "month"
         ? today.slice(0, 8) + "01"
+        : preset === "ten"
+          ? iso(Date.parse(today) - 9 * DAY)
         : preset === "week"
           ? iso(Date.parse(today) - 6 * DAY)
           : preset === "custom"

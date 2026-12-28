@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clock, websiteSummary } from "../services/businessReport.js";
+import { clock, period, websiteSummary } from "../services/businessReport.js";
 import { websiteCost } from "../services/websiteOrders.js";
 import { remainder } from "../services/submittedBag.js";
 test("Website payment windows, balances and frozen order costs", () => {
@@ -40,4 +40,13 @@ test("Checkout removes the submitted colour and size only", () => {
   assert.deepEqual(remainder([a, b], [a]), [b]);
   assert.deepEqual(remainder([a, b], [a, b]), []);
   assert.deepEqual(remainder([a, b], [{ ...a, size: "S" }]), [a, b]);
+});
+
+test("Ten days include today in India across a year boundary", () => {
+  const now = new Date("2026-12-31T18:31:00Z");
+  assert.deepEqual(period({ preset: "ten" }, now), {
+    start: "2026-12-23",
+    end: "2027-01-01",
+    today: "2027-01-01",
+  });
 });
