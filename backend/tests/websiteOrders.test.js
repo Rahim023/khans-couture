@@ -9,6 +9,7 @@ import {
 } from "../services/websiteOrders.js";
 import Product from "../models/Products.js";
 import Order from "../models/orders.js";
+import Cart from "../models/Cart.js";
 import Sequence from "../models/Sequence.js";
 const product = {
   _id: "kc-test",
@@ -107,7 +108,7 @@ test("checkout retries reuse the reference and confirmation checks stock and rev
       phone: "1234567890",
       email: "test@example.test",
     },
-    body: { key: randomUUID(), items: [line], totalINR: 1 },
+    body: { key: randomUUID(), items: [line], totalINR: 1, consume:true },
   };
   const res = {
     status(n) {
@@ -118,10 +119,22 @@ test("checkout retries reuse the reference and confirmation checks stock and rev
       return o;
     },
   };
+  let bag={items:[{...line, quantity:2},{...line,size:"L"}],consumed:[]};
+  t.mock.method(Cart,"findOne",()=>({lean:async()=>bag}));
+  t.mock.method(Cart,"updateOne",async(q,op)=>{
+    assert.equal(String(q.user),req.user.id);
+    bag={items:op.$set.items,consumed:op.$push.consumed.$each};
+    return {matchedCount:1};
+  });
   const first = await checkout(req, res);
+  assert.equal(first.bagSynced,true);
+  assert.equal(bag.items.length,2);
+  assert.equal(bag.items[0].quantity,1);
+  assert.equal(bag.items[1].size,"L");
   assert.equal(first.status, "Pending");
   assert.equal(first.totalINR, 6500);
   assert.deepEqual(await checkout(req, res), first);
+  assert.equal(bag.items[0].quantity,1);
   await checkout({ ...req, body: { ...req.body, note: "different" } }, res);
   assert.equal(res.code, 409);
   t.mock.method(Order, "findById", () => ({ lean: async () => saved }));

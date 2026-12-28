@@ -7,6 +7,8 @@ import { share } from "./invoiceActions.js";
 const DAY = 86400000;
 const iso = (d) => new Date(d).toISOString().slice(0, 10);
 export const ist = (d) => iso(new Date(d).getTime() + 19800000);
+export const clock = d => isoTime(d).slice(11,19);
+const isoTime = d => new Date(new Date(d).getTime()+19800000).toISOString();
 const valid = (d) =>
   typeof d === "string" &&
   /^20\d\d-\d\d-\d\d$/.test(d) &&
@@ -51,7 +53,7 @@ export function movements(d, costs) {
     items = new Map(),
     weight = sum(d.lines, "net") + d.stitching + d.extra;
   let offset = 0;
-  function push(key, l, day, net, cost) {
+  function push(key, l, at, net, cost) {
     const item = {
       sourceLine: key,
       sku: l.sku,
@@ -61,7 +63,7 @@ export function movements(d, costs) {
       cost: cost > 0 ? cost : null,
     };
     items.set(key, { ...item, used: 0 });
-    events.push({ ...item, day });
+    events.push({ ...item, day:ist(at),time:clock(at) });
   }
   d.lines.forEach((l, i) => {
     const net =
@@ -69,7 +71,7 @@ export function movements(d, costs) {
       (share(d.billDiscount, offset + l.net, weight) -
         share(d.billDiscount, offset, weight));
     offset += l.net;
-    push("item:" + i, l, ist(d.date), net, costs[l.sku]);
+    push("item:" + i, l, d.date, net, costs[l.sku]);
   });
   for (const a of d.activity || []) {
     if (a.type === "payment") continue;
@@ -84,6 +86,7 @@ export function movements(d, costs) {
       sourceLine: item.sourceLine,
       sku: item.sku,
       name: item.name,
+      time: clock(a.date),
       qty: -a.qty,
       net: -credit,
       cost: item.cost,
@@ -94,7 +97,7 @@ export function movements(d, costs) {
       push(
         a.key,
         a.replacement,
-        day,
+        a.date,
         a.replacement.unit * a.replacement.qty,
         a.costSnapshotPaise,
       );
@@ -211,6 +214,7 @@ export function summarize(
         id: r.id,
         number: r.number,
         day,
+        time: clock(r.at),
         method: r.method.toUpperCase(),
         amount: Number(r.amount),
       });
@@ -296,6 +300,30 @@ export function summarize(
     },
   };
 }
+export function websiteSummary(orders,{start,end,today}){
+  const sales=[],receipts=[],balances=[];
+  let unknownBalances=0;
+  for(const o of orders){
+    if(["Pending","Cancelled"].includes(o.status))continue;
+    const base={number:o.orderId||String(o._id),tab:"orders",kind:"Website"};
+    const day=ist(o.createdAt),amount=Math.round(o.totalINR*100);
+    if((day>=start&&day<=end)||day===today){
+      sales.push({...base,day,time:clock(o.createdAt),amount,
+       profit:Number.isSafeInteger(o.merchandiseCostPaise)?amount-o.merchandiseCostPaise:null});
+    }
+    for(const p of o.payments||[]){
+      if(!p.at||!Number.isSafeInteger(p.amount))continue;
+      const date=ist(p.at);
+      if((date>=start&&date<=end)||date===today)
+        receipts.push({...base,day:date,time:clock(p.at),method:p.method,amount:p.amount});
+    }
+    if(o.paidPaise==null){unknownBalances++;continue}
+    if(amount>o.paidPaise)balances.push({...base,day,due:amount-o.paidPaise});
+  }
+  return {sales:sales.filter(r=>r.day>=start&&r.day<=end),receipts:receipts.filter(r=>r.day>=start&&r.day<=end),
+    balances,unknownBalances,todaySales:sum(sales.filter(r=>r.day===today),"amount"),todayPaid:sum(receipts.filter(r=>r.day===today),"amount")};
+}
+
 export async function report(pool, range) {
   const since = range.start + "T00:00:00+05:30";
   const db = await pool.connect();
@@ -338,7 +366,10 @@ export async function report(pool, range) {
     db.release();
   }
   const dates = { $gte: new Date(since), $lt: new Date(Date.parse(range.end + "T00:00:00+05:30") + DAY) };
-  const [products, orders] = await Promise.all([
+  const [confirmed, products, orders] = await Promise.all([
+    Order.find({status:{$nin:["Pending","Cancelled"]}})
+      .select("orderId createdAt totalINR status paidPaise payments.amount payments.method payments.at +merchandiseCostPaise")
+      .lean(),
     Product.find({ _id: { $in: stocks.map((s) => s.sourceId) } })
       .select("collections status img images isDemo")
       .lean(),
@@ -358,7 +389,7 @@ export async function report(pool, range) {
     })),
     amount: Math.round(o.totalINR * 100),
   }));
-  return summarize(range, { stocks, sales, payments, jobs, products, web });
+  return {...summarize(range, { stocks, sales, payments, jobs, products, web }),website:websiteSummary(confirmed,range)};
 }
 export async function businessReport(req, res) {
   res.set("Cache-Control", "private, no-store");

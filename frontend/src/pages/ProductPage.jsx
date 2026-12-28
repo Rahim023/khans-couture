@@ -140,14 +140,11 @@ export default function ProductPage({ signature = false }) {
     if (!validate()) return;
     setBusy(true);
     try {
-      const success = await addToCart({
+      await addToCart({
         productId, title: product.title, price: product.price, img: primaryImage(product),
         quantity, size, colour, sku: variant?.sku || product.sku || product.skuCode || product.productCode || product.code || "",
         slug: signature ? product.slug || slug : "", requiresSize: sizeRequired,
       });
-      setPopup(success
-        ? { title: "Added to your bag", message: `${product.title} has been added to your bag.`, redirectTo: "/cart", actionLabel: "View bag" }
-        : { title: "Unable to add", message: "Check the quantity already in your bag and try again." });
     } finally { setBusy(false); }
   }
   async function toggleWishlist() {
@@ -156,7 +153,7 @@ export default function ProductPage({ signature = false }) {
       const success = saved
         ? await removeFromWishlist(productId)
         : await addToWishlist({ productId, title: product.title, price: product.price, img: primaryImage(product), slug: signature ? product.slug || slug : "" });
-      setPopup(success
+      if(saved)setPopup(success
         ? { title: saved ? "Removed from wishlist" : "Saved to wishlist", message: saved ? "This piece has been removed from your wishlist." : `${product.title} has been saved to your wishlist.`, redirectTo: saved ? "" : "/wishlist", actionLabel: "View wishlist" }
         : { title: "Unable to update wishlist", message: "Please try again." });
     } finally { setBusy(false); }
@@ -213,7 +210,7 @@ export default function ProductPage({ signature = false }) {
       </div>
     </main>
     {!product.isDemo && productId && <Reviews key={productId} productId={String(productId)} stats={ratings?.get(String(productId))}/>}
-    <PopupModal isOpen={!!popup} title={popup?.title} message={popup?.message} redirectTo={popup?.redirectTo} actionLabel={popup?.actionLabel} tone={popup?.title?.startsWith("Unable") ? "warning" : "success"} closeModal={() => setPopup(null)} />
+    <PopupModal isOpen={!!popup} title={popup?.title} message={popup?.message} redirectTo={popup?.redirectTo} actionLabel={popup?.actionLabel} tone={popup?.title==="Removed from wishlist" ? "success" : "warning"} closeModal={() => setPopup(null)} />
     <LoginGuard isOpen={cartLogin || wishlistLogin} onClose={() => { setCartLogin(false); setWishlistLogin(false); }} />
     <Footer />
   </>;

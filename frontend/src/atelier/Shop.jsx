@@ -1,3 +1,4 @@
+import { notifyShopping } from "../components/ShoppingNotice";
 import { Score, useRatings } from "../reviews/Reviews";
 import RequestPiece from "../components/RequestPiece";
 import { useStockRefresh } from "../storefront/useStockRefresh";
@@ -202,7 +203,6 @@ function Quick({ p, close, cloth }) {
   const format = usePrice(),
     { addToCart } = useCart();
   const [guide, setGuide] = useState(false),
-    [result, setResult] = useState(""),
     [busy, setBusy] = useState(false);
   const tracked = p.inventoryMode === "postgres",
     variants = p.variants || [],
@@ -232,12 +232,12 @@ function Quick({ p, close, cloth }) {
     "&colour=" +
     encodeURIComponent(colour);
   async function buy() {
-    if (sizes.length && !size) return setResult("Choose a size first.");
+    if (sizes.length && !size) return notifyShopping("cart",false,null,"Choose a size first.");
     if (tracked && !(variant?.stock > 0))
-      return setResult("This combination is unavailable.");
+      return notifyShopping("cart",false,null,"This combination is unavailable.");
     setBusy(true);
     try {
-      const ok = await addToCart({
+      await addToCart({
         productId: p._id,
         title: p.title,
         price: p.price,
@@ -248,13 +248,6 @@ function Quick({ p, close, cloth }) {
         sku: variant?.sku || p.sku || p.productCode || "",
         requiresSize: !!sizes.length,
       });
-      setResult(
-        ok
-          ? "Added to bag."
-          : localStorage.getItem("token")
-            ? "Check your bag quantity and try again."
-            : "Sign in to continue.",
-      );
     } finally {
       setBusy(false);
     }
@@ -287,7 +280,6 @@ function Quick({ p, close, cloth }) {
               onChange={(e) => {
                 setColour(e.target.value);
                 setSize("");
-                setResult("");
               }}
             >
               {cs.map((v) => (
@@ -317,7 +309,6 @@ function Quick({ p, close, cloth }) {
                   aria-pressed={size === v}
                   onClick={() => {
                     setSize(v);
-                    setResult("");
                   }}
                 >
                   {v}
@@ -339,20 +330,6 @@ function Quick({ p, close, cloth }) {
             Customise &amp; stitch
           </Link>
         )}
-        <div role="status">
-          {result}{" "}
-          {result === "Sign in to continue." ? (
-            <Link className="at-under" to="/login">
-              Sign in
-            </Link>
-          ) : (
-            result && (
-              <Link className="at-under" to="/cart">
-                View bag
-              </Link>
-            )
-          )}
-        </div>
         <Link className="at-under" to={detail}>
           View full details
         </Link>

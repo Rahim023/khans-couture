@@ -95,7 +95,18 @@ router.get(
   requireAdmin,
   run(async (req, res) => {
     if (!states.includes(req.query.status)) return res.sendStatus(400);
-    await list(req, res, { status: req.query.status });
+    const filter={status:req.query.status};
+    const q=clean(req.query.search).slice(0,80);
+    if(q){
+      const pattern=new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i");
+      filter.$or=["author","title","body","productId"].map(key=>({[key]:pattern}));
+    }
+    if(req.query.rating){
+      if(!/^[1-5]$/.test(req.query.rating))return res.sendStatus(400);
+      filter.rating=Number(req.query.rating);
+    }
+    if(req.query.photos==="true")filter.photo={$type:"string",$ne:""};
+    await list(req,res,filter);
   }),
 );
 router.patch(

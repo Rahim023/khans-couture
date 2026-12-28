@@ -313,3 +313,15 @@
  .kr.kr-public .kr-grid .kr-photo{float:none;width:100%;margin:18px 0 0}
  .kr-write>section{padding:28px 5vw}
 }
+.kr-admin .kr-tools{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:19px 0}
+.kr-admin .kr-tools input[type=search],.kr-admin .kr-tools select{background:white;border:1px solid #e1d6c9;border-radius:8px;color:#511827;padding:12px;min-width:0;width:auto}
+.kr-admin .kr-tools input[type=search]{flex:1 1 240px}
+.kr-admin .kr-tools label{display:flex;margin:0;align-items:center}
+.kr-admin .kr-tools input[type=checkbox]{width:auto;accent-color:#57172b}
+.kr-admin .kr-tools span{font-weight:600;color:#886634}
+.kr.kr-admin .kr-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));align-items:stretch}
+.kr.kr-admin .kr-grid article{display:flex;flex-direction:column;box-shadow:0 5px 20px #47001306;padding:22px}
+.kr.kr-admin .kr-grid article>label{margin-top:auto;padding-top:16px}
+.kr.kr-admin .kr-grid article textarea{max-width:none}
+.kr.kr-admin .kr-meta b{margin-left:auto;background:#faf1dc;border-radius:20px;padding:4px 10px;color:#7e4f1f}
+.kr.kr-admin .kr-grid .kr-text{font-size:16px}

@@ -26,6 +26,7 @@ const orderSchema = new mongoose.Schema({
 
   checkoutKey:{type:String,unique:true,sparse:true},
   fingerprint:String,source:String,customerNote:String,deliveryText:String,
+  merchandiseCostPaise: {type:Number,select:false},
   revision:{type:Number,default:0},paidPaise:Number,
   payments:[{amount:Number,at:Date,method:String,actor:String}],
   hiddenByCustomer:Boolean,deliveredAt:Date,

@@ -12,6 +12,7 @@ export default function PopupModal({
   title = "Perfect!",
   actionLabel,
   actionIcon = null,
+  kind,
   onAction,
   tone = "success",
 }) {
@@ -36,7 +37,7 @@ export default function PopupModal({
   }, [isOpen, closeModal]);
 
   const text = String(message).toLowerCase();
-  const Icon = tone === "warning" ? AlertCircle : text.includes("wishlist") ? Heart : text.includes("cart") || text.includes("bag") ? ShoppingBag : Check;
+  const Icon = tone === "warning" ? AlertCircle : kind==="wishlist"?Heart:kind==="cart"?ShoppingBag:text.includes("wishlist") ? Heart : text.includes("cart") || text.includes("bag") ? ShoppingBag : Check;
   const label = actionLabel || (redirectTo ? `View ${redirectTo.replace("/", "")}` : "Continue");
 
   return (
@@ -46,6 +47,7 @@ export default function PopupModal({
           <motion.div className="kc-popup" role="dialog" aria-modal="true" aria-label={title} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} onClick={(event) => event.stopPropagation()}>
             <button ref={closeRef} type="button" className="kc-popup-close" aria-label="Close" onClick={closeModal}><X size={20} /></button>
             <span className="kc-popup-icon"><Icon size={22} /></span>
+            <small className="kc-popup-brand">Khan’s Couture</small>
             <h2>{title}</h2>
             <p>{message}</p>
             <div className="kc-popup-actions">

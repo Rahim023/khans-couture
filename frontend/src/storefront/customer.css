@@ -233,3 +233,6 @@
  .kc-shortcuts a svg:first-child{grid-column:1/-1}
  .kc-pass h1 em{display:block}
 }
+.kc-request-saved{display:grid;justify-items:center;text-align:center;gap:20px;background:#fffaf1;padding:clamp(25px,5vw,72px)}
+.kc-request-saved small{color:#865930;letter-spacing:.14em;text-transform:uppercase}
+.kc-request-saved h2{font:600 clamp(33px,4vw,56px)/1.1 "Cormorant Garamond",Georgia,serif;color:#54182a}

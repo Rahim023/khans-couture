@@ -1,3 +1,4 @@
+import {notifyShopping} from "../components/ShoppingNotice";
 import {watchSession} from "../services/session";
 // src/pages/WishlistContext.jsx
 import React, { createContext, useContext, useState, useEffect } from "react";
@@ -120,6 +121,14 @@ export const WishlistProvider = ({ children }) => {
 
   // 🔹 Add product
   const addToWishlist = async (product) => {
+    try{
+      const ok=await savePiece(product);
+      return notifyShopping("wishlist",ok,product?.title);
+    }catch(error){
+      return notifyShopping("wishlist",false,null,error.response?.data?.message || error.message);
+    }
+  };
+  const savePiece = async (product) => {
     const token = localStorage.getItem("token");
 
     const productId = resolveId(product);
@@ -153,8 +162,7 @@ export const WishlistProvider = ({ children }) => {
       setWishlist((res.data.items || []).map(normalize));
       return true;
     } catch (err) {
-      console.error("Wishlist add error:", err.response?.data || err);
-      return false;
+      throw err;
     }
   };
 

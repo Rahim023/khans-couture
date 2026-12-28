@@ -231,6 +231,12 @@ export default function Reviews({
     if (window.location.hash === "#reviews")
       document.getElementById("reviews")?.scrollIntoView();
   }, []);
+  const [query, type]=useState(""),[search,find]=useState(""),[stars,rate]=useState(""),[photos,withPhotos]=useState(false);
+  useEffect(()=>{
+    if(!admin)return;
+    const timer=setTimeout(()=>{find(query.trim());move(1)},300);
+    return ()=>clearTimeout(timer);
+  },[admin,query]);
   const [status, filter] = useState("pending"),
     [page, move] = useState(1),
     [version, reload] = useState(0),
@@ -260,6 +266,7 @@ export default function Reviews({
         params: {
           page,
           status: admin ? status : undefined,
+          ...(admin?{search,rating:stars,photos}:{}),
           productId: productId || undefined,
         },
         signal: c.signal,
@@ -274,7 +281,7 @@ export default function Reviews({
         if (!c.signal.aborted) fail(true);
       });
     return () => c.abort();
-  }, [admin, mine, productId, status, page, version]);
+  }, [admin, mine, productId, status, page, version, search, stars, photos]);
   function done(msg) {
     notify(msg);
     open(null);
@@ -370,6 +377,14 @@ export default function Reviews({
           ))}
         </div>
       )}
+      {admin && <div className="kr-tools">
+        <input type="search" aria-label="Search reviews" placeholder="Customer, piece or review…" value={query} maxLength={80} onChange={e=>type(e.target.value)}/>
+        <select aria-label="Filter ratings" value={stars} onChange={e=>{rate(e.target.value);move(1)}}>
+          <option value="">All ratings</option>{[5,4,3,2,1].map(n=><option key={n} value={n}>{n} star{n===1?"":"s"}</option>)}
+        </select>
+        <label><input type="checkbox" checked={photos} onChange={e=>{withPhotos(e.target.checked);move(1)}}/> With photos</label>
+        <span>{data ? data.total+" "+status : "Loading…"}</span>
+      </div>}
       {editor && (
         <Editor
           key={editor.id}
@@ -423,6 +438,7 @@ export default function Reviews({
               </div>
               {r.photo && <img loading="lazy" className="kr-photo" src={r.photo} alt={"Customer photo · "+r.title}/>}
               <h3>{r.author || "Customer"}</h3>
+              {admin && r.productId && <small>{r.productId} · </small>}
               <span className="kr-piece">{r.title} · </span>
               <time>
                 {new Date(r.createdAt).toLocaleDateString("en-GB", {

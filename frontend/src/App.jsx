@@ -3,6 +3,7 @@ import React, { useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from "react-router-dom";
 
 // 🔹 Context Providers
+import ShoppingNotice from "./components/ShoppingNotice";
 import { CartProvider } from "./pages/CartContext";
 import { WishlistProvider } from "./pages/WishlistContext";
 import { CurrencyProvider } from "./context/CurrencyContext";
@@ -75,6 +76,7 @@ export default function App() {
       <WishlistProvider>
         <Router>
           <ScrollToTop />
+          <ShoppingNotice />
           <React.Suspense fallback={<p role="status" className="p-6">Loading…</p>}><Routes>
             {/* 🔹 Home */}
             <Route path="/" element={<Home />} />

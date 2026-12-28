@@ -1,3 +1,5 @@
+import Hourly from "./Hourly";
+import {performanceFor} from "./channels.mjs";
 import React, { useState, useEffect, useRef } from "react";
 import {
   QueryClient,
@@ -131,10 +133,7 @@ function Details({ detail, close, go }) {
                 ? "inventory"
                 : "orders");
         const text =
-          r.net != null
-            ? detail.name === "Gross profit"
-              ? money(r.profit)
-              : money(r.net)
+          detail.name === "Gross profit" ? money(r.profit) : r.net != null ? money(r.net)
             : r.amount != null
               ? money(r.amount)
               : r.due != null
@@ -151,6 +150,7 @@ function Details({ detail, close, go }) {
               <small>
                 {[
                   r.day && date(r.day),
+                  r.time && r.time+" IST",
                   r.kind,
                   r.buyer,
                   r.number && r.name,
@@ -214,7 +214,8 @@ function Desk({ request, user, go, logout, people, orders }) {
     set(p);
     dates(false);
   };
-  const t = d?.totals,
+  const [channel,changeChannel]=useState("Both");
+  const t = d && performanceFor(d,channel),
     all = d ? [...d.tasks, ...d.stock.filter((r) => r.flag)] : [];
   const name = user?.username || user?.email?.split("@")[0] || "Administrator";
   const query = q.trim().toLowerCase();
@@ -369,7 +370,11 @@ function Desk({ request, user, go, logout, people, orders }) {
         <>
           <div className="kd-row kd-range">
             <div>
-              <strong>Performance</strong>{" "}
+              <label className="kd-channel">Channel
+                <select value={channel} onChange={e=>changeChannel(e.target.value)}>
+                  {["Both","Showroom","Website"].map(c=><option key={c}>{c}</option>)}
+                </select>
+              </label>{" "}
               <span>
                 {date(d.start)}
                 {d.start !== d.end ? " – " + date(d.end) : ""}
@@ -401,18 +406,18 @@ function Desk({ request, user, go, logout, people, orders }) {
           <div className="kd-stats">
             {[
               [
-                "Showroom sales",
+                channel==="Both"?"Total revenue":channel==="Website"?"Website order value":"Showroom sales",
                 t.sales,
                 money(t.todaySales) + " today",
                 ShoppingBag,
-                d.lines,
+                t.salesRows,
               ],
               [
-                "POS payments",
+                channel==="Showroom"?"POS payments":"Payments collected",
                 t.paid,
                 money(t.todayPaid) + " today",
                 Wallet,
-                d.receipts,
+                t.paymentRows,
               ],
               [
                 "Gross profit",
@@ -424,14 +429,14 @@ function Desk({ request, user, go, logout, people, orders }) {
                       "% product margin"
                     : "Merchandise only",
                 TrendingUp,
-                d.lines,
+                t.salesRows,
               ],
               [
                 "Outstanding",
                 t.due,
-                d.balances.length + " open balances · now",
+                t.dueRows.length+" open now"+(t.unknown?" · "+t.unknown+" unknown":""),
                 Clock3,
-                d.balances,
+                t.dueRows,
               ],
             ].map(([label, v, note, Icon, rows], i) => (
               <button key={label} onClick={() => show(label, rows)}>
@@ -447,13 +452,16 @@ function Desk({ request, user, go, logout, people, orders }) {
               </button>
             ))}
           </div>
+          {t.unknown>0&&<p className="kd-warning">Older website orders without payment records are excluded from known balances and payments.</p>}
+          {channel!=="Showroom" && d.website.sales.some(o=>o.profit==null) && <p className="kd-warning">Website cost was not recorded for some orders. Gross profit is unavailable for this selection.</p>}
+          <Hourly key={channel+d.start+d.end} d={d} channel={channel} show={show}/>
           {d.warnings.map((w) => (
             <p key={w} className="kd-warning">
               {w}
             </p>
           ))}
           <div className="kd-two">
-            <Trend d={d} show={show} />
+            <Trend key={channel} channel={channel} d={d} show={show} />
             <article className="kd-panel kd-attention">
               <div className="kd-row">
                 <h2>Needs attention</h2>
@@ -474,6 +482,7 @@ function Desk({ request, user, go, logout, people, orders }) {
               })}
             </article>
           </div>
+          <h2 className="kd-all-title">Boutique overview · All channels</h2>
           <OrdersSummary d={d} show={show} />
           <Mix d={d} show={show} />
           <article className="kd-panel kd-invoices">
@@ -543,7 +552,8 @@ function Desk({ request, user, go, logout, people, orders }) {
               Custom and bridal bookings use the approval date and exclude cancelled jobs.
               Receipts use payment dates, including payments on earlier bookings.
               Customer types count showroom invoices excluding full returns, plus delivered website orders.
-              Sales are POS merchandise after discounts and returns, excluding
+              The channel filter covers the top four totals and sales graphs. Website value uses confirmed orders by original request date, excluding pending and cancelled requests. Payments use the actual receipt date. Outstanding is the current unpaid amount, without a late-payment assumption.
+              Showroom sales are POS merchandise after discounts and returns, excluding
               tax and services. Returns count on the return date. Gross profit
               deducts recorded product costs. If a cost is missing, a fully
               reversed line contributes zero when both entries fall within
@@ -552,9 +562,7 @@ function Desk({ request, user, go, logout, people, orders }) {
             </p>
             <p>
               Payments are verified POS receipts less refunds on their actual
-              dates, including tax and services. Website orders and tailoring
-              payments are shown separately. Outstanding covers all open POS and
-              active tailoring balances. Stock value uses current on-hand
+              dates, including tax and services. Tailoring payments and balances are separate from product sales. Stock value uses current on-hand
               quantity, including reserved pieces. Alerts use available quantity
               and each SKU’s threshold.
             </p>

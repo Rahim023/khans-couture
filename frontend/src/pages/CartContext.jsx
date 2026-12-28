@@ -1,3 +1,4 @@
+import {notifyShopping} from "../components/ShoppingNotice";
 import {watchSession} from "../services/session";
 // src/pages/CartContext.jsx
 import React, { createContext, useContext, useState, useEffect, useRef } from "react";
@@ -113,8 +114,23 @@ export const CartProvider = ({ children }) => {
     return merging.current;
   };
 
+  const refreshBag = async () => {
+    const token = localStorage.getItem("token");
+    if(!isValidToken(token))return;
+    const {data}=await axiosInstance.get("/cart");
+    if(localStorage.getItem("token")===token)setCart((data.items||[]).map(normalizeItem));
+  };
+
   // ADD TO CART
   const addToCart = async (product) => {
+    try{
+      const ok=await savePiece(product);
+      return notifyShopping("cart",ok,product?.title);
+    }catch(error){
+      return notifyShopping("cart",false,null,error.response?.data?.message || error.message);
+    }
+  };
+  const savePiece = async (product) => {
     const token = localStorage.getItem("token");
     const productId = resolveProductId(product);
 
@@ -157,8 +173,7 @@ export const CartProvider = ({ children }) => {
         setCart(guest.map(normalizeItem));
         return true;
       } catch (e) {
-        console.error("Guest cart save failed:", e);
-        return false;
+        throw e;
       }
     }
 
@@ -181,8 +196,7 @@ export const CartProvider = ({ children }) => {
       setCart(items.map(normalizeItem));
       return true;
     } catch (err) {
-      console.error("❌ Add to cart failed:", err.response?.data || err.message);
-      return false;
+      throw err;
     }
   };
 
@@ -292,7 +306,7 @@ export const CartProvider = ({ children }) => {
   }
   return (
     <CartContext.Provider
-      value={{ cart, mergeError, setQuantity, addSelection, addToCart, removeFromCart, clearCart, updateGuestQuantity, showLoginModal, setShowLoginModal }}
+      value={{ cart, refreshBag, mergeError, setQuantity, addSelection, addToCart, removeFromCart, clearCart, updateGuestQuantity, showLoginModal, setShowLoginModal }}
     >
       {children}
     </CartContext.Provider>

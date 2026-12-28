@@ -62,7 +62,7 @@ function tip({ active, payload }) {
     </div>
   );
 }
-export function Trend({ d, show }) {
+export function Trend({ d, show, channel="Both" }) {
   const [grain, set] = useState("Daily"),
     [payments, compare] = useState(false),
     [hidden, hide] = useState("");
@@ -86,10 +86,16 @@ export function Trend({ d, show }) {
         rows: [],
       });
   }
-  for (const r of [...d.lines, ...(payments ? d.receipts : d.web)]) {
+  const comparePayments=payments||channel!=="Both";
+  const online=channel==="Website";
+  const first=online?d.website.sales:d.lines;
+  const second=online?d.website.receipts:payments||channel==="Showroom"?d.receipts:d.website.sales;
+  const names=[online?"Website":"Showroom",comparePayments?"Payments":"Website"];
+  const primary=new Set(first);
+  for (const r of [...first,...second]) {
     const p = bins.get(key(r.day));
     if (!p) continue;
-    if (r.net != null) p.sales += r.net;
+    if (primary.has(r)) p.sales += r.net??r.amount;
     else p.paid += r.amount;
     p.rows.push(r);
   }
@@ -97,7 +103,7 @@ export function Trend({ d, show }) {
   const open = (p) =>
     show(
       "Transactions · " + p.label,
-      p.rows.filter((r) => hidden !== (r.net != null ? "sales" : "paid")),
+      p.rows.filter((r) => hidden !== (primary.has(r) ? "sales" : "paid")),
     );
   return (
     <article className="kd-panel kd-trend">
@@ -112,11 +118,11 @@ export function Trend({ d, show }) {
         </div>
       </div>
       <div className="kd-legend">
-        <select aria-label="Compare showroom sales with" value={payments?"receipts":"web"}
+        {channel==="Both"&&<select aria-label="Compare showroom sales with" value={payments?"receipts":"web"}
           onChange={e=>{compare(e.target.value==="receipts");hide("")}}>
           <option value="web">Sales by channel</option>
           <option value="receipts">POS sales &amp; payments</option>
-        </select>
+        </select>}
         {["sales", "paid"].map((k, i) => (
           <button
             key={k}
@@ -124,7 +130,7 @@ export function Trend({ d, show }) {
             onClick={() => hide(hidden === k ? "" : k)}
           >
             <i style={{ background: colors[i] }} />
-            {i ? (payments ? "POS payments" : "Website") : "Showroom"}
+            {names[i]}
           </button>
         ))}
       </div>
@@ -164,7 +170,7 @@ export function Trend({ d, show }) {
                 type="linear"
                 dataKey={k}
                 hide={hidden === k}
-                name={i ? (payments ? "POS payments" : "Website") : "Showroom"}
+                name={names[i]}
                 stroke={colors[i]}
                 strokeWidth={2.5}
                 strokeDasharray={i ? "6 4" : undefined}
@@ -220,7 +226,7 @@ export function Mix({ d, show }) {
   const click = (item) => show(item.name, item.rows);
   const total = d.totals.sales,
     valid = total > 0 && groups.every((i) => i.value >= 0);
-  const online = sum(d.web, "amount"),
+  const online = sum(d.website.sales, "amount"),
     max = Math.max(0, total, online, 1);
   return (
     <div className="kd-three">
@@ -276,7 +282,7 @@ export function Mix({ d, show }) {
         <h3>Sales by channel</h3>
         {[
           [total, "Showroom", d.lines],
-          [online, "Online", d.web],
+          [online, "Website", d.website.sales],
         ].map(([amount, label, rows], i) => (
           <button
             key={label}
@@ -296,7 +302,7 @@ export function Mix({ d, show }) {
           </button>
         ))}
         <small>
-          Website uses delivery date, or order date for older records without a delivery date.
+          Confirmed website order value by request date. Website best sellers use deliveries.
         </small>
         <button
           className="kd-link"

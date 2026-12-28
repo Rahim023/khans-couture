@@ -1,4 +1,5 @@
 import SalesRegister from "./SalesRegister";
+import {invoiceChat} from "./whatsappInvoice.mjs";
 import InvoiceActions, { Activity } from "./InvoiceActions";
 import React, { useState, useEffect } from "react";
 import { ArrowLeft, Download, Printer, Share2, MessageCircle } from "lucide-react";
@@ -123,9 +124,8 @@ export function Invoice({
       } catch {}
   }
   const [error, report] = useState("");
-  const phone = (data.buyer.phone||"").replace(/\D/g,"");
-  const message = [data.shop?.name||"Khan’s Couture", "Invoice "+data.number, date(data.date),
-    "Total "+money(data.total), "Net paid "+money(data.paid), "Balance "+money(data.due)].join("\n");
+  const chat=invoiceChat(data,money,date);
+  const [preparing,prepare]=useState(false);
   const canShare =
     typeof navigator.canShare === "function" &&
     navigator.canShare({
@@ -172,7 +172,7 @@ export function Invoice({
           <Download size={16} />
           PDF
         </button>
-        {!data.cancelled && <button onClick={()=>window.open("https://wa.me/"+(/^[1-9]\d{10,14}$/.test(phone)?phone:"")+"?text="+encodeURIComponent(message),"_blank","noopener,noreferrer")}><MessageCircle size={16}/> WhatsApp summary</button>}
+        {chat && <button onClick={()=>prepare(!preparing)} aria-expanded={preparing}><MessageCircle size={16}/> WhatsApp invoice</button>}
         {canShare && (
           <button onClick={() => download(true)}>
             <Share2 size={16} />
@@ -180,6 +180,12 @@ export function Invoice({
           </button>
         )}
       </div>
+      {chat && preparing && <aside className="kc-send-invoice">
+        <strong>{data.buyer.name} · +{chat.phone}</strong>
+        <p>{chat.needsPdf?"Download the full invoice and attach it in WhatsApp.":"An itemized invoice will open in WhatsApp. Tap Send to confirm."} {canShare?"You can also choose WhatsApp from Share PDF.":"For a PDF, download and attach it manually."}</p>
+        <button type="button" onClick={()=>download()}>Download PDF</button>
+        <a href={chat.url} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>
+      </aside>}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {!data.cancelled && <InvoiceActions

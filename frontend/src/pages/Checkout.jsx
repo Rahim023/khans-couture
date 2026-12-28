@@ -19,7 +19,7 @@ import "../storefront/customer.css";
 
 export default function Checkout() {
   const shop=useShop();
-  const { cart } = useCart();
+  const { cart, refreshBag } = useCart();
   const { country, currencySymbol, getLineMinorUnits, formatMinorUnits } = useCurrency();
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
@@ -57,8 +57,11 @@ export default function Checkout() {
       const items=cart.map(i=>({productId:String(i.productId||i.id||i._id||""),size:i.size||"",colour:i.colour||i.color||"",price:Number(i.price),quantity:Number(i.quantity)}));
       const fingerprint=JSON.stringify({items,note,address});
       if(attempt.current?.fingerprint!==fingerprint)attempt.current={fingerprint,key:crypto.randomUUID()};
-      const {data}=await api.post("/orders/requests",{items,note,address,key:attempt.current.key});
-      setSaved({message,reference:data.orderId});
+      const token=localStorage.getItem("token");
+      const {data}=await api.post("/orders/requests",{items,note,address,key:attempt.current.key,consume:true});
+      if(token!==localStorage.getItem("token"))return false;
+      setSaved({message,reference:data.orderId,token,warning:!data.bagSynced});
+      refreshBag().catch(()=>setSaved(s=>s&&({...s,warning:true})));
       return "Request "+data.orderId+"\n"+message;
     } catch (e) {
       refresh();
@@ -78,6 +81,15 @@ export default function Checkout() {
           <p>Check your selection before contacting the boutique.</p>
         </section>
         <section className="at-gridwrap kc-customer-content">
+          {saved && saved.token===localStorage.getItem("token") ? <div className="kc-request-saved" role="status">
+            <small>Pending request · {saved.reference}</small>
+            <h2>Your request is saved</h2>
+            <p>Tap Send in WhatsApp to share the details with our boutique.</p>
+            {saved.warning&&<p role="alert">Refresh your bag to check its contents. Do not submit this order again.</p>}
+            <WhatsAppOrderButton message={"Request "+saved.reference+"\n"+saved.message} label="Reopen WhatsApp" className="at-btn"/>
+            <Link className="cf-link" to={"/order-status/"+saved.reference}>Track request</Link>
+            <Link className="cf-link" to="/products">Continue shopping</Link>
+          </div> : <>
           <div className="kc-customer-bar"><span>{count} {count === 1 ? "item" : "items"}</span><Link to="/cart">Edit bag</Link></div>
           {!cart.length ? (
             <div className="kc-customer-empty"><h2>Your bag is empty</h2><p>Add a piece to start an enquiry.</p><Link className="at-btn" to="/products">Explore collection</Link></div>
@@ -109,11 +121,10 @@ export default function Checkout() {
                 {issue?<p role="alert">{issue} <button className="cf-link" onClick={refresh}>Retry</button></p>:!hasDemo(cart)&&!ready&&<p role="status">Checking prices and stock…</p>}
                 {soldOut&&<RequestPiece product={soldOut.product} colour={soldOut.item.colour||soldOut.item.color} size={soldOut.item.size} quantity={soldOut.item.quantity}/>}
                 {signed ? <p>Continuing saves a pending request to your account before WhatsApp opens.</p> : <p><Link to="/login" className="cf-link">Sign in</Link> to track your request. Guest messages are sent through WhatsApp only.</p>}
-                {saved?.message===message && <p role="status">Request {saved.reference} saved. <Link className="cf-link" to={"/order-status/"+saved.reference}>Track request</Link></p>}
-                <WhatsAppOrderButton message={saved?.message===message ? "Request "+saved.reference+"\n"+message : message} label="Continue on WhatsApp" onBeforeOpen={review} disabled={hasDemo(cart)||!ready} className="at-btn" />
+                <WhatsAppOrderButton message={message} label="Continue on WhatsApp" onBeforeOpen={review} disabled={hasDemo(cart)||!ready} className="at-btn" />
               </aside>
             </div>
-          )}
+          )}</>}
         </section>
       </main>
       <Footer />

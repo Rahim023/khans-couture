@@ -1,4 +1,5 @@
 import RequestPiece from "../components/RequestPiece";
+import {notifyShopping} from "../components/ShoppingNotice";
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Dialog, Photo, usePrice } from "../atelier/Common";
@@ -184,15 +185,18 @@ export function Selection({ items, close, move }) {
       if (!selection.length) throw Error("Select an available piece.");
       await addSelection(selection);
       finish(true);
+      let note=selection.map(item=>item.title).join(", ");
       if (move) {
         try {
           if (!(await move()))
-            say("Added to your bag. The wishlist copy could not be removed.");
+            say(note="Added to your bag. The wishlist copy could not be removed.");
         } catch {
-          say("Added to your bag. Check your wishlist before trying again.");
+          say(note="Added to your bag. Check your wishlist before trying again.");
         }
       }
+      notifyShopping("cart",true,note);
     } catch (err) {
+      notifyShopping("cart",false,null,err.response?.data?.message||err.message);
       say(
         err.response?.data?.message ||
           err.message ||

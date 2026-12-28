@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import {syncBag} from "./submittedBag.js";
 import Order from "../models/orders.js";
 import Product from "../models/Products.js";
 import Signature from "../models/Signature.js";
@@ -144,7 +145,7 @@ export async function checkout(req, res) {
     const fingerprint = createHash("sha256")
       .update(JSON.stringify({ items, note, address }))
       .digest("hex");
-    const result = (o) => {
+    const result = async (o) => {
       check(
         o.fingerprint === fingerprint,
         "The bag changed. Start a new request.",
@@ -153,14 +154,17 @@ export async function checkout(req, res) {
         o.status === "Pending",
         "This request was already handled. Check My orders.",
       );
+      const bagSynced = req.body.consume === true
+        ? await syncBag(o).catch(()=>false) : undefined;
       return res.json({
+        bagSynced,
         orderId: o.orderId,
         status: o.status,
         totalINR: o.totalINR,
       });
     };
     const existing = await Order.findOne({ checkoutKey }).lean();
-    if (existing) return result(existing);
+    if (existing) return await result(existing);
     const priced = await quote(items);
     const u = req.user;
     const data = {
@@ -183,12 +187,12 @@ export async function checkout(req, res) {
       customerNote: field(note, 1000),
     };
     try {
-      return result(await Order.create(data));
+      return await result(await Order.create(data));
     } catch (e) {
       if (e.code !== 11000) throw e;
       const previous = await Order.findOne({ checkoutKey }).lean();
       if (!previous) throw e;
-      return result(previous);
+      return await result(previous);
     }
   } catch (e) {
     return fail(res, e);
@@ -251,6 +255,17 @@ export function orderChange(o, b, actor) {
   }
   return change;
 }
+// Freeze costs at approval. Never guess missing historical costs from today's price.
+export function websiteCost(items,rows){
+  const costs=new Map(rows.map(r=>[JSON.stringify([r.sourceId,r.sku]),Number(r.cost)]));
+  let total=0;
+  for(const i of items){
+    const cost=costs.get(JSON.stringify([i.productId,i.sku]));
+    if(!(cost>0))return null;
+    total+=Math.round(cost*100)*i.quantity;
+  }
+  return Number.isSafeInteger(total)?total:null;
+}
 export async function manageWebsite(req, res) {
   try {
     const o = await Order.findById(req.params.id).lean(),
@@ -260,7 +275,15 @@ export async function manageWebsite(req, res) {
       "Order changed. Refresh and try again.",
     );
     const update = orderChange(o, b, String(req.user._id));
-    if (o.status === "Pending" && b.status === "Ordered") await quote(o.items);
+    if (o.status === "Pending" && b.status === "Ordered") {
+      const priced=await quote(o.items);
+      if(mode()==="postgres"){
+        const {rows}=await database().query(`SELECT r."sourceId",v.sku,coalesce(v."costPriceInr",r."costPriceInr") cost
+          FROM "ProductReference" r JOIN "ProductVariant" v ON v."productId"=r.id
+          WHERE r."sourceType"='products' AND r."sourceId"=ANY($1::text[])`,[priced.items.map(i=>i.productId)]);
+        update.$set.merchandiseCostPaise=websiteCost(priced.items,rows);
+      }
+    }
     const saved = await Order.findOneAndUpdate(
       {
         _id: o._id,
