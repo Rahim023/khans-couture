@@ -1,3 +1,4 @@
+import {validPostal} from "../services/contactValidation.js";
 import { phoneKey } from "../services/customerIdentity.js";
 import { saveContact, contactError } from "../services/webContact.js";
 import User from "../models/User.js";
@@ -34,6 +35,7 @@ export async function editProfile(req, res) {
   );
   if (
     !Object.values(patch).every(valid) ||
+    !validPostal(patch.country,patch.postalCode) ||
     !/^\+?[\d() .-]+$/.test(patch.phone) ||
     !/^\d{7,15}$/.test(patch.phone.replace(/\D/g, ""))
   )
@@ -50,7 +52,7 @@ export async function editProfile(req, res) {
   );
   if (
     patch.addresses.some((a) =>
-      addressKeys.some((k) =>
+      !validPostal(a.country,a.postalCode) || addressKeys.some((k) =>
         k === "region" ? a[k].length > 150 : !valid(a[k]),
       ),
     )

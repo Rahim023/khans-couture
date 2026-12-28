@@ -1,3 +1,4 @@
+import {validPassword,validPostal} from "../services/contactValidation.js";
 import { saveContact, contactError } from "../services/webContact.js";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
@@ -14,7 +15,9 @@ const EMAIL_PATTERN = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-
 
 export const register = async (req, res) => {
   try {
-    const username = String(req.body.username || "").trim();
+    if (["username","email","password","phone","postalCode","country"].some(field=>typeof req.body?.[field]!=="string"||!req.body[field].trim()))
+      return res.status(400).json({message:"All fields are required."});
+    const username = req.body.username.trim();
     const email = String(req.body.email || "").trim().toLowerCase();
     const password = String(req.body.password || "");
     const phone = String(req.body.phone || "").trim();
@@ -30,14 +33,15 @@ export const register = async (req, res) => {
       return res.status(400).json({ message: "This email is reserved for administrator access" });
     }
 
+    if(username.length>100 || country.length>100 || email.length>254 || !validPostal(country,postalCode))
+      return res.status(400).json({message:"Check your name, email, country and postal code."});
+    if (!validPassword(password))
+      return res.status(400).json({message:"Use 8 or more characters with uppercase, lowercase and a number, up to 72 bytes."});
     const domainValidation = await validateEmailDomain(email);
     if (!domainValidation.valid) {
       return res.status(400).json({ message: domainValidation.reason });
     }
 
-    if (!username || !email || !password || !phone || !postalCode || !country) {
-      return res.status(400).json({ message: "All fields are required" });
-    }
 
     const existing = await User.findOne({ email });
     if (existing?.emailVerified) {

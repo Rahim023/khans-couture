@@ -24,6 +24,7 @@ export function priceLines(lines, products) {
   const sums = new Map();
   let total = 0;
   const items = lines.map((line) => {
+    check(typeof line?.productId==="string" && line.productId.trim(),"Check the product reference.");
     const p = products.get(line.productId);
     check(
       p &&

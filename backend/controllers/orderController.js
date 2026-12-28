@@ -133,6 +133,7 @@ export const getAllOrders = async (req, res) => {
 };
 
 export const getOrder = async (req, res) => {
+  if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return res.status(400).json({message:"Check the order reference."});
   try {
     const userId = req.user.id;
 
@@ -151,6 +152,7 @@ export const getOrder = async (req, res) => {
 };
 
 export const cancelOrder = async (req, res) => {
+  if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return res.status(400).json({message:"Check the order reference."});
   try {
     const userId = req.user.id;
     const reason =
@@ -191,6 +193,7 @@ export const cancelOrder = async (req, res) => {
 };
 
 export const deleteOrder = async (req, res) => {
+  if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return res.status(400).json({message:"Check the order reference."});
   try {
     const userId = req.user.id;
 

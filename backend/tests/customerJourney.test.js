@@ -1,0 +1,390 @@
+import shop from "../routes/shopRoutes.js";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { once } from "node:events";
+import dns from "node:dns/promises";
+import pg from "pg";
+import express from "express";
+import mongoose from "mongoose";
+import nodemailer from "nodemailer";
+import auth from "../routes/authRoutes.js";
+import orders from "../routes/orderRoutes.js";
+import cart from "../routes/cartRoutes.js";
+import wishlist from "../routes/wishlistRoutes.js";
+import reviews from "../routes/reviews.js";
+import adminRoutes from "../routes/adminRoutes.js";
+import { database } from "../services/inventory.js";
+import User from "../models/User.js";
+import Product from "../models/Products.js";
+
+const dbUrl = process.env.KC_TEST_DATABASE_URL,
+  mongo = process.env.KC_TEST_MONGO_URL;
+test(
+  "Customer signup through website order, admin collection, delivery and verified review",
+  { skip: !dbUrl || !mongo },
+  async (t) => {
+    const ns = "journey_" + randomUUID().replaceAll("-", "");
+    const db = new pg.Client({ connectionString: dbUrl });
+    await db.connect();
+    await db.query("CREATE SCHEMA " + ns);
+    const url = new URL(dbUrl);
+    url.searchParams.set("options", "-c search_path=" + ns);
+    Object.assign(process.env, {
+      DATABASE_URL: url.href,
+      KC_INVENTORY_MODE: "postgres",
+      JWT_SECRET: randomUUID(),
+      ADMIN_EMAILS: "",
+      EMAIL_HOST: "localhost",
+      EMAIL_PORT: "2525",
+      EMAIL_FROM: "qa@store.test",
+      EMAIL_USER: "qa",
+      EMAIL_PASS: randomUUID(),
+    });
+    let server, mail;
+    t.after(async () => {
+      server?.close();
+      await database().end();
+      await db.query("DROP SCHEMA " + ns + " CASCADE");
+      await db.end();
+      if (mongoose.connection.name === ns)
+        await mongoose.connection.dropDatabase();
+      await mongoose.disconnect();
+    });
+    t.mock.method(dns, "resolveMx", async () => [
+      { exchange: "mail.store.test" },
+    ]);
+    t.mock.method(nodemailer, "createTransport", () => ({
+      sendMail: async (message) => {
+        mail = message;
+        return { messageId: "test" };
+      },
+    }));
+    await mongoose.connect(mongo, { dbName: ns });
+    for (const folder of [
+      "20261223_kc_v2_initial",
+      "20261226_pos_sales",
+      "20261227_atelier",
+    ]) {
+      const sql = await readFile(
+        new URL(
+          "../prisma/migrations/" + folder + "/migration.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      );
+      await database().query(
+        sql.replace('CREATE SCHEMA IF NOT EXISTS "public";', ""),
+      );
+    }
+    await Product.collection.insertOne({
+      _id: "qa-noor",
+      title: "Noor",
+      price: 100,
+      status: "published",
+      img: "/noor.jpg",
+      category: "Kurti",
+      collections: ["ready-to-wear"],
+    });
+    await database()
+      .query(`INSERT INTO "ProductReference"(id,"sourceType","sourceId","productCode",title,"sellingPriceInr","costPriceInr","updatedAt") VALUES('p','products','qa-noor','C','Noor',100,50,now());
+ INSERT INTO "ProductVariant"(id,"productId",sku,label,colour,"updatedAt") VALUES('v','p','KC','Red','Red',now());
+ INSERT INTO "Inventory"(id,"productId","variantId",quantity,reserved,"updatedAt") VALUES ('i','p','v',4,1,now())`);
+    const app = express();
+    app.use(express.json());
+    app.use("/shop", shop);
+    app.use("/auth", auth);
+    app.use("/orders", orders);
+    app.use("/cart", cart);
+    app.use("/wishlist", wishlist);
+    app.use("/reviews", reviews);
+    app.use("/admin", adminRoutes);
+    server = app.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    let token = "";
+    async function call(
+      path,
+      body,
+      status = 200,
+      method = body ? "POST" : "GET",
+    ) {
+      const res = await fetch(
+        "http://127.0.0.1:" + server.address().port + path,
+        {
+          method,
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: token ? "Bearer " + token : "",
+          },
+          body: body ? JSON.stringify(body) : undefined,
+        },
+      );
+      const content = await res.text();
+      assert.equal(
+        res.status,
+        status,
+        method +
+          " " +
+          path +
+          " " +
+          res.status +
+          " " +
+          (res.ok ? "" : content.slice(0, 180)),
+      );
+      return content ? JSON.parse(content) : null;
+    }
+    const form = {
+      username: "Noor",
+      email: "customer@store.test",
+      country: "India",
+      postalCode: "144514",
+      phone: "9123456789",
+      password: "Noor2026!",
+    };
+    const admin = {
+      ...form,
+      email: "owner@store.test",
+      phone: "9876543210",
+      role: "admin",
+      customerId: "TEST-A",
+    };
+    await User.create(admin);
+    await call("/cart", null, 401);
+    await t.test(
+      "Invalid registrations never create pending accounts",
+      async () => {
+        for (const bad of [
+          { password: "abc" },
+          { password: "Aa1" + "🙂".repeat(20) },
+          { postalCode: "ABCDE" },
+          { username: "  " },
+          { username: ["Noor"] },
+          { email: "missing-at" },
+        ]) {
+          await call(
+            "/auth/register",
+            { ...form, ...bad, email: bad.email || "invalid@store.test" },
+            400,
+          );
+        }
+        assert.equal(
+          await User.countDocuments({ email: "invalid@store.test" }),
+          0,
+        );
+      },
+    );
+    await call("/auth/register", form, 201);
+    await call("/auth/login", form, 403);
+    const code = mail.html.match(/class="otp-code">(\d{6})/)[1];
+    await call(
+      "/auth/verify-email",
+      { email: form.email, code: "000000" },
+      400,
+    );
+    const customer = await call("/auth/verify-email", {
+      email: form.email,
+      code,
+    });
+    token = customer.token;
+    await call("/auth/register", form, 400);
+    await call(
+      "/auth/register",
+      { ...form, email: "new@store.test", phone: "+919123456789" },
+      409,
+    );
+    await call("/admin/business-report", null, 403);
+    const profile = await call("/auth/profile");
+    assert.ok(profile.customerId);
+    await call("/auth/profile", { ...profile, addresses: [{}] }, 400, "PUT");
+    await t.test("Reject malformed PIN", () =>
+      call(
+        "/auth/profile",
+        { ...profile, postalCode: "ABCDE", addresses: [] },
+        400,
+        "PUT",
+      ),
+    );
+    await call("/auth/profile", { ...profile, addresses: [] }, 200, "PUT");
+    const item = {
+      productId: "qa-noor",
+      quantity: 1,
+      price: 100,
+      colour: "Red",
+      sku: "KC",
+    };
+    await t.test(
+      "Bad order references do not cause server errors",
+      async () => {
+        await call(
+          "/orders/requests",
+          { key: randomUUID(), items: [null] },
+          409,
+        );
+        await call("/orders/not-an-order", null, 400);
+      },
+    );
+    await t.test(
+      "The alternate shop route clears the bag, not a product named clear",
+      async () => {
+        await call("/shop/cart/add", { ...item, price: 0 });
+        assert.equal((await call("/shop/cart")).items[0].price, 100);
+        await call("/shop/cart/clear", null, 200, "DELETE");
+        assert.equal((await call("/cart")).items.length, 0);
+      },
+    );
+    const save = () => call("/wishlist/add", item);
+    assert.equal((await save()).items.length, 1);
+    assert.equal((await save()).items.length, 1);
+    await call("/wishlist/qa-noor", null, 200, "DELETE");
+    assert.equal((await call("/wishlist")).items.length, 0);
+    for (const bad of [
+      { quantity: 0 },
+      { quantity: 1.5 },
+      { quantity: 4 },
+      { colour: "Yellow" },
+    ])
+      await call("/cart/selection", { items: [{ ...item, ...bad }] }, 409);
+    await call("/cart/selection", { items: [item] });
+    await call(
+      "/cart/quantity",
+      { ...item, previous: 1, quantity: 2 },
+      200,
+      "PATCH",
+    );
+    await call(
+      "/cart/quantity",
+      { ...item, previous: 1, quantity: 3 },
+      409,
+      "PATCH",
+    );
+    const request = {
+      key: randomUUID(),
+      items: [{ ...item, quantity: 2 }],
+      note: "Gift",
+      address: "Pickup",
+      consume: true,
+    };
+    await call(
+      "/orders/requests",
+      { ...request, items: [{ ...item, price: 1 }] },
+      409,
+    );
+    await t.test(
+      "Legacy cart rejects invalid counts and stock conflicts",
+      async () => {
+        await call("/cart/add", { ...item, quantity: 0 }, 400);
+        await call("/cart/add", { ...item, price: 0, quantity: 2 }, 409);
+      },
+    );
+    assert.equal((await call("/cart")).items[0].quantity, 2);
+    const pending = await call("/orders/requests", request);
+    assert.equal(pending.status, "Pending");
+    assert.equal(pending.bagSynced, true);
+    assert.equal((await call("/cart")).items.length, 0);
+    await call("/cart/selection", { items: [item] });
+    assert.equal(
+      (await call("/orders/requests", request)).orderId,
+      pending.orderId,
+    );
+    assert.equal((await call("/cart")).items.length, 1);
+    const mine = await call("/orders/my-orders");
+    assert.equal(mine.length, 1);
+    const id = mine[0]._id;
+    token = (await call("/auth/login", admin)).token;
+    await t.test(
+      "Account order history stays scoped to the current customer",
+      async () => {
+        await call("/orders/" + id, null, 404);
+        await call("/orders/cancel/" + id, { reason: "Test" }, 409, "PUT");
+      },
+    );
+    const update = (body, status) =>
+      call("/admin/orders/" + id, body, status, "PUT");
+    await update({ status: "Ordered", revision: 0 });
+    await update({ status: "Ordered", revision: 0 }, 409);
+    await update({ status: "Delivered", revision: 1 }, 409);
+    await update({
+      status: "Processing",
+      revision: 1,
+      payment: "75.25",
+      method: "Cash",
+      received: true,
+    });
+    const report = await call("/admin/business-report?preset=ten");
+    assert.equal(report.website.sales[0].profit, 10000);
+    assert.equal(report.website.balances[0].due, 12475);
+    await call(
+      "/admin/orders/" + id + "/cost",
+      { revision: 2, costPaise: 123 },
+      409,
+      "PUT",
+    );
+    await update({
+      status: "Delivered",
+      revision: 2,
+      payment: "124.75",
+      method: "UPI",
+      received: true,
+    });
+    token = customer.token;
+    const order = await call("/orders/" + id);
+    assert.equal(order.status, "Delivered");
+    assert.equal(order.paidPaise, 20000);
+    assert.equal(order.merchandiseCostPaise, undefined);
+    assert.equal(order.payments[0].actor, undefined);
+    await call(
+      "/orders/cancel/" + id,
+      { reason: "Already delivered" },
+      409,
+      "PUT",
+    );
+    const review = { productId: item.productId, rating: 5, body: "Lovely fit" };
+    await call("/reviews", { ...review, rating: 0 }, 400);
+    await call("/reviews", review, 201);
+    assert.equal((await call("/reviews?productId=qa-noor")).total, 0);
+    token = (await call("/auth/login", admin)).token;
+    const row = (
+      await call("/reviews/admin?status=pending&search=Noor&rating=5")
+    ).items[0];
+    assert.equal(row.verified, true);
+    await call(
+      "/reviews/admin/" + row._id,
+      { revision: row.revision, status: "published", reply: "Thank you" },
+      200,
+      "PATCH",
+    );
+    token = "";
+    const published = await call("/reviews?productId=qa-noor");
+    assert.equal(published.items[0].author, "Noor");
+    assert.equal(published.items[0].reply, "Thank you");
+    token = customer.token;
+    const extra = await call("/orders/requests", {
+      ...request,
+      key: randomUUID(),
+      items: [item],
+    });
+    const extraId = (await call("/orders/my-orders")).find(
+      (o) => o.orderId === extra.orderId,
+    )._id;
+    await call("/orders/cancel/" + extraId, { reason: " " }, 400, "PUT");
+    await call(
+      "/orders/cancel/" + extraId,
+      { reason: "Change size" },
+      200,
+      "PUT",
+    );
+    await call("/orders/" + extraId, null, 200, "DELETE");
+    assert.equal((await call("/orders/my-orders")).length, 1);
+    await call("/auth/forgot-password", { email: form.email });
+    const reset = mail.text.match(/code is (\d{6})/)[1];
+    await call("/auth/reset-password", {
+      email: form.email,
+      password: "Changed123",
+      code: reset,
+    });
+    await call("/auth/profile", null, 401);
+    await call("/auth/login", form, 401);
+    await call("/auth/login", { ...form, password: "Changed123" });
+  },
+);

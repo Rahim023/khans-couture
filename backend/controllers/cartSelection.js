@@ -83,7 +83,7 @@ function prepare(lines, picks, products, change) {
       );
       const shades = p.colours?.length ? p.colours : p.colors;
       check(
-        !shades?.length || shades.includes(shade),
+        !shades?.length ? !shade : shades.includes(shade),
         "Choose an available colour for " + p.title + ".",
       );
     }
@@ -95,7 +95,7 @@ function prepare(lines, picks, products, change) {
           .reduce((n, i) => n + i.quantity, 0);
     check(
       Number.isSafeInteger(quantity) &&
-        quantity + other <= Number(tracked ? variant?.stock : p.stock),
+        quantity <= 999 && quantity + other <= Number(tracked ? variant?.stock : p.stock),
       "Not enough stock for " +
         p.title +
         ". Check the quantity already in your bag.",
@@ -127,7 +127,7 @@ export async function saveSelection(req, res) {
     );
     const user = req.user.id;
     const current = await Cart.findOne({ user }).lean();
-    const reducing = change && req.body.quantity < req.body.previous;
+    const reducing = change && req.body?.quantity < req.body?.previous;
     const products = reducing
       ? new Map()
       : await lookup(picks.map((p) => text(p?.productId)));
@@ -144,10 +144,11 @@ export async function saveSelection(req, res) {
           { $set: { items } },
           { new: true, runValidators: true },
         )
-      : await Cart.create({ user, items });
+      : await Cart.create({ _id:user,user,items });
     check(next, "Your bag changed. Refresh before trying again.");
-    res.json({ items: visibleSavedItems(next.items) });
+    res.json({ success:true,items: visibleSavedItems(next.items) });
   } catch (err) {
+    if(err.code===11000)return res.status(409).json({message:"Your bag changed. Refresh before trying again."});
     res
       .status(err.cartConflict ? 409 : 500)
       .json({

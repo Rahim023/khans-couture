@@ -1,3 +1,4 @@
+import {validPassword,validPostal} from "../services/contactValidation.js";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import {
@@ -148,7 +149,7 @@ export async function googleLogin(req, res) {
           clean(req.body.profile[k]),
         ]),
       );
-      if (Object.values(profile).some((v) => !v || v.length > 100))
+      if (!validPostal(profile.country,profile.postalCode) || Object.values(profile).some((v) => !v || v.length > 100))
         return res
           .status(400)
           .json({ message: "Complete all contact details." });
@@ -239,9 +240,7 @@ export async function resetPassword(req, res) {
       });
   if (!email || !/^\d{6}$/.test(code)) return invalid();
   if (
-    typeof password !== "string" ||
-    !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(password) ||
-    Buffer.byteLength(password) > 72
+    !validPassword(password)
   )
     return res
       .status(400)

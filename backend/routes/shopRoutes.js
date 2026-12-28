@@ -21,8 +21,8 @@ const router = express.Router();
 // CART ROUTES
 router.get("/cart", protect, getCart);
 router.post("/cart/add", protect, addToCart);
-router.delete("/cart/:id", protect, removeFromCart);
 router.delete("/cart/clear", protect, clearCart);
+router.delete("/cart/:id", protect, removeFromCart);
 
 // ORDER ROUTES
 router.get("/orders", protect, requireAdmin, getAllOrders);
