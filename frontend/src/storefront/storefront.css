@@ -977,3 +977,16 @@ button.kc-request,.kc-bag-details button.kc-request {display:inline-flex;align-i
  .kc-home .kc-numbers dd svg{width:24px;height:24px}
  .kc-home .kc-numbers dd{gap:9px}
 }
+
+.kc-feature .kc-filters{flex-wrap:wrap;gap:12px clamp(16px,3vw,46px);justify-content:center}
+.kc-feature .kc-filters button{font-size:clamp(13px,1.1vw,16px);padding:9px 1px}
+.kc-feature .kc-filters button:focus-visible{outline:2px solid #a87d45;outline-offset:3px}
+.kc-feature .kc-filters button:focus:not(:focus-visible){outline:none}
+@media(min-width:769px){
+ .kc-feature .kc-rail{display:flex;justify-content:center}
+ .kc-feature .kc-piece{width:23.92%;min-width:0}
+}
+@media(max-width:768px){
+ .kc-feature .kc-filters{gap:3px 18px;margin:14px 0 24px}
+ .kc-feature .kc-piece:only-child{flex-basis:76%;margin:auto}
+}

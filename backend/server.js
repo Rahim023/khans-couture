@@ -3,6 +3,7 @@ import dotenv from "dotenv";
 dotenv.config();
 
 import {publicEnquiries} from "./routes/atelierRoutes.js";
+import {bestsellers} from "./services/bestsellers.js";
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
@@ -74,6 +75,7 @@ app.use("/api/signatures", SignatureRoutes);
 app.use("/api/discover", discoverRoutes);
 app.use("/api/orders", orderRoutes);
 app.get("/api/business-settings",publicBusiness);
+app.get("/api/bestsellers",bestsellers);
 app.get("/api/customer-count", publicCount);
 app.use("/api/assets", assetsRoutes);
 app.use("/api/custom-orders", customOrderRoutes);

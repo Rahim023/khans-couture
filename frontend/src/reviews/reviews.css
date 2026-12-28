@@ -247,3 +247,69 @@
 @media(max-width:580px){
   .kr.kr-public .kr-head .kr-main{width:100%}
 }
+
+.kr-photo,.kr-preview {
+  width:100%;height:auto;max-height:380px;object-fit:contain;
+  margin:18px 0;background:#faf6f0;border-radius:6px;
+}
+.kr .kr-preview {width:110px;max-height:150px}
+.kr .kr-piece {font-size:12px;color:#786859}
+.kr label.kr-upload {
+  border:1px dashed #b1936b;position:relative;cursor:pointer;
+  color:#571626;background:#fcf8f2;padding:18px;justify-items:center;text-align:center;border-radius:7px;
+}
+.kr-upload input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.kr-upload:focus-within {outline:2px solid #9d7036}
+.kr-upload span{font-size:12px;color:#776155;font-weight:400}
+.kr.kr-write {
+ display:grid;grid-template-columns: minmax(0,44fr) minmax(0,56fr);
+ width:min(94%,1210px);margin:clamp(24px,5vw,76px) auto;align-items:stretch;
+ background:#fffcf8;
+}
+.kr-portrait {
+ display:flex;flex-direction:column;justify-content:flex-end;
+ color:#fff8eb;padding:clamp(30px,4vw,70px);min-height:490px;
+ background:linear-gradient(0deg,#330c1bf2,transparent 85%),url(/kc/embroidery.webp) center/cover,#5a1d2d;
+}
+.kr-portrait small{letter-spacing:.22em;text-transform:uppercase;font-size:11px}
+.kr .kr-portrait h1 {font:500 clamp(45px,5vw,84px)/1.05 "Cormorant Garamond",Georgia,serif;margin:14px 0;color:inherit}
+.kr-portrait em {color:#f0d1a1}
+.kr-write>section {padding:clamp(24px,4vw,65px);min-width:0;align-self:center}
+.kr-write h2 {font:600 clamp(32px,3.3vw,54px)/1.1 "Cormorant Garamond",Georgia,serif;margin:0 0 16px}
+.kr-write a {text-decoration:underline;text-underline-offset:5px}
+.kr-write .kr-editor {background:transparent;border:0;padding:0;margin:22px 0 0}
+.kr .kr-editor .kr-rate {margin:12px 0}
+.kr .kr-editor p {margin-top:9px}
+.kr .kr-editor .kr-actions {margin-top:18px}
+.kc-home .kc-stories {
+ background:#faf6ed;padding:clamp(40px,5vw,88px) 6vw;
+ display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:4vw;
+}
+.kc-home .kc-stories:has(.kr-public) {grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.kc-invitation {max-width:690px;margin:auto}
+.kc-home .kc-invitation h2 {font-size:clamp(36px,3.7vw,62px);line-height:1.06;margin:18px auto 27px;text-wrap:balance}
+.kc-invitation a {display:inline-flex;align-items:center;gap:16px;color:#fff8ef;background:#511727;padding:15px 25px;border-radius:5px;font:600 14px Manrope,sans-serif}
+.kc-invitation a svg,.kc-shortcuts a svg:last-child {transition:transform .25s}
+.kc-invitation a:hover svg,.kc-shortcuts a:hover svg:last-child {transform:translateX(4px)}
+.kc-stories .kr.kr-public {width:100%;margin:0;border:0;padding:0;min-width:0}
+.kc-stories .kr-head small {display:none}
+.kc-stories .kr .kr-head h2 {font-size:30px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.kc-stories .kr .kr-grid {display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;padding:0 0 12px}
+.kc-stories .kr .kr-grid article {flex:0 0 90%;scroll-snap-align:start;box-sizing:border-box}
+.kc-stories .kr .kr-grid article:only-child {flex-basis:100%}
+.kr.kr-public .kr-grid article {background:#fffefa;border:0;border-top:2px solid #be995c;border-radius:0;padding:clamp(21px,2.8vw,42px);box-shadow:0 12px 32px #53211907}
+.kr.kr-public .kr-grid h3 {font-size:28px;letter-spacing:0;margin:18px 0 0}
+.kr.kr-public .kr-grid p.kr-text {font:500 clamp(22px,1.8vw,30px)/1.32 "Cormorant Garamond",Georgia,serif;color:#481827;margin:16px 0}
+.kr.kr-public .kr-grid p.kr-text::before{content:"“"}
+.kr.kr-public .kr-grid p.kr-text::after{content:"”"}
+.kr.kr-public .kr-grid blockquote p.kr-text{font:400 14px/1.6 Manrope,sans-serif}
+.kr.kr-public .kr-grid .kr-photo {float:left;width:32%;max-height:280px;margin:19px 24px 12px 0;object-fit:contain}
+@media(max-width:820px){
+ .kr.kr-write,.kc-home .kc-stories:has(.kr-public){grid-template-columns:minmax(0,1fr)}
+ .kr.kr-write{width:100%;margin:0}
+ .kr .kr-portrait{min-height:185px;padding:24px}
+ .kc-stories .kr-head{justify-content:center}
+ .kc-home .kc-stories{gap:34px}
+ .kr.kr-public .kr-grid .kr-photo{float:none;width:100%;margin:18px 0 0}
+ .kr-write>section{padding:28px 5vw}
+}

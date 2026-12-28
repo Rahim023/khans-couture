@@ -220,7 +220,14 @@ export default function Home() {
             alt="Suit sketches with silk and embroidery samples"
           />
         </section>
-        {ratings?.all.count > 0 && <Reviews stats={ratings.all}/>}
+        <section className="kc-stories">
+          <div className="kc-invitation">
+            <p className="kc-kicker">Worn by you</p>
+            <h2>Have a Khan’s Couture piece in your wardrobe?</h2>
+            <Link to="/reviews">Share your experience <ArrowRight size={19}/></Link>
+          </div>
+          {ratings?.all.count > 0 && <Reviews stats={ratings.all}/>}
+        </section>
         {instagram && <section className="kc-social">
           <h2>On Instagram</h2>
           <a href={instagram} target="_blank" rel="noreferrer">

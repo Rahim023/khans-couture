@@ -210,6 +210,12 @@ export default function Business({ request }) {
                     {field("instagram", "Instagram profile", 250, "url")}
                     {field("facebook", "Facebook page", 250, "url")}
                   </div>
+                  <h3>Featured pieces</h3>
+                  <p>Optional. Enter product codes separated by commas to place these pieces first. Best sellers use recent sales and marked products.</p>
+                  <div className="bs-grid">
+                    {field("handPieces","Hand embroidered",500)}
+                    {field("weddingPieces","Wedding edit",500)}
+                  </div>
                   <p>
                     Sold-out designs open a prefilled WhatsApp request.
                     Available designs keep their shopping and tailoring options.

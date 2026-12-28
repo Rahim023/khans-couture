@@ -8,6 +8,8 @@ export const defaults = {
   address: "Nawanshahr, Punjab, India",
   hours: "",
   mapsUrl: "",
+  handPieces: "",
+  weddingPieces: "",
   email: "",
   phone: "",
   facebook: "",

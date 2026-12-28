@@ -5,6 +5,8 @@ const schema = new mongoose.Schema(
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     productId: { type: String, default: "" },
     title: { type: String, required: true },
+    author: { type: String, maxlength: 80 },
+    photo: { type: String, maxlength: 94000 },
     rating: {
       type: Number,
       min: 1,

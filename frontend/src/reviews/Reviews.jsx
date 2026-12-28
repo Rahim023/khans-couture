@@ -9,6 +9,7 @@ import {
   PenLine,
 } from "lucide-react";
 import { api } from "../services/api";
+import {preparePhoto} from "./photo";
 import PeekRating from "./PeekRating";
 import "./reviews.css";
 
@@ -51,19 +52,30 @@ export function Score({ stats }) {
     </span>
   ) : null;
 }
-function Editor({ row, productId, done, close }) {
+export function Editor({ row, productId, done, close }) {
+  const [photo,setPhoto]=useState(row?.photo||"");
+  const [processing, working]=useState(false);
+  async function attach(e){
+    const file=e.target.files?.[0];
+    if(!file)return;
+    e.target.value="";
+    working(true);fail("");
+    try{setPhoto(await preparePhoto(file))}catch(err){fail(err.message)}
+    finally{working(false)}
+  }
   const [rating, rate] = useState(row?.rating || 0),
     [body, write] = useState(row?.body || ""),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
   async function submit(e) {
     e.preventDefault();
+    if(busy || processing)return;
     if (!rating || !body.trim())
       return fail("Select a rating and add a few words.");
     wait(true);
     try {
       await api.post("/reviews", {
-        rating,
+        rating, photo,
         body,
         productId: row?.productId ?? productId,
         id: row?._id,
@@ -111,10 +123,14 @@ function Editor({ row, productId, done, close }) {
           placeholder="Tell us about the fabric, fit or service…"
         />
       </label>
-      <p>
-        Published without your name after approval. Leave out private details.{" "}
-        {body.length}/1200
-      </p>
+      <p>{body.length}/1200</p>
+      <label className="kr-upload">
+        {processing?"Preparing photo…":photo?"Replace product photo":"Add a product photo (optional)"}
+        <input type="file" disabled={processing||busy} accept="image/jpeg,image/png,image/webp" onChange={attach}/>
+        <span>JPG, PNG or WebP · up to 10 MB</span>
+      </label>
+      {photo && <div className="kr-actions"><img className="kr-preview" src={photo} alt="Product preview"/><button type="button" disabled={busy||processing} onClick={()=>setPhoto("")}>Remove photo</button></div>}
+      <p>Your profile name, review and optional photo will be public after approval. Only share photos you have permission to post.</p>
       {row && (
         <p>Edits require reapproval and clear any previous boutique reply.</p>
       )}
@@ -124,7 +140,7 @@ function Editor({ row, productId, done, close }) {
         </p>
       )}
       <div className="kr-actions">
-        <button className="kr-main" disabled={busy}>
+        <button className="kr-main" disabled={busy||processing}>
           {busy ? "Sending…" : "Submit for approval"}
         </button>
         <button type="button" disabled={busy} onClick={close}>
@@ -405,7 +421,9 @@ export default function Reviews({
                 )}
                 {(mine || admin) && <b>{nice(r.status)}</b>}
               </div>
-              <h3>{r.title}</h3>
+              {r.photo && <img loading="lazy" className="kr-photo" src={r.photo} alt={"Customer photo · "+r.title}/>}
+              <h3>{r.author || "Customer"}</h3>
+              <span className="kr-piece">{r.title} · </span>
               <time>
                 {new Date(r.createdAt).toLocaleDateString("en-GB", {
                   day: "numeric",

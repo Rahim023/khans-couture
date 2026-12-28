@@ -86,7 +86,7 @@ export default function Access({ signup = false }) {
   const start = signup ? "signup" : "login",
     navigate = useNavigate();
   const destination = useLocation().state?.reviewPath;
-  const afterLogin = typeof destination === "string" && /^\/(product|signature)\/[^/?#]+#reviews$/.test(destination) ? destination : "/account";
+  const afterLogin = destination === "/reviews" ? "/reviews" : typeof destination === "string" && /^\/(product|signature)\/[^/?#]+#reviews$/.test(destination) ? destination : "/account";
   const [mode, setMode] = useState(start),
     [values, set] = useState({}),
     [error, fail] = useState(""),

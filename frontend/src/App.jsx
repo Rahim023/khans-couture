@@ -35,6 +35,7 @@ const AdminOrders = React.lazy(() => import("./pages/AdminOrders"));
 const AdminDashboard = React.lazy(() => import("./pages/AdminDashboard"));
 const CollectionPage = React.lazy(() => import("./pages/CollectionPage"));
 const Shop = React.lazy(() => import("./atelier/Shop"));
+const ReviewPage = React.lazy(() => import("./reviews/ReviewPage"));
 const Journal = React.lazy(() => import("./atelier/Journal"));
 const Order = React.lazy(() => import("./atelier/Order"));
 const Account = React.lazy(() => import("./pages/Account"));
@@ -104,6 +105,7 @@ export default function App() {
 
             {/* ⭐ ORDERS PAGE — FIXED ⭐ */}
             <Route path="/orders" element={<OrderStatus />} />
+            <Route path="/reviews" element={<ReviewPage />} />
             <Route path="/my-atelier" element={<Journal />} />
             <Route path="/account" element={<Account />} />
 

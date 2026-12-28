@@ -196,3 +196,40 @@
     padding-bottom: 48px;
   }
 }
+
+.at.kc-members {background:#fbf9f5;padding:clamp(18px,3vw,56px) 0 42px}
+.kc-members-inner {width:min(92%,1210px);margin:auto;display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(16px,2.4vw,38px)}
+.kc-members-inner>*{min-width:0}
+.kc-pass {
+ display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
+ padding:clamp(30px,4vw,62px);text-align:left;color:#fff8ee;
+ background:linear-gradient(100deg,#380a18 0%,#4f1223ed 44%,#55192755),url(/kc/embroidery.webp) center/cover,#501122;
+ border-radius:12px;outline:1px solid #efd3a854;outline-offset:-12px;
+ font-size:14px;min-height:275px;overflow-wrap:anywhere;
+}
+.kc-pass small {text-transform:uppercase;font-weight:700;color:#edcca1;letter-spacing:.21em}
+.kc-members .kc-pass h1 {color:inherit;font:500 clamp(40px,4vw,68px)/1.03 "Cormorant Garamond",Georgia,serif;letter-spacing:-.02em;margin:13px 0 22px;max-width:100%}
+.kc-pass h1 em {color:#f8d7a2;display:block}
+.kc-pass summary {list-style:none;display:flex;align-items:center;gap:9px;color:#ffe5bd;cursor:pointer;padding:14px 0 4px;font-size:13px}
+.kc-pass details>svg {margin:12px 0;background:white;border:6px solid white}
+.kc-pass details p {font-size:12px}
+.kc-shortcuts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#fffefa;border-radius:12px;border:1px solid #e8dfd1;overflow:hidden}
+.kc-shortcuts a {display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:clamp(16px,1.8vw,30px);font-weight:600;color:#501727;text-align:left;font-size:15px;transition:background .2s}
+.kc-shortcuts a:nth-child(even){border-left:1px solid #ede4d8}
+.kc-shortcuts a:nth-child(n+3){border-top:1px solid #ede4d8}
+.kc-shortcuts a:hover{background:#faf3e6}
+.kc-shortcuts a svg:first-child{color:#996d31;stroke-width:1.45}
+.kc-shortcuts a svg:last-child{margin-left:auto}
+.kc-member-info{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;text-align:left}
+.kc-member-info>*{min-width:0;overflow-wrap:anywhere}
+@media(max-width:940px){
+ .kc-members-inner{grid-template-columns:minmax(0,1fr)}
+ .kc-pass{min-height:215px}
+ .kc-pass h1 em{display:inline}
+}
+@media(max-width:650px){
+ .kc-member-info{grid-template-columns:minmax(0,1fr);gap:15px}
+ .kc-shortcuts a {font-size:13px;display:grid;grid-template-columns:1fr auto;padding:18px 14px;gap:9px}
+ .kc-shortcuts a svg:first-child{grid-column:1/-1}
+ .kc-pass h1 em{display:block}
+}

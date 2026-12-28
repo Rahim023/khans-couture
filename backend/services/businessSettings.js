@@ -5,6 +5,8 @@ const fields = {
   name: 42,
   address: 160,
   mapsUrl: 2048,
+  handPieces: 500,
+  weddingPieces: 500,
   hours: 100,
   phone: 22,
   whatsapp: 22,

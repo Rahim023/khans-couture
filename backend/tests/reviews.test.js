@@ -23,6 +23,7 @@ test("review moderation, verification, privacy and ownership", async (t) => {
   t.mock.method(User, "findById", (uid) => ({
     select: async () => ({
       _id: uid,
+      username: "Ayesha",
       role: uid === admin ? "admin" : "customer",
       emailVerified: true,
       email: "customer@example.test",
@@ -112,7 +113,16 @@ test("review moderation, verification, privacy and ownership", async (t) => {
     (await send("", id, { ...input, productId: "prod-khans-001" })).status,
     404,
   );
-  assert.equal((await send("", id, input)).status, 201);
+  assert.equal(
+    (await send("", id, { ...input, photo: "data:image/svg+xml;base64,AAA" }))
+      .status,
+    400,
+  );
+  assert.equal(
+    (await send("", id, { ...input, author: "Imposter", photo: sample }))
+      .status,
+    201,
+  );
   assert.equal(row.user, id);
   assert.equal(row.verified, true);
   assert.equal(row.status, "pending");
@@ -132,12 +142,17 @@ test("review moderation, verification, privacy and ownership", async (t) => {
   assert.equal((await approve(admin)).status, 409);
   const [result] = (await (await send("?productId=dress")).json()).items;
   assert.equal(result.user, undefined);
+  assert.equal(result.author, "Ayesha");
+  assert.match(result.photo, /^data:image\/jpeg;base64,/);
   assert.equal(result.reply, "Thank you");
   const edit = { ...input, id: r, revision: 1, rating: 3 };
   assert.equal((await send("", other, edit)).status, 409);
   assert.equal((await send("", id, edit)).status, 200);
   assert.equal(row.status, "pending");
   assert.equal(row.reply, "");
+  assert.equal(row.photo, "");
   assert.equal((await send("/" + r, other, undefined, "DELETE")).status, 404);
   assert.equal((await send("/" + r, id, undefined, "DELETE")).status, 204);
 });
+const sample =
+  "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/2wBDAQMDAwQDBAgEBAgQCwkLEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wAARCAAIAAgDAREAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAVAQEBAAAAAAAAAAAAAAAAAAAGCP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AAeCKrf/2Q==";

@@ -1,3 +1,4 @@
+import {reviewPhoto} from "../services/reviewPhoto.js";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import Review from "../models/Review.js";
@@ -10,7 +11,7 @@ import { protect, requireAdmin } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 const fields =
-  "productId title rating body verified status reply revision createdAt updatedAt";
+  "author photo productId title rating body verified status reply revision createdAt updatedAt";
 const validId = (id) => typeof id === "string" && id.length <= 150;
 const mongoId = (id) => typeof id === "string" && /^[a-f0-9]{24}$/i.test(id);
 const states = ["pending", "published", "hidden"];
@@ -39,7 +40,7 @@ async function list(req, res, filter, publicList = false) {
   const [items, total] = await Promise.all([
     Review.find(filter)
       .select(
-        publicList ? "title rating body verified reply createdAt" : fields,
+        publicList ? "author photo title rating body verified reply createdAt" : fields,
       )
       .sort({ updatedAt: -1, _id: -1 })
       .skip((page - 1) * limit)
@@ -80,7 +81,14 @@ router.get(
 router.use(protect);
 router.get(
   "/mine",
-  run((req, res) => list(req, res, { user: req.user._id })),
+  run((req, res) => {
+    const filter = {user:req.user._id};
+    if (req.query.piece !== undefined) {
+      if (!validId(req.query.piece)) return res.sendStatus(400);
+      filter.productId = req.query.piece === "__boutique__" ? "" : req.query.piece;
+    }
+    return list(req,res,filter);
+  }),
 );
 router.get(
   "/admin",
@@ -181,13 +189,17 @@ router.post(
           message:
             "Choose 1–5 stars and write a review of up to 1,200 characters.",
         });
+    const photo=reviewPhoto(req.body.photo);
+    const author=clean(req.user.username).slice(0,80);
+    if(!author || /@|\d{7}/.test(author))return res.status(400).json({message:"Set a profile name without an email or phone number before posting."});
+    if(photo===null)return res.status(400).json({message:"Choose a valid product photo."});
     const title = await productTitle(productId);
     if (!title)
       return res
         .status(404)
         .json({ message: "This piece is unavailable for review." });
     const data = {
-      title,
+      author, photo, title,
       rating,
       body,
       verified: await delivered(user, productId),

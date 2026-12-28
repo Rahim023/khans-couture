@@ -6,22 +6,9 @@ import { useCurrency } from "../context/CurrencyContext";
 import { useWishlist } from "../pages/WishlistContext";
 import { catalogue, primaryImage } from "./catalogue";
 
-const filters = {
-  "New arrivals": () => true,
-  "Best sellers": (p) => p.merchandising?.isBestseller,
-  "Hand embroidered": (p) =>
-    /hand|zardozi|dabka|aari/i.test(
-      [
-        p.embroidery?.type,
-        ...(p.embroidery?.techniques || []),
-        p.embroidery?.description,
-      ].join(" "),
-    ),
-  "Wedding edit": (p) =>
-    p.Wedding ||
-    p.collections?.includes("bridals") ||
-    /wedding|bridal/i.test([p.occasion, p.category].join(" ")),
-};
+import { api } from "../services/api";
+import { useShop } from "../business/shop";
+import { featuredEdits } from "./edits.mjs";
 function Piece({ product,ratings }) {
   const { currency, convertPrice } = useCurrency();
   const { wishlist, addToWishlist, removeFromWishlist } = useWishlist();
@@ -112,18 +99,27 @@ export function useCatalogue() {
 export default function Featured({ items, failed, retry, ratings }) {
   const [active, setActive] = useState("New arrivals");
   const rail = useRef(null);
-  const rows = items?.filter(filters[active]).slice(0, 4);
+  const [ranked,setRanked] = useState([]);
+  const shop=useShop();
+  useEffect(()=>{
+    const c=new AbortController();
+    api.get("/bestsellers",{signal:c.signal}).then(({data})=>{if(Array.isArray(data))setRanked(data)}).catch(()=>{});
+    return ()=>c.abort();
+  },[]);
+  const edits=featuredEdits(items,shop,ranked);
+  const current=edits[active]?active:"New arrivals";
+  const rows=edits[current];
   return (
     <section className="kc-feature" id="featured">
       <h2>Featured pieces</h2>
       <div className="kc-filters">
-        {Object.keys(filters).map((name) => (
+        {Object.keys(edits).map((name) => (
           <button
             key={name}
-            aria-pressed={name === active}
+            aria-pressed={name === current}
             onClick={() => {
               setActive(name);
-              rail.current?.scrollTo(0, 0);
+              rail.current?.scrollTo?.(0, 0);
             }}
           >
             {name}
@@ -141,7 +137,7 @@ export default function Featured({ items, failed, retry, ratings }) {
           {failed ? (
             <button onClick={retry}>Couldn’t load pieces. Try again →</button>
           ) : items ? (
-            "No pieces in this edit yet."
+            "Our collection is being refreshed."
           ) : (
             "Loading pieces…"
           )}
