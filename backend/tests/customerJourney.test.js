@@ -1,3 +1,6 @@
+import cloudinary from "cloudinary";
+import { Writable } from "node:stream";
+import mediaRoutes from "../routes/websiteMedia.js";
 import Order from "../models/orders.js";
 import { recoverStockChanges } from "../services/websiteStock.js";
 import shop from "../routes/shopRoutes.js";
@@ -105,6 +108,7 @@ test(
     app.use("/wishlist", wishlist);
     app.use("/reviews", reviews);
     app.use("/admin", adminRoutes);
+    app.use("/website-media", mediaRoutes);
     server = app.listen(0, "127.0.0.1");
     await once(server, "listening");
     let token = "";
@@ -211,6 +215,9 @@ test(
       409,
     );
     await call("/admin/business-report", null, 403);
+    await call("/website-media/library", null, 403);
+    await call("/website-media/library", { action: "publish" }, 403, "PUT");
+    await call("/website-media/upload", {}, 403);
     const profile = await call("/auth/profile");
     assert.ok(profile.customerId);
     await call("/auth/profile", { ...profile, addresses: [{}] }, 400, "PUT");
@@ -314,6 +321,146 @@ test(
       async () => {
         await call("/orders/" + id, null, 404);
         await call("/orders/cancel/" + id, { reason: "Test" }, 409, "PUT");
+      },
+    );
+    await t.test(
+      "Only saved drafts publish. Stale editors cannot overwrite changes",
+      async () => {
+        const path = "/website-media/library";
+        const current = await call(path);
+        const draft = await call(
+          path,
+          {
+            action: "draft",
+            key: "login",
+            revision: current.revision,
+            items: [{ id: "rose" }],
+          },
+          200,
+          "PUT",
+        );
+        assert.equal((await call("/website-media")).login[0].id, "hero");
+        await call(
+          path,
+          { action: "publish", key: "login", revision: current.revision },
+          409,
+          "PUT",
+        );
+        await call(
+          path,
+          { action: "publish", key: "login", revision: draft.revision },
+          200,
+          "PUT",
+        );
+        assert.equal((await call("/website-media")).login[0].id, "rose");
+        assert.equal(
+          (await call(path)).slots.find((s) => s.key === "login").history
+            .length,
+          1,
+        );
+      },
+    );
+    await t.test(
+      "Website uploads require a photo and only unused archived uploads can be destroyed",
+      async (t) => {
+        const path = "/website-media/library";
+        t.mock.method(cloudinary.v2, "config", () => {});
+        const keys = [
+          "CLOUDINARY_CLOUD_NAME",
+          "CLOUDINARY_API_KEY",
+          "CLOUDINARY_API_SECRET",
+        ];
+        const old = { ...process.env };
+        for (const k of keys) process.env[k] = "fixture";
+        t.after(() => {
+          for (const k of keys)
+            if (old[k] === undefined) delete process.env[k];
+            else process.env[k] = old[k];
+        });
+        t.mock.method(
+          cloudinary.v2.uploader,
+          "upload_stream",
+          (opts, callback) =>
+            new Writable({
+              write(buf, enc, done) {
+                done();
+              },
+              final(done) {
+                callback(null, {
+                  public_id: opts.public_id,
+                  secure_url: "https://media.test/photo.png",
+                  width: 1,
+                  height: 1,
+                  bytes: 68,
+                });
+                done();
+              },
+            }),
+        );
+        const destroy = t.mock.method(
+          cloudinary.v2.uploader,
+          "destroy",
+          async () => ({ result: "ok" }),
+        );
+        const upload = async (bytes) => {
+          const data = new FormData();
+          data.set(
+            "photo",
+            new Blob([bytes], { type: "image/png" }),
+            "sample.png",
+          );
+          return fetch(
+            "http://127.0.0.1:" +
+              server.address().port +
+              "/website-media/upload",
+            {
+              method: "POST",
+              headers: { Authorization: "Bearer " + token },
+              body: data,
+            },
+          );
+        };
+        assert.equal((await upload("not a png")).status, 409);
+        const result = await upload(
+          Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQZkAAAAASUVORK5CYII=",
+            "base64",
+          ),
+        );
+        assert.equal(result.status, 200);
+        let doc = await result.json();
+        const added = doc.library.at(-1);
+        assert.equal(added.name, "sample.png");
+        const edit = async (action, status = 200, params = {}) => {
+          const data = await call(
+            path,
+            {
+              revision: doc.revision,
+              action,
+              id: added.id,
+              key: "storyGallery",
+              ...params,
+            },
+            status,
+            "PUT",
+          );
+          if (status === 200) doc = data;
+        };
+        await edit("draft", 200, { items: [{ id: added.id }, { id: "hero" }] });
+        await edit("archive", 409);
+        await edit("publish");
+        assert.equal((await call("/website-media")).storyGallery.length, 2);
+        await edit("archive", 409);
+        await edit("draft", 200, { items: [] });
+        await edit("publish");
+        await edit("delete", 409);
+        await edit("archive");
+        await edit("restore");
+        await edit("archive");
+        await edit("delete");
+        assert.equal(destroy.mock.calls.length, 1);
+        assert.equal(destroy.mock.calls[0].arguments[0], added.publicId);
+        assert.ok(!doc.library.some((a) => a.id === added.id));
       },
     );
     const update = (body, status) =>

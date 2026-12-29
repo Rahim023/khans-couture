@@ -1,3 +1,4 @@
+import { SiteImage } from "../media/Media";
 import BackButton from "./BackButton";
 import {useShop} from "../business/shop";
 import React, { useEffect, useRef, useState } from "react";
@@ -23,7 +24,7 @@ import "../storefront/storefront.css";
 
 export function Monogram() {
   return (
-    <img
+    <SiteImage slot="logo"
       src={useShop().logo || "/kc/monogram.png"}
       width="302"
       height="138"

@@ -1,3 +1,4 @@
+import { SiteImage } from "../media/Media";
 import React, { useState, useEffect, useRef } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
@@ -91,6 +92,7 @@ function Preview({ row, bridal }) {
       if (url) URL.revokeObjectURL(url);
     };
   }, [piece, row.key, row.files]);
+  if(!src)return <SiteImage slot={"draft-"+(bridal?"bridal":row.design?"sketch":"embroidery")} className="aj-image" src={fallback} loading="lazy" />;
   return (
     <img
       className="aj-image"

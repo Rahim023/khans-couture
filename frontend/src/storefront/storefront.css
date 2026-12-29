@@ -1003,3 +1003,6 @@ button.kc-request,.kc-bag-details button.kc-request {display:inline-flex;align-i
  .kc-feature .kc-filters{gap:3px 18px;margin:14px 0 24px}
  .kc-feature .kc-piece:only-child{flex-basis:76%;margin:auto}
 }
+.kc-home :is(.kc-process,.kc-evening,.kc-bespoke):not(:has(>img)){grid-template-columns:1fr}
+.kc-home .kc-campaign:not(:has(>img)):after{display:none}
+.kc-home .kc-campaign:not(:has(>img)) .kc-intro{position:relative;margin:0;padding:50px 6%}

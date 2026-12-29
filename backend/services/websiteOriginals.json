@@ -1,0 +1,162 @@
+{
+  "hero": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506888/khans-couture/website/originals/hero.webp",
+    "publicId": "khans-couture/website/originals/hero",
+    "width": 1536,
+    "height": 864,
+    "bytes": 158550,
+    "local": "/kc/hero.webp"
+  },
+  "bridal": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506896/khans-couture/website/originals/bridal.webp",
+    "publicId": "khans-couture/website/originals/bridal",
+    "width": 331,
+    "height": 331,
+    "bytes": 40246,
+    "local": "/kc/bridal.webp"
+  },
+  "ready": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506898/khans-couture/website/originals/ready.webp",
+    "publicId": "khans-couture/website/originals/ready",
+    "width": 331,
+    "height": 331,
+    "bytes": 27314,
+    "local": "/kc/ready.webp"
+  },
+  "unstitched": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506900/khans-couture/website/originals/unstitched.webp",
+    "publicId": "khans-couture/website/originals/unstitched",
+    "width": 331,
+    "height": 331,
+    "bytes": 48326,
+    "local": "/kc/unstitched.webp"
+  },
+  "pret": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506903/khans-couture/website/originals/pret.webp",
+    "publicId": "khans-couture/website/originals/pret",
+    "width": 331,
+    "height": 331,
+    "bytes": 38796,
+    "local": "/kc/pret.webp"
+  },
+  "design": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506906/khans-couture/website/originals/design.webp",
+    "publicId": "khans-couture/website/originals/design",
+    "width": 331,
+    "height": 331,
+    "bytes": 37220,
+    "local": "/kc/design.webp"
+  },
+  "embroidery": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506908/khans-couture/website/originals/embroidery.webp",
+    "publicId": "khans-couture/website/originals/embroidery",
+    "width": 331,
+    "height": 331,
+    "bytes": 25942,
+    "local": "/kc/embroidery.webp"
+  },
+  "rose": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506911/khans-couture/website/originals/rose.webp",
+    "publicId": "khans-couture/website/originals/rose",
+    "width": 331,
+    "height": 331,
+    "bytes": 31344,
+    "local": "/kc/rose.webp"
+  },
+  "kesar": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506914/khans-couture/website/originals/kesar.webp",
+    "publicId": "khans-couture/website/originals/kesar",
+    "width": 331,
+    "height": 331,
+    "bytes": 33006,
+    "local": "/kc/kesar.webp"
+  },
+  "ivory": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506916/khans-couture/website/originals/ivory.webp",
+    "publicId": "khans-couture/website/originals/ivory",
+    "width": 331,
+    "height": 331,
+    "bytes": 34012,
+    "local": "/kc/ivory.webp"
+  },
+  "sketch": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506918/khans-couture/website/originals/sketch.webp",
+    "publicId": "khans-couture/website/originals/sketch",
+    "width": 502,
+    "height": 502,
+    "bytes": 49228,
+    "local": "/kc/sketch.webp"
+  },
+  "fabric": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506919/khans-couture/website/originals/fabric.webp",
+    "publicId": "khans-couture/website/originals/fabric",
+    "width": 502,
+    "height": 502,
+    "bytes": 61460,
+    "local": "/kc/fabric.webp"
+  },
+  "pattern": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506921/khans-couture/website/originals/pattern.webp",
+    "publicId": "khans-couture/website/originals/pattern",
+    "width": 502,
+    "height": 502,
+    "bytes": 31218,
+    "local": "/kc/pattern.webp"
+  },
+  "stitching": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506924/khans-couture/website/originals/stitching.webp",
+    "publicId": "khans-couture/website/originals/stitching",
+    "width": 502,
+    "height": 502,
+    "bytes": 52794,
+    "local": "/kc/stitching.webp"
+  },
+  "fitting": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506925/khans-couture/website/originals/fitting.webp",
+    "publicId": "khans-couture/website/originals/fitting",
+    "width": 502,
+    "height": 502,
+    "bytes": 72224,
+    "local": "/kc/fitting.webp"
+  },
+  "wrap": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506928/khans-couture/website/originals/wrap.webp",
+    "publicId": "khans-couture/website/originals/wrap",
+    "width": 502,
+    "height": 502,
+    "bytes": 39524,
+    "local": "/kc/wrap.webp"
+  },
+  "ceremony": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506931/khans-couture/website/originals/ceremony.webp",
+    "publicId": "khans-couture/website/originals/ceremony",
+    "width": 1792,
+    "height": 768,
+    "bytes": 169196,
+    "local": "/kc/ceremony.webp"
+  },
+  "atelier-swatches": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506932/khans-couture/website/originals/atelier-swatches.webp",
+    "publicId": "khans-couture/website/originals/atelier-swatches",
+    "width": 648,
+    "height": 378,
+    "bytes": 55296,
+    "local": "/kc/atelier-swatches.webp"
+  },
+  "measure": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506935/khans-couture/website/originals/measure.webp",
+    "publicId": "khans-couture/website/originals/measure",
+    "width": 510,
+    "height": 893,
+    "bytes": 21610,
+    "local": "/kc/measure.webp"
+  },
+  "monogram": {
+    "url": "https://res.cloudinary.com/divypkla0/image/upload/v1798506938/khans-couture/website/originals/monogram.png",
+    "publicId": "khans-couture/website/originals/monogram",
+    "width": 302,
+    "height": 138,
+    "bytes": 7182,
+    "local": "/kc/monogram.png"
+  }
+}

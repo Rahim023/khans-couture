@@ -309,3 +309,17 @@
     position: static;
   }
 }
+.kc-story :is(.kc-story-cover,.kc-story-chapter):not(:has(img)){grid-template-columns:1fr}
+.kc-story-chapter:not(:has(img))>div{max-width:68ch;margin:auto}
+@media(prefers-reduced-motion:no-preference){
+.kc-story-cover img{animation:kc-cover-appear 1.2s ease-out both}
+.kc-story-chapter img{transition:filter .8s ease,transform .8s ease}
+.kc-story-chapter img:hover{transform:scale(1.018);filter:saturate(1.08)}
+@keyframes kc-cover-appear{from{opacity:.35;clip-path:inset(0 0 0 10%)}to{opacity:1;clip-path:inset(0)}}
+}
+.kc-album{position:relative;width:min(88%,1210px);margin:0 auto clamp(56px,7vw,116px)}
+.kc-album img{width:100%;aspect-ratio:16/9;object-fit:cover}
+.kc-album figcaption{margin-top:22px;padding-right:112px;font-size:15px;min-height:46px}
+.kc-album>div{display:flex;position:absolute;bottom:0;right:0;gap:8px}
+.kc-album button{display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;width:44px;height:44px;color:var(--claret)}
+.kc-album button:hover{background:#f7efe3}

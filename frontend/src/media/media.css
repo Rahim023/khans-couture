@@ -1,0 +1,306 @@
+.wm {
+  --wine: #541827;
+  --line: #e5dac9;
+  --paper: #fcf8f0;
+  color: #442a27;
+  font:
+    14px/1.55 Manrope,
+    Arial,
+    sans-serif;
+  min-width: 0;
+}
+.wm fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.wm h2,
+.wm h3 {
+  color: var(--wine);
+  font:
+    600 clamp(32px, 3vw, 48px)/1.1 "Cormorant Garamond",
+    Georgia,
+    serif;
+  margin: 6px 0;
+}
+.wm h3 {
+  font-size: 32px;
+}
+.wm small {
+  color: #785c38;
+  font-size: 12px;
+}
+.wm button,
+.wm-btn,
+.wm select,
+.wm-search,
+.wm-fields input[type="text"] {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 13px;
+  min-height: 42px;
+  border-radius: 10px;
+  background: #fffdf9;
+  color: var(--wine);
+  border: 1px solid var(--line);
+  font:
+    600 13px Manrope,
+    sans-serif;
+  cursor: pointer;
+  max-width: 100%;
+}
+.wm :is(button, .wm-btn):hover,
+.wm [aria-pressed="true"] {
+  background: #f6ecdc;
+  border-color: #b89556;
+}
+.wm :disabled {
+  cursor: default;
+}
+.wm button:disabled {
+  opacity: 0.46;
+}
+.wm .wm-primary,
+.wm .wm-primary:hover,
+.wm nav [aria-pressed="true"] {
+  background: var(--wine);
+  color: #fff9ef;
+  border-color: var(--wine);
+}
+.wm svg {
+  width: 17px;
+  height: 17px;
+}
+.wm nav,
+.wm-row,
+.wm-devices,
+.wm-strip,
+.wm-version,
+.wm-version > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.wm nav {
+  margin: 20px 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.wm-row,
+.wm-version {
+  justify-content: space-between;
+  margin: 14px 0;
+}
+.wm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(265px, 100%), 1fr));
+  gap: 18px;
+  margin: 22px 0;
+}
+.wm article {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: white;
+  border: 1px solid var(--line);
+}
+.wm .wm-thumb {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  aspect-ratio: 1.62;
+  overflow: hidden;
+  background: #f7f0e6;
+  grid-template-rows: 100%;
+  grid-template-columns: 100%;
+}
+.wm img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wm-info {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 6px;
+  padding: 18px;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.wm-info strong {
+  font:
+    600 24px/1.1 "Cormorant Garamond",
+    Georgia,
+    serif;
+  color: var(--wine);
+}
+.wm-info .wm-row {
+  margin: auto 0 0;
+  padding-top: 14px;
+  width: 100%;
+}
+.wm p {
+  color: #6d5a51;
+  margin: 5px 0;
+}
+.wm [role="alert"],
+.wm [role="status"] {
+  padding: 12px;
+  background: #f8e2df;
+  border-radius: 10px;
+  color: #762129;
+}
+.wm [role="status"] {
+  background: #eaf4ec;
+  color: #285639;
+}
+.wm-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(94vw, 850px);
+  max-height: 92dvh;
+  background: #fffefa;
+  padding: 0 clamp(14px, 3vw, 32px) 20px;
+  border: 0;
+  border-radius: 20px;
+  margin: auto;
+  color: inherit;
+  overscroll-behavior: contain;
+}
+.wm-dialog::backdrop {
+  background: #280e1ab0;
+  backdrop-filter: blur(5px);
+}
+.wm-head,
+.wm-actions {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fffefa;
+  padding: 14px 0;
+  margin: 0;
+}
+.wm-actions {
+  bottom: 0;
+  top: auto;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  justify-content: end;
+}
+.wm-dialog nav {
+  margin-top: 0;
+}
+.wm-canvas {
+  display: flex;
+  justify-content: center;
+  background: #f7f1e7;
+  padding: 12px;
+  border-radius: 12px;
+}
+.wm-canvas > div {
+  display: grid;
+  grid-template-rows: 100%;
+  grid-template-columns: 100%;
+  place-items: center;
+  max-height: 355px;
+  overflow: hidden;
+}
+.wm-empty {
+  color: #796242;
+}
+.wm-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.wm-fields label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.wm-fields input {
+  width: 100%;
+  min-width: 0;
+  accent-color: #551927;
+}
+.wm-fields label:last-child {
+  grid-column: 1/-1;
+}
+.wm-search input {
+  min-width: 0;
+  background: none;
+}
+.wm-btn {
+  position: relative;
+  overflow: hidden;
+}
+.wm-btn input {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.wm-btn:focus-within {
+  outline: 2px solid var(--wine);
+}
+.wm-version {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.wm-version img,
+.wm-strip button {
+  height: 54px;
+  width: 54px;
+  border-radius: 8px;
+  padding: 2px;
+}
+.wm-strip {
+  margin-top: 16px;
+}
+.wm-strip button:last-child {
+  width: auto;
+  padding: 8px;
+}
+.wm-strip button[aria-pressed="true"] {
+  outline: 2px solid var(--wine);
+}
+.wm-target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+@media (max-width: 500px) {
+  .wm .wm-row button,
+  .wm .wm-btn {
+    padding: 9px;
+    font-size: 12px;
+  }
+  .wm h3 {
+    font-size: 24px;
+  }
+  .wm-head h3 {
+    max-width: 77%;
+  }
+  .wm nav {
+    gap: 6px;
+  }
+  .wm-actions {
+    justify-content: start;
+  }
+}
+.ko-media.ko-view > .wm{padding:clamp(12px,2vw,28px)}
+.wm .wm-btn input[type=file]{min-height:0;height:100%}
+.wm fieldset .wm-fields input[type=range]{padding:0;border:0}
+.wm .wm-grid article .wm-thumb img{min-height:0}

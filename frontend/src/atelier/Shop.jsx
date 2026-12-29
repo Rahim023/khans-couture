@@ -1,3 +1,4 @@
+import { SiteImage } from "../media/Media";
 import { notifyShopping } from "../components/ShoppingNotice";
 import { Score, useRatings } from "../reviews/Reviews";
 import RequestPiece from "../components/RequestPiece";
@@ -535,7 +536,7 @@ function Catalogue({ collection }) {
               </div>
             </section>
             <section className="at-consult">
-              <img src="/kc/embroidery.webp" alt="Hand embroidery" />
+              <SiteImage slot="shopDetail" src="/kc/embroidery.webp" alt="Hand embroidery" />
               <div>
                 <h2>A bridal piece of your own</h2>
                 <p>Bespoke design　·　Hand embroidery　·　Personal fitting</p>

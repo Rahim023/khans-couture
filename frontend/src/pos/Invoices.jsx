@@ -1,3 +1,4 @@
+import { SiteImage } from "../media/Media";
 import SalesRegister from "./SalesRegister";
 import {invoiceChat} from "./whatsappInvoice.mjs";
 import InvoiceActions, { Activity } from "./InvoiceActions";
@@ -23,7 +24,7 @@ function Sheet({ data: d }) {
   return (
     <article className="kc-receipt">
       <header>
-        <img src="/kc/monogram.png" alt="KC" width="110" height="50" />
+        <SiteImage slot="mark" src="/kc/monogram.png" alt="KC" width="110" height="50" />
         <h2>{d.shop?.name||"Khan’s Couture"}</h2>
         <span>Sales invoice</span>
       </header>

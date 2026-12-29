@@ -203,7 +203,7 @@
 .kc-pass {
  display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
  padding:clamp(30px,4vw,62px);text-align:left;color:#fff8ee;
- background:linear-gradient(100deg,#380a18 0%,#4f1223ed 44%,#55192755),url(/kc/embroidery.webp) center/cover,#501122;
+ background:linear-gradient(100deg,#380a18 0%,#4f1223ed 44%,#55192755),var(--kc-bg-pass, url(/kc/embroidery.webp)) var(--kc-focus-pass, center)/cover,#501122;
  border-radius:12px;outline:1px solid #efd3a854;outline-offset:-12px;
  font-size:14px;min-height:275px;overflow-wrap:anywhere;
 }

@@ -1,18 +1,70 @@
+import { SiteImage, usePlacement } from "../media/Media";
+import { motion, useReducedMotion } from "framer-motion";
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ArrowLeft } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useShop } from "../business/shop";
 import "../storefront/care.css";
 
+function Album() {
+  const photos = usePlacement("storyGallery");
+  const [current, move] = React.useState(0);
+  const reduce = useReducedMotion();
+  if (!photos?.length) return null;
+  const index = current % photos.length;
+  const photo = photos[index];
+  return (
+    <section className="kc-album" aria-label="Our story in photographs">
+      <span className="kc-kicker">From our family album</span>
+      <motion.figure
+        key={index}
+        initial={reduce ? false : { opacity: 0.35 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.55 }}
+      >
+        <SiteImage slot="storyGallery" entry={photo} loading="lazy" />
+        <figcaption aria-live="polite">
+          {index + 1} / {photos.length}　{photo.alt}
+        </figcaption>
+      </motion.figure>
+      {photos.length > 1 && (
+        <div>
+          <button
+            aria-label="Previous photograph"
+            onClick={() => move((index + photos.length - 1) % photos.length)}
+          >
+            <ArrowLeft />
+          </button>
+          <button
+            aria-label="Next photograph"
+            onClick={() => move((index + 1) % photos.length)}
+          >
+            <ArrowRight />
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function OurStory() {
   const shop = useShop();
+  const reduce = useReducedMotion();
+  const reveal = reduce
+    ? {}
+    : {
+        initial: { opacity: 0, y: 28 },
+        whileInView: { opacity: 1, y: 0 },
+        viewport: { once: true, amount: 0.12 },
+        transition: { duration: 0.75, ease: [0.22, 1, 0.36, 1] },
+      };
   return (
     <>
       <Header />
       <main className="kc-story">
-        <section className="kc-story-cover">
+        <motion.section className="kc-story-cover">
           <div>
             <span className="kc-kicker">Our story</span>
             <h1>
@@ -26,14 +78,16 @@ export default function OurStory() {
               Punjab.
             </p>
           </div>
-          <img
+          <SiteImage
+            slot="storyCover"
             src="/kc/embroidery.webp"
             alt="A close look at hand embroidery on the frame"
             fetchPriority="high"
           />
-        </section>
-        <section className="kc-story-chapter">
-          <img
+        </motion.section>
+        <motion.section {...reveal} className="kc-story-chapter">
+          <SiteImage
+            slot="storyFit"
             src="/kc/pattern.webp"
             alt="Marking out a garment pattern"
             loading="lazy"
@@ -55,9 +109,10 @@ export default function OurStory() {
               Start a custom design <ArrowRight size={18} />
             </Link>
           </div>
-        </section>
-        <section className="kc-story-chapter">
-          <img
+        </motion.section>
+        <motion.section {...reveal} className="kc-story-chapter">
+          <SiteImage
+            slot="storyCloth"
             src="/kc/fabric.webp"
             alt="Fabrics selected for a suit"
             loading="lazy"
@@ -80,15 +135,16 @@ export default function OurStory() {
               Explore the collection <ArrowRight size={18} />
             </Link>
           </div>
-        </section>
-        <section className="kc-story-visit">
+        </motion.section>
+        <Album />
+        <motion.section {...reveal} className="kc-story-visit">
           <span className="kc-kicker">Visit our showroom</span>
           <h2>{shop.address}</h2>
           {shop.hours && <p>{shop.hours}</p>}
           <Link to="/contact">
             Plan your visit <ArrowRight size={18} />
           </Link>
-        </section>
+        </motion.section>
       </main>
       <Footer />
     </>

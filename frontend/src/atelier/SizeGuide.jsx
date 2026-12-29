@@ -1,3 +1,4 @@
+import { SiteImage } from "../media/Media";
 import React, { useState } from "react";
 import { Dialog } from "./Common";
 export const sizes = ["XS", "S", "M", "L", "XL", "XXL"];
@@ -8,7 +9,7 @@ export function SizeGuide({ close }) {
       <h2>How to measure</h2>
       <p>Keep a soft tape level and close to the body.</p>
       <div className="at-guide">
-        <img src="/kc/measure.webp" alt="Body measurement points" />
+        <SiteImage slot="measure" src="/kc/measure.webp" alt="Body measurement points" />
         <div>
           {[
             "Shoulder · Across the back from seam to seam",

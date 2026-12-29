@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { SiteImage } from "../media/Media";
 import React, { useState, useEffect } from "react";
 import {
   Store,
@@ -153,7 +155,7 @@ export default function Business({ request }) {
               {section === 0 && (
                 <>
                   <div className="bs-logo">
-                    <img
+                    <SiteImage slot="logo"
                       src={
                         /^https:\/\/res\.cloudinary\.com\//.test(draft.logo)
                           ? draft.logo
@@ -175,13 +177,7 @@ export default function Business({ request }) {
                   </div>
                   <div className="bs-grid">
                     {field("name", "Business name", 42)}
-                    {field(
-                      "logo",
-                      "Storefront logo · Cloudinary image URL",
-                      500,
-                      "url",
-                      "Leave blank for the original KC monogram.",
-                    )}
+                    <Link to="/admin?tab=media" className="underline">Manage the monogram in Website media → Brand</Link>
                     {field(
                       "phone",
                       "Public phone",

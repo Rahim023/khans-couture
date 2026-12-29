@@ -1,3 +1,4 @@
+import { SiteImage } from "../media/Media";
 import BackButton from "../components/BackButton";
 import React, { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -287,7 +288,7 @@ export default function Access({ signup = false }) {
   }
   return (
     <main className={"ka ka-" + mode}>
-      <img
+      <SiteImage slot={["forgot","reset"].includes(mode)?"reset":start}
         className="ka-photo"
         src="/kc/hero.webp"
         alt=""
@@ -304,7 +305,7 @@ export default function Access({ signup = false }) {
       </div>
       <section className="ka-body" key={mode} aria-labelledby="access-title">
         <Link className="ka-brand" to="/">
-          <img src="/kc/monogram.png" width="109" height="50" alt="" />
+          <SiteImage slot="mark" src="/kc/monogram.png" width="109" height="50" alt="" />
           Khan’s Couture
         </Link>
         <h1 id="access-title">{title}</h1>

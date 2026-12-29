@@ -1,3 +1,4 @@
+import { SiteImage } from "../media/Media";
 import React, { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Check, ArrowRight, ClipboardList, Bookmark, UploadCloud, Ruler, X } from "lucide-react";
@@ -510,7 +511,7 @@ function Flow({ bridal, q }) {
           )}
           <div className={"at-columns " + (bridal ? "at-bridal" : "")}>
             <aside>
-              <Photo src={"/kc/" + cover + ".webp"} alt="" />
+              <SiteImage slot={"order-"+cover} src={"/kc/" + cover + ".webp"} alt="" />
               <span className="at-tag">Khan’s Couture　/　Atelier</span>
               <em>{bridal ? "Made to order in our atelier" : quotes[step]}</em>
             </aside>

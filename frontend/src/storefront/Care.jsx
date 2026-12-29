@@ -1,3 +1,4 @@
+import { SiteImage } from "../media/Media";
 import React from "react";
 import { Link, NavLink } from "react-router-dom";
 import { ArrowUpRight, Plus } from "lucide-react";
@@ -32,7 +33,7 @@ export default function Care({ title, intro, photo, children }) {
       <main className="kc-care">
         <div className="kc-care-wrap">
           <aside>
-            <img src={"/kc/" + photo + ".webp"} alt="" />
+            <SiteImage slot={"care-"+photo} src={"/kc/" + photo + ".webp"} alt="" />
             <nav aria-label="Customer care">
               <NavLink to="/shipping">Shipping</NavLink>
               <NavLink to="/returns">Returns &amp; exchanges</NavLink>

@@ -39,7 +39,7 @@
   border-radius: 14px;
   background:
     linear-gradient(100deg, #400d19 4%, #591b2a 48%, #47131ecf 76%, #36091482),
-    url(/kc/design.webp) right 48%/53% auto no-repeat,
+    var(--kc-bg-journal, url(/kc/design.webp)) var(--kc-focus-journal, right 48%)/53% auto no-repeat,
     #45131f;
   color: #fffaf0;
 }

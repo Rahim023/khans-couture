@@ -1,3 +1,5 @@
+import { SiteImage } from "../media/Media";
+import WebsiteMedia from "../media/WebsiteMedia";
 import Reviews from "../reviews/Reviews";
 import { Star as ReviewIcon } from "lucide-react";
 import OrderDesk from "../studio/OrderDesk";
@@ -150,7 +152,7 @@ export default function AdminDashboard() {
     "users",
     "custom",
     "orders",
-    "announcement",
+    "media", "announcement",
     "excel",
   ].includes(section)
     ? section
@@ -268,7 +270,7 @@ export default function AdminDashboard() {
     return response;
   };
 
-  const businessOnly=tab==="business";
+  const businessOnly=tab==="business"||tab==="media";
   const loadAll = async () => {
     if (!token) {
       navigate("/login", { replace: true });
@@ -486,6 +488,7 @@ export default function AdminDashboard() {
     ["reviews","Reviews",ReviewIcon],
     ["settings","Product settings",Settings2],
     ["business","Business settings",Settings2],
+    ["media", "Website media", ImageIcon],
     ["announcement", "Announcement", Megaphone],
     ["excel", "Excel export", FileSpreadsheet],
   ];
@@ -540,7 +543,7 @@ export default function AdminDashboard() {
       <aside className="ko-side">
         <div className="ko-brand">
           <button onClick={() => navigate("/")}>
-            <img src="/kc/monogram.png" alt="" />
+            <SiteImage slot="mark" src="/kc/monogram.png" alt="" />
             KHAN’S COUTURE
           </button>
           <button
@@ -681,6 +684,7 @@ export default function AdminDashboard() {
                 />
               )}
               {tab==="business" && <Business request={authFetch}/>}
+              {tab === "media" && <WebsiteMedia />}
               {tab === "announcement" && <AnnouncementEditor />}
               {tab === "sales" && <Invoices go={setTab} initial={jump} request={authFetch} onStockChange={refreshCatalogue} />}
               {tab === "pos" && (

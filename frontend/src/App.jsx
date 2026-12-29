@@ -1,3 +1,4 @@
+import { MediaProvider } from "./media/Media";
 import {watchShop} from "./business/shop";
 import React, { useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from "react-router-dom";
@@ -74,7 +75,7 @@ export default function App() {
     <CurrencyProvider>
     <CartProvider>
       <WishlistProvider>
-        <Router>
+        <MediaProvider><Router>
           <ScrollToTop />
           <ShoppingNotice />
           <React.Suspense fallback={<p role="status" className="p-6">Loading…</p>}><Routes>
@@ -154,7 +155,7 @@ export default function App() {
               }
             />
           </Routes></React.Suspense>
-        </Router>
+        </Router></MediaProvider>
       </WishlistProvider>
     </CartProvider>
     </CurrencyProvider>

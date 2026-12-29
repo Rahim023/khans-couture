@@ -131,7 +131,7 @@
   color: white;
   background:
     linear-gradient(90deg, #240e0833, #240e08a8 48%, #240e080a),
-    url(/kc/ceremony.webp) center / cover;
+    var(--kc-bg-ceremony, url(/kc/ceremony.webp)) var(--kc-focus-ceremony, center) / cover;
 }
 .at-ceremony :is(h1, em, .at-tag) {
   color: inherit;
@@ -781,10 +781,10 @@
     gap: 9px;
   }
   .at-ceremony {
-    background-position: right center;
+    background-position: var(--kc-focus-ceremony, right center);
     background-image:
       linear-gradient(#240e081a, #240e08a8 50%, #240e08d1),
-      url(/kc/ceremony.webp);
+      var(--kc-bg-ceremony, url(/kc/ceremony.webp));
     min-height: 515px;
     padding: 152px 12px 0;
   }
@@ -942,7 +942,7 @@
 .at-fabrics span {
   display: block;
   aspect-ratio: 1.85;
-  background: url(/kc/atelier-swatches.webp) 0 0/300% 300%;
+  background: var(--kc-bg-swatches, url(/kc/atelier-swatches.webp)) 0 0/300% 300%;
   margin-bottom: 8px;
 }
 .at-fabrics svg {

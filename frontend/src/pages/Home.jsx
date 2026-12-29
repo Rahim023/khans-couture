@@ -1,3 +1,4 @@
+import { Hero, SiteImage, usePlacement } from "../media/Media";
 import Reviews, { useRatings } from "../reviews/Reviews";
 import {useShop} from "../business/shop";
 import { api } from "../services/api";
@@ -57,7 +58,7 @@ function Atelier() {
       <p className="kc-kicker">Inside the atelier</p>
       <h2>Our craftsmanship</h2>
       <div className="kc-process">
-        <img
+        <SiteImage slot={"craft-"+photo}
           key={photo}
           src={"/kc/" + photo + ".webp"}
           alt={title}
@@ -92,6 +93,7 @@ function Atelier() {
 }
 export default function Home() {
   const {instagram}=useShop();
+  const gallery=usePlacement("gallery")??["embroidery","rose","unstitched","kesar","bridal","ivory"].map(id=>({id}));
   const ratings=useRatings();
   const [customers, setCustomers] = useState(null);
   useEffect(() => {
@@ -109,11 +111,7 @@ export default function Home() {
       <Header />
       <main className="kc-home">
         <section className="kc-campaign">
-          <img
-            src="/kc/hero.webp"
-            alt="Burgundy suit with intricate gold embroidery and a sheer dupatta"
-            fetchpriority="high"
-          />
+          <Hero />
           <div className="kc-intro">
             <p className="kc-kicker">The Khan’s Couture Atelier</p>
             <h1>
@@ -144,7 +142,7 @@ export default function Home() {
           <div>
             {collections.map(([title, path, img]) => (
               <Link to={path} key={path}>
-                <img src={"/kc/" + img + ".webp"} alt="" loading="lazy" />
+                <SiteImage slot={"tile-"+img} src={"/kc/" + img + ".webp"} alt="" loading="lazy" />
                 <h3>
                   {title}
                   <ArrowUpRight />
@@ -155,7 +153,7 @@ export default function Home() {
         </section>
         <Featured ratings={ratings} {...products} />
         <section className="kc-evening">
-          <img
+          <SiteImage slot="evening"
             src="/kc/pret.webp"
             alt="Midnight blue embroidered sharara"
             loading="lazy"
@@ -214,7 +212,7 @@ export default function Home() {
               Start a custom order
             </Link>
           </div>
-          <img
+          <SiteImage slot="bespoke"
             loading="lazy"
             src="/kc/design.webp"
             alt="Suit sketches with silk and embroidery samples"
@@ -228,7 +226,7 @@ export default function Home() {
           </div>
           {ratings?.all.count > 0 && <Reviews stats={ratings.all}/>}
         </section>
-        {instagram && <section className="kc-social">
+        {instagram && gallery.length>0 && <section className="kc-social">
           <h2>On Instagram</h2>
           <a href={instagram} target="_blank" rel="noreferrer">
             @{instagram.split("/").filter(Boolean).pop()}
@@ -240,15 +238,8 @@ export default function Home() {
             target="_blank"
             rel="noreferrer"
           >
-            {[
-              "embroidery",
-              "rose",
-              "unstitched",
-              "kesar",
-              "bridal",
-              "ivory",
-            ].map((p) => (
-              <img key={p} loading="lazy" alt="" src={"/kc/" + p + ".webp"} />
+            {gallery.map((entry,i) => (
+              <SiteImage slot="gallery" entry={entry} key={i} loading="lazy" src={"/kc/"+entry.id+".webp"} />
             ))}
           </a>
         </section>}
