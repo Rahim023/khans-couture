@@ -12,7 +12,7 @@ export const getCart = async (req, res) => {
     // Return a consistent shape: { items: [...] }
     return res.json({ items: visibleSavedItems(cart.items) });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(500).json({ message: "Unable to update the shopping bag. Refresh and try again." });
   }
 };
 
@@ -53,7 +53,7 @@ export const removeFromCart = async (req, res) => {
     await cart.save();
     return res.json({ success: true, items: visibleSavedItems(cart.items) });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(500).json({ message: "Unable to update the shopping bag. Refresh and try again." });
   }
 };
 
@@ -65,6 +65,6 @@ export const clearCart = async (req, res) => {
 
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(500).json({ message: "Unable to update the shopping bag. Refresh and try again." });
   }
 };

@@ -23,29 +23,17 @@ ADMIN_NOTIFICATION_EMAIL=your-email@gmail.com
   return true;
 };
 
-// Log email configuration (without password)
-const logEmailConfig = () => {
-  console.log("\n📧 EMAIL CONFIGURATION:");
-  console.log(`   Host: ${process.env.EMAIL_HOST}`);
-  console.log(`   Port: ${process.env.EMAIL_PORT}`);
-  console.log(`   Secure: ${process.env.EMAIL_SECURE}`);
-  console.log(`   User: ${process.env.EMAIL_USER}`);
-  console.log(`   From: ${process.env.EMAIL_FROM}`);
-  console.log(`   Admin Email: ${process.env.ADMIN_NOTIFICATION_EMAIL || "not set"}\n`);
-};
-
 // Create transporter AFTER dotenv.config() is called in server.js
 export const createEmailTransporter = () => {
   if (!validateEmailConfig()) {
     throw new Error("Email configuration validation failed");
   }
 
-  logEmailConfig();
-
   const transporter = nodemailer.createTransport({
     host: process.env.EMAIL_HOST.trim(),
     port: Number(process.env.EMAIL_PORT),
     secure: process.env.EMAIL_SECURE === "true", // true for 465, false for other ports
+    requireTLS: process.env.NODE_ENV === "production" && process.env.EMAIL_SECURE !== "true",
     auth: {
       user: process.env.EMAIL_USER.trim(),
       pass: process.env.EMAIL_PASS.trim(),
@@ -63,7 +51,6 @@ export const verifyEmailTransporter = async (transporter) => {
     return true;
   } catch (error) {
     console.error("❌ Email transporter verification failed:");
-    console.error(`   Error: ${error.message}`);
     console.error(`   Code: ${error.code}`);
     if (error.code === "ECONNREFUSED") {
       console.error("   This usually means:");

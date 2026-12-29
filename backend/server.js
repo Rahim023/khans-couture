@@ -8,9 +8,9 @@ import {publicEnquiries} from "./routes/atelierRoutes.js";
 import {bestsellers} from "./services/bestsellers.js";
 import express from "express";
 import mongoose from "mongoose";
-import cors from "cors";
+import { configureAccess } from "./config/production.js";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -45,19 +45,7 @@ const __dirname = path.dirname(__filename);
 app.disable("x-powered-by");
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 
-const allowedOrigins = String(process.env.ALLOWED_ORIGINS || process.env.CLIENT_URL || "")
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
-      callback(null, true);
-      return;
-    }
-    callback(new Error("Origin not allowed"));
-  },
-}));
+configureAccess(app, process.env);
 app.use(express.json());
 app.use("/api/auth", rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -221,7 +209,7 @@ const connectAndStart = async () => {
     };
     void syncStock();
   } catch (err) {
-    console.error("❌ DB Error:", err);
+    console.error("Database startup failed", err.name, err.code);
     process.exit(1);
   }
 };

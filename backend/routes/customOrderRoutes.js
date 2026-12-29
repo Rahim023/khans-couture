@@ -1,3 +1,4 @@
+import { rateLimit } from "express-rate-limit";
 import express from "express";
 import multer from "multer";
 import {
@@ -22,7 +23,7 @@ const upload = multer({
   },
 });
 
-router.post("/", upload.array("designImages", 8), createCustomOrder);
+router.post("/", rateLimit({ windowMs: 600000, limit: 15 }), upload.array("designImages", 8), createCustomOrder);
 router.get("/", protect, requireAdmin, getCustomOrders);
 router.get("/:id", protect, requireAdmin, getCustomOrderById);
 router.put("/:id", protect, requireAdmin, upload.none(), updateCustomOrder);

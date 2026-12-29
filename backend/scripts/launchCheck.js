@@ -1,20 +1,12 @@
 // Offline preflight for the production configuration. Never print supplied values.
 import "dotenv/config";
+import { productionProblems } from "../config/production.js";
 
 const env = process.env;
-const problems = [];
+const problems = productionProblems(env);
 function check(ok, field) {
   if (!ok) problems.push(field);
 }
-function origin(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && url.origin === value;
-  } catch {
-    return false;
-  }
-}
-
 check(env.NODE_ENV === "production", "NODE_ENV must be production");
 check(
   env.KC_INVENTORY_MODE === "postgres",
@@ -22,17 +14,6 @@ check(
 );
 check(/^mongodb(\+srv)?:\/\/.+/.test(env.MONGO_URL), "MONGO_URL");
 check(/^postgres(ql)?:\/\/.+/.test(env.DATABASE_URL), "DATABASE_URL");
-check(
-  env.JWT_SECRET?.trim().length >= 32,
-  "JWT_SECRET should have at least 32 characters",
-);
-check(env.ENABLE_DEMO_DATA !== "true", "Disable ENABLE_DEMO_DATA");
-check(
-  (env.ALLOWED_ORIGINS || env.CLIENT_URL || "")
-    .split(",")
-    .every((s) => origin(s.trim())),
-  "ALLOWED_ORIGINS or CLIENT_URL must contain HTTPS origins without paths or trailing slashes",
-);
 check(
   /^[\w-]+\.apps\.googleusercontent\.com$/.test(
     env.GOOGLE_CLIENT_ID || env.google_client_ID,

@@ -42,11 +42,10 @@ export const getWishlist = async (req, res) => {
       items: formattedItems 
     });
   } catch (err) {
-    console.error("❌ getWishlist error:", err.message);
+    console.error("❌ getWishlist error:", err.name);
     res.status(500).json({ 
       success: false,
-      message: "Server error fetching wishlist",
-      error: err.message 
+      message: "Server error fetching wishlist"
     });
   }
 };
@@ -58,18 +57,11 @@ export const getWishlist = async (req, res) => {
  */
 export const addToWishlist = async (req, res) => {
   try {
-    console.log("❤️ [addToWishlist] Called");
-    console.log("   req.body:", JSON.stringify(req.body));
-    console.log("   req.body.productId:", req.body.productId);
-    console.log("   req.user._id:", req.user._id);
 
-    const { productId } = req.body;
+    const productId = req.body?.productId;
     const userId = req.user._id;
 
-    console.log("❤️ Extracted productId:", productId, "Type:", typeof productId);
-
-    if (!productId) {
-      console.error("❌ [addToWishlist] No productId in request body. Body was:", req.body);
+    if (!productId || !["string", "number"].includes(typeof productId)) {
       return res.status(400).json({ 
         success: false,
         message: "❌ productId is required in request body" 
@@ -83,11 +75,10 @@ export const addToWishlist = async (req, res) => {
       if (mongoose.Types.ObjectId.isValid(productId)) {
         searchId = new mongoose.Types.ObjectId(productId);
       }
-    } catch (e) {
-      console.log("⚠️ Could not convert to ObjectId, using string:", productId);
+    } catch {
+      // Legacy catalogue keys can be plain strings.
+      searchId = productId;
     }
-
-    console.log("🔍 Searching for product with ID:", searchId);
 
     if(previewItem(productId)&&!showDemos())return res.status(404).json({message:"Sample unavailable"});
     let product = await Product.findOne({ _id: searchId, $and:[visibility()],status:{$nin:["archived","draft"]},"salesChannels.online":{$ne:false} });
@@ -101,27 +92,21 @@ export const addToWishlist = async (req, res) => {
     if (!product) {
       const numericId = Number(productId);
       if (!Number.isNaN(numericId)) {
-        console.log("🔍 Trying numeric id search:", numericId);
         product = await Signature.findOne({ id: numericId });
       }
     }
     
     if (!product) {
-      console.error("❌ [addToWishlist] Product not found in Product or Signature collection for ID:", productId);
-      console.log("📊 Signature collection sample:", await Signature.findOne({}).select('_id id slug title').lean());
       return res.status(404).json({ 
         success: false,
         message: "❌ Product not found in database" 
       });
     }
 
-    console.log("✅ [addToWishlist] Product found:", product.title);
-
     // Get or create user's wishlist
     let wishlist = await Wishlist.findOne({ user: userId });
     if (!wishlist) {
       wishlist = new Wishlist({ user: userId, items: [] });
-      console.log("💔 [addToWishlist] Created new wishlist for user");
     }
 
     // Check if product already in wishlist (compare as strings)
@@ -152,7 +137,6 @@ export const addToWishlist = async (req, res) => {
     });
 
     await wishlist.save();
-    console.log("✅ [addToWishlist] Added to wishlist:", product.title);
 
     // Return formatted wishlist items
     const formattedItems = formatWishlistItems(wishlist.items);
@@ -162,11 +146,10 @@ export const addToWishlist = async (req, res) => {
       items: formattedItems 
     });
   } catch (err) {
-    console.error("❌ [addToWishlist] Error:", err.message);
+    console.error("❌ [addToWishlist] Error:", err.name);
     res.status(500).json({ 
       success: false,
-      message: "Server error adding to wishlist",
-      error: err.message 
+      message: "Server error adding to wishlist"
     });
   }
 };
@@ -179,8 +162,6 @@ export const removeWishlistItem = async (req, res) => {
   try {
     const userId = req.user._id;
     const productId = req.params.id;
-
-    console.log("🗑️ removeWishlistItem called for:", productId);
 
     if (!productId) {
       return res.status(400).json({ 
@@ -198,18 +179,9 @@ export const removeWishlistItem = async (req, res) => {
     }
 
     // Filter out the item to remove
-    const beforeCount = wishlist.items.length;
     wishlist.items = wishlist.items.filter(
       item => String(item.id) !== productId
     );
-    const afterCount = wishlist.items.length;
-
-    if (beforeCount === afterCount) {
-      console.log("⚠️ Product not found in wishlist");
-    } else {
-      console.log("✅ Product removed from wishlist");
-    }
-
     await wishlist.save();
 
     // Return formatted items
@@ -219,11 +191,10 @@ export const removeWishlistItem = async (req, res) => {
       items: formattedItems 
     });
   } catch (err) {
-    console.error("❌ removeWishlistItem error:", err.message);
+    console.error("❌ removeWishlistItem error:", err.name);
     res.status(500).json({ 
       success: false,
-      message: "Server error removing from wishlist",
-      error: err.message 
+      message: "Server error removing from wishlist"
     });
   }
 };

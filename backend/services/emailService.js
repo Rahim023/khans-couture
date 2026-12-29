@@ -24,9 +24,9 @@ export const sendCustomOrderCustomerEmail = async (order) => {
       html,
     });
 
-    console.log(`✅ Custom order customer email sent to ${order.email}`);
+    console.log(`✅ Custom order customer email sent`);
   } catch (error) {
-    console.error("❌ Failed to send custom order customer email:", error.message);
+    console.error("❌ Failed to send custom order customer email:", error.code);
     throw error;
   }
 };
@@ -45,9 +45,9 @@ export const sendCustomOrderAdminEmail = async (order) => {
       html,
     });
 
-    console.log(`✅ Custom order admin email sent to ${adminEmail}`);
+    console.log(`✅ Custom order admin email sent`);
   } catch (error) {
-    console.error("❌ Failed to send custom order admin email:", error.message);
+    console.error("❌ Failed to send custom order admin email:", error.code);
     throw error;
   }
 };
@@ -68,9 +68,9 @@ export const sendOrderConfirmationCustomerEmail = async (order, customer) => {
       html,
     });
 
-    console.log(`✅ Order confirmation email sent to ${customer.email}`);
+    console.log(`✅ Order confirmation email sent`);
   } catch (error) {
-    console.error("❌ Failed to send order confirmation email:", error.message);
+    console.error("❌ Failed to send order confirmation email:", error.code);
     throw error;
   }
 };
@@ -78,7 +78,8 @@ export const sendOrderConfirmationCustomerEmail = async (order, customer) => {
 export const sendOrderConfirmationAdminEmail = async (order, customer) => {
   try {
     const transporter = getEmailTransporter();
-    const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || "info.khanscouture@gmail.com";
+    const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || process.env.EMAIL_FROM || process.env.EMAIL_USER;
+    if (!adminEmail) throw new Error("Admin notification email is not configured");
     const html = orderConfirmationAdminTemplate(order, customer);
 
     await transporter.sendMail({
@@ -88,9 +89,9 @@ export const sendOrderConfirmationAdminEmail = async (order, customer) => {
       html,
     });
 
-    console.log(`✅ Order confirmation admin email sent to ${adminEmail}`);
+    console.log(`✅ Order confirmation admin email sent`);
   } catch (error) {
-    console.error("❌ Failed to send order confirmation admin email:", error.message);
+    console.error("❌ Failed to send order confirmation admin email:", error.code);
     throw error;
   }
 };
@@ -111,9 +112,9 @@ export const sendOTPVerificationEmail = async (email, otp, username) => {
       html,
     });
 
-    console.log(`✅ OTP verification email sent to ${email}`);
+    console.log(`✅ OTP verification email sent`);
   } catch (error) {
-    console.error("❌ Failed to send OTP email:", error.message);
+    console.error("❌ Failed to send OTP email:", error.code);
     throw error;
   }
 };
@@ -134,9 +135,9 @@ export const sendNewsletterWelcomeEmail = async (email) => {
       html,
     });
 
-    console.log(`✅ Newsletter welcome email sent to ${email}`);
+    console.log(`✅ Newsletter welcome email sent`);
   } catch (error) {
-    console.error("❌ Failed to send newsletter welcome email:", error.message);
+    console.error("❌ Failed to send newsletter welcome email:", error.code);
     throw error;
   }
 };
@@ -144,7 +145,8 @@ export const sendNewsletterWelcomeEmail = async (email) => {
 export const sendNewsletterAdminNotification = async (email) => {
   try {
     const transporter = getEmailTransporter();
-    const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || "info.khanscouture@gmail.com";
+    const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || process.env.EMAIL_FROM || process.env.EMAIL_USER;
+    if (!adminEmail) throw new Error("Admin notification email is not configured");
 
     await transporter.sendMail({
       from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
@@ -159,7 +161,7 @@ export const sendNewsletterAdminNotification = async (email) => {
 
     console.log(`✅ Newsletter admin notification sent`);
   } catch (error) {
-    console.error("❌ Failed to send newsletter admin notification:", error.message);
+    console.error("❌ Failed to send newsletter admin notification:", error.code);
   }
 };
 

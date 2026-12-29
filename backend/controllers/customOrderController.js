@@ -9,6 +9,11 @@ import { randomBytes } from "crypto";
 
 export const createCustomOrder = async (req, res) => {
   try {
+    const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const reserved = (process.env.ADMIN_EMAILS || "").split(",").map(s => s.trim().toLowerCase());
+    if (!email || reserved.includes(email)) return res.status(400).json({message:"Use a customer email address."});
+    let user = await User.findOne({email});
+    if (user?.role === "admin") return res.status(400).json({message:"Use a customer email address."});
     const files = req.files || [];
     let imageUrls = [];
 
@@ -16,7 +21,7 @@ export const createCustomOrder = async (req, res) => {
       try {
         imageUrls = await uploadImages(files);
       } catch (uploadError) {
-        console.error("Image upload failed:", uploadError);
+        console.error("Image upload failed:", uploadError.name);
         return res.status(502).json({ message: "One or more reference images could not be uploaded. Please try again." });
       }
     }
@@ -24,7 +29,7 @@ export const createCustomOrder = async (req, res) => {
     const data = {
       orderType: req.body.orderType,
       fullName: req.body.fullName,
-      email: req.body.email,
+      email,
       phone: req.body.phone,
       address: req.body.address,
       outfitType: req.body.outfitType,
@@ -40,14 +45,14 @@ export const createCustomOrder = async (req, res) => {
       weddingNotes: req.body.weddingNotes,
     };
 
-    let user = await User.findOne({ email: String(req.body.email || "").trim().toLowerCase() });
     if (user && !user.customerId) {
       user.customerId = await nextCustomerId();
       await user.save();
     } else if (!user) {
       const account = {
         username: String(req.body.fullName || "").trim(),
-        email: String(req.body.email || "").trim().toLowerCase(),
+        email,
+        emailVerified: false,
         password: randomBytes(16).toString("hex"),
         phone: String(req.body.phone || "").trim(),
         postalCode: "N/A",
@@ -64,14 +69,14 @@ export const createCustomOrder = async (req, res) => {
     });
 
     // send emails (don't block response)
-    sendAdminNotification(order).catch((err) => console.error("Email admin error:", err));
-    sendCustomerConfirmation(order).catch((err) => console.error("Email customer error:", err));
+    sendAdminNotification(order).catch((err) => console.error("Email admin error:", err.code));
+    sendCustomerConfirmation(order).catch((err) => console.error("Email customer error:", err.code));
 
     res.status(201).json(order);
   } catch (err) {
     if (contactError(res,err)) return;
-    console.error(err);
-    res.status(500).json({ message: "Failed to create custom order", error: err.message });
+    console.error("Custom order request failed", err.name);
+    res.status(500).json({ message: "Failed to create custom order" });
   }
 };
 

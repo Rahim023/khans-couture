@@ -3,20 +3,28 @@ import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 
 export const protect = async (req, res, next) => {
-  let token = req.headers.authorization?.split(" ")[1];
-  if (!token) return res.status(401).json({ message: "No token" });
+  const token = /^Bearer ([^\s]+)$/i.exec(req.headers.authorization || "")?.[1];
+  if (!token) return res.status(401).json({ message: "Please sign in." });
+
+  let decoded;
+  try {
+    decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
+  } catch {
+    return res.status(401).json({ message: "Token invalid or expired" });
+  }
+  if (typeof decoded?.id !== "string" || !decoded.id)
+    return res.status(401).json({ message: "Please sign in again." });
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET, {algorithms:["HS256"]});
-    req.user = await User.findById(decoded.id).select("-password");
-    if (!req.user) return res.status(401).json({ message: "User not found" });
-    if ((decoded.version ?? 0) !== (req.user.sessionVersion ?? 0))
-      return res.status(401).json({message:"Please sign in again."});
-    next();
-  } catch (err) {
-    console.error("authMiddleware Error:", err);
-    res.status(401).json({ message: "Token invalid or expired" });
+    req.user = await User.findById(decoded.id).select("-password -emailVerificationCode -emailVerificationExpires");
+  } catch (error) {
+    if (error.name === "CastError") return res.status(401).json({ message: "Please sign in again." });
+    // The client clears its session on 401. A database interruption should be retryable.
+    return res.status(503).json({ message: "Account temporarily unavailable. Please try again." });
   }
+  if (!req.user || (decoded.version ?? 0) !== (req.user.sessionVersion ?? 0))
+    return res.status(401).json({message:"Please sign in again."});
+  return next();
 };
 
 export const requireAdmin = (req, res, next) => {

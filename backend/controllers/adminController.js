@@ -36,7 +36,7 @@ export const getAdminOverview = async (req, res) => {
       revenue: revenueRows[0]?.revenue || 0,
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: "Unable to load dashboard data." });
   }
 };
 

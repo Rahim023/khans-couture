@@ -39,13 +39,13 @@ const sendOrderEmails = async (order, customer) => {
   try {
     await sendOrderConfirmationCustomerEmail(order, customer);
   } catch (error) {
-    console.error("❌ Error sending customer email:", error.message);
+    console.error("❌ Error sending customer email:", error.code);
   }
 
   try {
     await sendOrderConfirmationAdminEmail(order, customer);
   } catch (error) {
-    console.error("❌ Error sending admin email:", error.message);
+    console.error("❌ Error sending admin email:", error.code);
   }
 };
 
@@ -95,13 +95,13 @@ export const createOrder = async (req, res) => {
 
     if (user && user.email) {
       sendOrderEmails(order, user).catch((err) =>
-        console.error("Order email error:", err),
+        console.error("Order email error:", err.code),
       );
     }
 
     res.status(201).json({ success: true, order });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(500).json({ message: "Unable to complete the order request. Check your orders before retrying." });
   }
 };
 
@@ -119,7 +119,7 @@ export const getMyOrders = async (req, res) => {
       ),
     );
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(500).json({ message: "Unable to complete the order request. Check your orders before retrying." });
   }
 };
 
@@ -130,7 +130,7 @@ export const getAllOrders = async (req, res) => {
       .sort({ createdAt: -1 });
     res.json(orders);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(500).json({ message: "Unable to complete the order request. Check your orders before retrying." });
   }
 };
 
@@ -149,7 +149,7 @@ export const getOrder = async (req, res) => {
 
     res.json(order);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(500).json({ message: "Unable to complete the order request. Check your orders before retrying." });
   }
 };
 
@@ -223,6 +223,6 @@ export const deleteOrder = async (req, res) => {
         .json({ message: "Only cancelled orders can be deleted." });
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(500).json({ message: "Unable to complete the order request. Check your orders before retrying." });
   }
 };

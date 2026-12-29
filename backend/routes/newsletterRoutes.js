@@ -1,3 +1,4 @@
+import { rateLimit } from "express-rate-limit";
 import express from "express";
 import NewsletterSubscriber from "../models/NewsletterSubscriber.js";
 import { validateEmailDomain } from "../services/emailValidation.js";
@@ -9,7 +10,7 @@ import {
 const router = express.Router();
 const EMAIL_PATTERN = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 
-router.post("/subscribe", async (req, res) => {
+router.post("/subscribe", rateLimit({ windowMs: 600000, limit: 10 }), async (req, res) => {
   try {
     const email = String(req.body.email || "").trim().toLowerCase();
     if (!EMAIL_PATTERN.test(email)) {
@@ -35,7 +36,7 @@ router.post("/subscribe", async (req, res) => {
       email,
     });
   } catch (error) {
-    console.error("Newsletter subscription failed:", error.message);
+    console.error("Newsletter subscription failed:", error.code);
     return res.status(500).json({ message: "Unable to send the subscription email. Please try again." });
   }
 });

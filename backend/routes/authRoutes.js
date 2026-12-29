@@ -29,8 +29,11 @@ router.post("/reset-password", throttle(15), resetPassword);
 router.get("/profile", protect, getProfile);
 router.put("/profile", protect, editProfile);
 
-router.post("/register", register);
-router.post("/login", login);
+router.post("/register", throttle(10), register);
+router.post("/login", rateLimit({
+  windowMs: 600000, limit: 15, skipSuccessfulRequests: true,
+  message: {message: "Please wait before trying to sign in again."},
+}), login);
 router.post("/verify-email", throttle(12), verifyEmail);
 router.post("/resend-verification", throttle(5), resendVerificationEmail);
 

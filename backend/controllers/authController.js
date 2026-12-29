@@ -44,7 +44,7 @@ export const register = async (req, res) => {
 
 
     const existing = await User.findOne({ email });
-    if (existing?.emailVerified) {
+    if (existing?.role === "admin" || existing?.emailVerified) {
       return res.status(400).json({ message: "An account already exists for this email address" });
     }
 
@@ -81,7 +81,7 @@ export const register = async (req, res) => {
     try {
       await sendOTPVerificationEmail(email, code, username);
     } catch (emailError) {
-      console.warn("Registration saved, but verification email could not be sent:", emailError.message);
+      console.warn("Registration saved, but verification email could not be sent:", emailError.code);
       return res.status(201).json({
         message: "We saved your details but couldn’t send your code. Please select Resend code to try again.",
         requiresVerification: true,
@@ -97,7 +97,7 @@ export const register = async (req, res) => {
     });
   } catch (err) {
     if (contactError(res,err)) return;
-    res.status(500).json({ message: err.message });
+    res.status(500).json({ message: "Account request failed. Please try again." });
   }
 };
 
@@ -109,7 +109,8 @@ export const verifyEmail = async (req, res) => {
       return res.status(400).json({ message: "Enter your email and the 6-digit verification code" });
     }
 
-    const user = await User.findOne({ email, emailVerified: false });
+    const reserved = String(process.env.ADMIN_EMAILS || "").toLowerCase().split(",").some(value => value.trim() === email);
+    const user = reserved ? null : await User.findOne({ email, emailVerified: false, role: { $ne: "admin" } });
     if (!user) {
       return res.status(400).json({ message: "No pending verification found for this email address" });
     }
@@ -135,7 +136,7 @@ export const verifyEmail = async (req, res) => {
       token: generateToken(user._id,user.sessionVersion),
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(500).json({ message: "Account request failed. Please try again." });
   }
 };
 
@@ -146,7 +147,8 @@ export const resendVerificationEmail = async (req, res) => {
       return res.status(400).json({ message: "Please enter a valid email address" });
     }
 
-    const user = await User.findOne({ email, emailVerified: false });
+    const reserved = String(process.env.ADMIN_EMAILS || "").toLowerCase().split(",").some(value => value.trim() === email);
+    const user = reserved ? null : await User.findOne({ email, emailVerified: false, role: { $ne: "admin" } });
     if (!user) {
       return res.status(400).json({ message: "No pending email verification found" });
     }
@@ -158,13 +160,13 @@ export const resendVerificationEmail = async (req, res) => {
     try {
       await sendOTPVerificationEmail(email, code, user.username);
     } catch (emailError) {
-      console.warn("Verification record updated, but resend email could not be sent:", emailError.message);
+      console.warn("Verification record updated, but resend email could not be sent:", emailError.code);
       return res.status(503).json({message: "We couldn’t send your new code. Please try again shortly."});
     }
 
     res.json({ message: "A new verification code was sent to your email address" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(500).json({ message: "Account request failed. Please try again." });
   }
 };
 
@@ -206,6 +208,6 @@ export const login = async (req, res) => {
       res.status(401).json({ message: "Invalid credentials" });
     }
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(500).json({ message: "Account request failed. Please try again." });
   }
 };
