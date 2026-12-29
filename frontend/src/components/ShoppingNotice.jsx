@@ -40,6 +40,7 @@ export default function ShoppingNotice() {
   useEffect(() => {
     if (!notice) return;
     const node = ref.current;
+    if (!node.showModal) { node.setAttribute("open", ""); return; }
     node.showModal();
     return () => node.close();
   }, [notice]);

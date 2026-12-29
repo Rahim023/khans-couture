@@ -99,7 +99,7 @@ export default function Home() {
   useEffect(() => {
     const c = new AbortController();
     const refresh = () => api.get("/customer-count", { signal: c.signal })
-      .then(({data}) => setCustomers(data.label)).catch(() => {});
+      .then(({data}) => setCustomers(typeof data?.label === "string" ? data.label : null)).catch(() => {});
     refresh();
     window.addEventListener("focus",refresh);
     return () => { c.abort(); window.removeEventListener("focus",refresh); };
@@ -108,7 +108,7 @@ export default function Home() {
   const available = products.items?.filter((p) => !p.isDemo && Number(p.stock) > 0).length;
   return (
     <>
-      <Header />
+      <Header searchItems={products.failed ? undefined : products.items} />
       <main className="kc-home">
         <section className="kc-campaign">
           <Hero />

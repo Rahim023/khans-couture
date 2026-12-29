@@ -1,5 +1,4 @@
 import React, { useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Check, Heart, ShoppingBag, X, AlertCircle } from "lucide-react";
 import "./popup.css";
@@ -40,11 +39,9 @@ export default function PopupModal({
   const Icon = tone === "warning" ? AlertCircle : kind==="wishlist"?Heart:kind==="cart"?ShoppingBag:text.includes("wishlist") ? Heart : text.includes("cart") || text.includes("bag") ? ShoppingBag : Check;
   const label = actionLabel || (redirectTo ? `View ${redirectTo.replace("/", "")}` : "Continue");
 
-  return (
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div className="kc-popup-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={closeModal}>
-          <motion.div className="kc-popup" role="dialog" aria-modal="true" aria-label={title} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} onClick={(event) => event.stopPropagation()}>
+  return isOpen && (
+        <div className="kc-popup-backdrop" onClick={closeModal}>
+          <div className="kc-popup" role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
             <button ref={closeRef} type="button" className="kc-popup-close" aria-label="Close" onClick={closeModal}><X size={20} /></button>
             <span className="kc-popup-icon"><Icon size={22} /></span>
             <small className="kc-popup-brand">Khan’s Couture</small>
@@ -54,9 +51,7 @@ export default function PopupModal({
               {redirectTo ? <Link className="kc-popup-primary" to={redirectTo} onClick={closeModal}>{actionIcon}{label}</Link> : onAction ? <button className="kc-popup-primary" type="button" onClick={onAction}>{actionIcon}{label}</button> : null}
               <button type="button" className="kc-popup-secondary" onClick={closeModal}>{onAction ? "Cancel" : "Close"}</button>
             </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+          </div>
+        </div>
   );
 }

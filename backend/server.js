@@ -67,6 +67,12 @@ app.use("/api/auth", rateLimit({
 }));
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
+// Avoid queuing storefront operations in Mongoose while the cluster reconnects.
+app.use("/api", (req, res, next) => {
+  if (req.path === "/health" || req.path === "/ready" || mongoose.connection.readyState === 1)
+    return next();
+  res.set("Retry-After", "5").status(503).json({ message: "Service temporarily unavailable. Please try again shortly." });
+});
 app.use("/api/auth", authRoutes);
 app.use("/api/reviews", reviews);
 app.use("/api/shop", shopRoutes);
@@ -106,6 +112,13 @@ app.get("/api/ready", async (_req, res) => {
   }
 });
 
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) console.error("Request failed", req.method, err.name);
+  res.status(status).json({ message: status === 500 ? "Request failed. Please try again." : "Invalid request." });
+});
+
 const seedProductsIfEmpty = async () => {
   try {
     if (process.env.ENABLE_DEMO_DATA !== "true") {
@@ -138,7 +151,7 @@ const PORT = Number(process.env.PORT || 5000);
 const MAX_RETRIES = 5;
 let retryCount = 0;
 
-const startServer = async () => {
+const checkMail = async () => {
   // Verify email configuration on startup
   try {
     const emailTransporter = getEmailTransporter();
@@ -151,8 +164,12 @@ const startServer = async () => {
     console.warn("⚠️  WARNING: Email service initialization failed. Server will continue, but emails will not work.");
   }
 
+};
+
+const startServer = () => {
   const server = app.listen(PORT, "0.0.0.0", () => {
     retryCount = 0;
+    void checkMail();
     console.log(`🚀 Server running on http://localhost:${PORT}`);
   });
 
@@ -196,7 +213,7 @@ const connectAndStart = async () => {
     console.log("📦 Database:", mongoose.connection.name);
     await backfillVisibleIds();
     await seedProductsIfEmpty();
-    await startServer();
+    startServer();
     const syncStock = async () => {
       try { await recoverStockChanges(); }
       catch (err) { console.error("Website inventory recovery failed", err.name); }

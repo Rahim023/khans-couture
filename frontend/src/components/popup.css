@@ -85,3 +85,10 @@
 .kc-popup-actions .kc-popup-primary{background:#531528;color:#fffaf2}
 .kc-popup-actions .kc-popup-primary:hover{background:#732539}
 body:has(.kc-shop-dialog[open]){overflow:hidden}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kc-popup-backdrop { animation: kc-popup-fade 180ms ease-out; }
+  .kc-popup { animation: kc-popup-rise 220ms ease-out; }
+}
+@keyframes kc-popup-fade { from { opacity: 0; } }
+@keyframes kc-popup-rise { from { opacity: 0; transform: translateY(12px); } }

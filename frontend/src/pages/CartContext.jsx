@@ -28,6 +28,7 @@ export const CartProvider = ({ children }) => {
 
 
     axiosInstance.interceptors.request.use((config) => {
+      if (config.method === "get") config.timeout = 15000;
       const token = localStorage.getItem("token");
       if (isValidToken(token)) config.headers.Authorization = `Bearer ${token}`;
       else {
@@ -61,7 +62,8 @@ export const CartProvider = ({ children }) => {
   const GUEST_KEY = "rt_guest_cart";
   const getGuestCart = () => {
     try {
-      return JSON.parse(localStorage.getItem(GUEST_KEY) || "[]");
+      const rows = JSON.parse(localStorage.getItem(GUEST_KEY) || "[]");
+      return Array.isArray(rows) ? rows.filter(item => item && typeof item === "object" && !Array.isArray(item)) : [];
     } catch (e) {
       return [];
     }

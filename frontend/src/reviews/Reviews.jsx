@@ -273,6 +273,7 @@ export default function Reviews({
       })
       .then(({ data: r }) => {
         if (!c.signal.aborted) {
+          if (!Array.isArray(r?.items) || r.items.some(row => !row)) throw Error("Invalid reviews");
           if (page > 1 && page > r.pages) move(Math.max(1, r.pages));
           else set(r);
         }

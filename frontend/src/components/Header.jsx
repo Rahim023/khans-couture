@@ -42,7 +42,7 @@ function Currency({ id }) {
     <CountrySelect id={id} value={country} onChange={setCountry} countries={["India", "Canada", "USA"]} currency />
   );
 }
-export default function Header() {
+export default function Header({ searchItems }) {
   const shop=useShop();
   const { cart } = useCart(),
     { wishlist } = useWishlist();
@@ -187,7 +187,7 @@ export default function Header() {
               )}
             </div>
           )}
-          {panel === "search" && <SearchModal onClose={() => setPanel("")} />}
+          {panel === "search" && <SearchModal catalogueItems={searchItems} onClose={() => setPanel("")} />}
         </nav>
       </header>
       {panel === "chat" && <SupportChat onClose={() => setPanel("")} />}

@@ -3,13 +3,19 @@ import { Link } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import { catalogue } from "../storefront/catalogue";
 
-export default function SearchModal({ onClose }) {
+export default function SearchModal({ onClose, catalogueItems }) {
   const ref = useRef(null);
   const [query, setQuery] = useState("");
   const [items, setItems] = useState([]);
   const [status, setStatus] = useState("Loading…");
   useEffect(() => {
     ref.current?.focus();
+    // The homepage already loads the full public list. Null means still loading.
+    if (catalogueItems !== undefined) {
+      setItems(catalogueItems || []);
+      setStatus(catalogueItems ? "" : "Loading…");
+      return;
+    }
     const controller = new AbortController();
     async function load() {
       try {
@@ -27,7 +33,7 @@ export default function SearchModal({ onClose }) {
     return () => {
       controller.abort();
     };
-  }, []);
+  }, [catalogueItems]);
   const needle = query.trim().toLowerCase();
   const matches = needle
     ? items.filter((p) =>

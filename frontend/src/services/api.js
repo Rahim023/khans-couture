@@ -21,6 +21,8 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
+  // Bound reads only. A slow checkout or upload may still be committing.
+  if (config.method === "get" && !config.timeout) config.timeout = 15000;
   const token = localStorage.getItem("token");
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;

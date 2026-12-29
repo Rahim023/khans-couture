@@ -19,6 +19,7 @@ export const WishlistProvider = ({ children }) => {
 
     axiosInstance.interceptors.request.use((config) => {
       const token = localStorage.getItem("token");
+      if (config.method === "get") config.timeout = 15000;
       if (token) config.headers.Authorization = `Bearer ${token}`;
       return config;
     });
@@ -62,7 +63,7 @@ export const WishlistProvider = ({ children }) => {
       if (!token) {
         // Load guest wishlist from localStorage
         try {
-          const guest = JSON.parse(localStorage.getItem("rt_guest_wishlist") || "[]");
+          const guest = getGuestWishlist();
           setWishlist((guest || []).map(normalize));
         } catch (e) {
           setWishlist([]);
@@ -92,7 +93,8 @@ export const WishlistProvider = ({ children }) => {
   const GUEST_KEY = "rt_guest_wishlist";
   const getGuestWishlist = () => {
     try {
-      return JSON.parse(localStorage.getItem(GUEST_KEY) || "[]");
+      const rows = JSON.parse(localStorage.getItem(GUEST_KEY) || "[]");
+      return Array.isArray(rows) ? rows.filter(item => item && typeof item === "object" && !Array.isArray(item)) : [];
     } catch (e) {
       return [];
     }

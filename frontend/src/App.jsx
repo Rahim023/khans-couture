@@ -17,20 +17,21 @@ import "slick-carousel/slick/slick-theme.css";
 // 🔹 Pages
 const ProductPage = React.lazy(() => import("./pages/ProductPage"));
 const SignatureProductPage = React.lazy(() => import("./pages/SignatureProductPage"));
+import Recovery from "./components/Recovery";
 import Home from "./pages/Home";
-import Cart from "./pages/Cart";
+const Cart = React.lazy(() => import("./pages/Cart"));
 const Checkout = React.lazy(() => import("./pages/Checkout"));
 const OrderStatus = React.lazy(() => import("./pages/OrderStatus"));
-import Wishlist from "./pages/Wishlist";
-import Login from "./pages/Login";
-import Signup from "./pages/Signup";
+const Wishlist = React.lazy(() => import("./pages/Wishlist"));
+const Login = React.lazy(() => import("./pages/Login"));
+const Signup = React.lazy(() => import("./pages/Signup"));
 
 // ⭐ NEW IMPORTS ⭐
 const ReturnPolicy = React.lazy(() => import("./pages/ReturnPolicy"));
 const Shipping = React.lazy(() => import("./pages/Shipping"));
 const FAQ = React.lazy(() => import("./pages/FAQ"));
-import Contact from "./pages/Contact";
-import Terms from "./pages/Terms";
+const Contact = React.lazy(() => import("./pages/Contact"));
+const Terms = React.lazy(() => import("./pages/Terms"));
 const OurStory = React.lazy(() => import("./pages/OurStory"));
 const AdminCustomOrders = React.lazy(() => import("./pages/AdminCustomOrders"));
 const AdminOrders = React.lazy(() => import("./pages/AdminOrders"));
@@ -41,6 +42,11 @@ const ReviewPage = React.lazy(() => import("./reviews/ReviewPage"));
 const Journal = React.lazy(() => import("./atelier/Journal"));
 const Order = React.lazy(() => import("./atelier/Order"));
 const Account = React.lazy(() => import("./pages/Account"));
+
+function PageRecovery({ children }) {
+  const location = useLocation();
+  return <Recovery resetKey={location.key}>{children}</Recovery>;
+}
 
 function ScrollToTop() {
   const { pathname, search, hash, key } = useLocation();
@@ -78,7 +84,7 @@ export default function App() {
         <MediaProvider><Router>
           <ScrollToTop />
           <ShoppingNotice />
-          <React.Suspense fallback={<p role="status" className="p-6">Loading…</p>}><Routes>
+          <PageRecovery><React.Suspense fallback={<p role="status" className="p-6">Loading…</p>}><Routes>
             {/* 🔹 Home */}
             <Route path="/" element={<Home />} />
 
@@ -154,7 +160,7 @@ export default function App() {
                 </div>
               }
             />
-          </Routes></React.Suspense>
+          </Routes></React.Suspense></PageRecovery>
         </Router></MediaProvider>
       </WishlistProvider>
     </CartProvider>

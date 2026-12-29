@@ -438,7 +438,7 @@ function Catalogue({ collection }) {
           signal,
         });
         result.push(...(Array.isArray(data) ? data : data.products));
-        if (!(page < data.pagination?.pages)) break;
+        if (!data.products?.length || !(page < data.pagination?.pages)) break;
       }
       if (collection === "luxury-pret") {
         try {
@@ -452,7 +452,7 @@ function Catalogue({ collection }) {
       if (!signal.aborted)
         setRows([
           ...new Map(
-            result.map((p) => [
+            result.filter(p => p?._id || p?.id).map((p) => [
               String(p._id || p.id),
               { ...p, _id: p._id || p.id, title: p.title || p.name },
             ]),

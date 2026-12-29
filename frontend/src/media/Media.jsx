@@ -2,6 +2,11 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { api } from "../services/api";
 const Context = createContext({});
 const backgrounds = ["journal", "review", "pass", "ceremony", "swatches"];
+function validMedia(data) {
+  return Object.fromEntries(Object.entries(data || {}).filter(([, list]) =>
+    Array.isArray(list) && list.every(item => typeof item?.url === "string" && item.url)
+  ));
+}
 export function MediaProvider({ children }) {
   const [media, set] = useState({});
   useEffect(() => {
@@ -12,7 +17,7 @@ export function MediaProvider({ children }) {
         .get("/website-media", { timeout: 8000 })
         .then(({ data }) => {
           if (request === revision && data && typeof data === "object")
-            set(data);
+            set(validMedia(data));
         })
         .catch(() => {});
     }
@@ -21,7 +26,7 @@ export function MediaProvider({ children }) {
     };
     const here = (e) => {
       revision++;
-      set(e.detail);
+      set(validMedia(e.detail));
     };
     refresh();
     window.addEventListener("storage", other);
@@ -38,7 +43,11 @@ export function MediaProvider({ children }) {
     const style = document.documentElement.style;
     for (const key of backgrounds) {
       const item = media[key]?.[0];
-      if (!media[key]) continue;
+      if (!media[key]) {
+        style.removeProperty("--kc-bg-" + key);
+        style.removeProperty("--kc-focus-" + key);
+        continue;
+      }
       style.setProperty(
         "--kc-bg-" + key,
         item ? 'url("' + item.url + '")' : "none",
