@@ -1,3 +1,4 @@
+import { accountCodeEmail } from "../config/emailTemplates.js";
 import {validPassword,validPostal} from "../services/contactValidation.js";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
@@ -217,8 +218,7 @@ export async function requestReset(req, res) {
       await mail.sendMail({
         from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
         to: email,
-        subject: "Reset your Khan’s Couture password",
-        text: `Your password reset code is ${code}. It expires in 10 minutes. Never share this code. If you did not request it, ignore this email.`,
+        ...accountCodeEmail(code, "reset"),
       });
   } catch {
     if (!res.headersSent)

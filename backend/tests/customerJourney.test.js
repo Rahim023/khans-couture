@@ -203,6 +203,8 @@ test(
       { email: form.email, code: "000000" },
       400,
     );
+    assert.ok(mail.text.includes(code));
+    assert.match(mail.html, /Verify your email/);
     const customer = await call("/auth/verify-email", {
       email: form.email,
       code,
@@ -650,7 +652,9 @@ test(
     );
     token = customer.token;
     await call("/auth/forgot-password", { email: form.email });
+    assert.match(mail.html, /Reset your password/);
     const reset = mail.text.match(/code is (\d{6})/)[1];
+    assert.ok(mail.html.includes(reset));
     await call("/auth/reset-password", {
       email: form.email,
       password: "Changed123",

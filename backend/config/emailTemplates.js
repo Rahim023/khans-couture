@@ -396,54 +396,74 @@ export const orderConfirmationAdminTemplate = (order, customer) => `
 </html>
 `;
 
-export const otpVerificationTemplate = (otp, username) => `
-<!DOCTYPE html>
-<html>
+// Inline styles and presentation tables keep the code readable in email clients
+// without web fonts, remote images or support for responsive CSS.
+export function accountCodeEmail(code, purpose) {
+  const reset = purpose === "reset";
+  const title = reset ? "Reset your password" : "Verify your email";
+  const instruction = reset
+    ? "Enter this code on the password reset screen to choose a new password."
+    : "Enter this code to finish creating your Khan’s Couture account.";
+  const notice = reset
+    ? "If you didn’t request a reset, you can ignore this email. Your password hasn’t changed."
+    : "If you didn’t create an account, you can ignore this email.";
+  const label = reset ? "password reset" : "verification";
+  const subject = reset ? "Reset your Khan’s Couture password" : "Verify your email for Khan’s Couture";
+  const text = `Khan’s Couture\n\nYour ${label} code is ${code}. It expires in 10 minutes.\n\n${instruction}\n\nNever share this code. ${notice}`;
+  const html = `<!doctype html>
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <style>
-        body { font-family: 'Arial', sans-serif; line-height: 1.6; color: #333; }
-        .container { max-width: 500px; margin: 0 auto; background: #f9f7f3; padding: 20px; }
-        .header { background: linear-gradient(to right, #2a1a0f, #4d3528); color: #e6d4bc; padding: 30px; text-align: center; border-radius: 8px 8px 0 0; }
-        .content { background: white; padding: 30px; text-align: center; }
-        .otp-box { background: linear-gradient(to right, #fbf7f1, #f9f7f3); padding: 20px; border-radius: 8px; margin: 20px 0; }
-        .otp-code { font-size: 32px; font-weight: bold; letter-spacing: 5px; color: #d4a574; font-family: monospace; }
-        .warning { background: #ffe0e0; padding: 15px; border-radius: 4px; margin: 15px 0; font-size: 12px; }
-        .footer { background: #f9f7f3; padding: 20px; text-align: center; font-size: 12px; color: #666; }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${subject}</title>
+  <style>
+    @media only screen and (max-width:480px) {
+      .kc-body { padding:28px 20px !important; }
+      .kc-title { font-size:30px !important; line-height:36px !important; }
+      .otp-code { font-size:34px !important; letter-spacing:6px !important; padding-left:6px !important; }
+    }
+  </style>
 </head>
-<body>
-    <div class="container">
-        <div class="header">
-            <h1>🔐 Khan's Couture</h1>
-            <p>Your Verification Code</p>
-        </div>
-        
-        <div class="content">
-            <p>Hi <strong>${username}</strong>,</p>
-            
-            <p>Use the code below to verify your email address and activate your Khan's Couture account:</p>
-            
-            <div class="otp-box">
-                <div class="otp-code">${otp}</div>
-            </div>
-            
-            <p>This code will expire in <strong>10 minutes</strong>.</p>
-            
-            <div class="warning">
-                <strong>⚠️ Security Warning:</strong> Never share this code with anyone. Khan's Couture staff will never ask for this code.
-            </div>
-            
-            <p>If you didn't request this code, please ignore this email.</p>
-        </div>
-        
-        <div class="footer">
-            <p>© 2024 Khan's Couture. All rights reserved.</p>
-        </div>
-    </div>
+<body style="margin:0;padding:0;background:#f5f0e9">
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">Your private ${label} code is valid for 10 minutes.</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#f5f0e9">
+    <tr><td align="center" style="padding:24px 10px">
+      <!--[if mso]><table role="presentation" width="540"><tr><td><![endif]-->
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#fffdfa" style="max-width:540px;border:1px solid #e7dbca;border-top:4px solid #501426;font-family:Arial,sans-serif;color:#514544">
+        <tr><td align="center" style="padding:23px 8px 21px;border-bottom:1px solid #eee2d2">
+          <img src="https://khanscouture.com/kc/monogram.png" width="102" height="47" alt="" style="display:block;border:0">
+          <div style="font:16px/24px Georgia,serif;color:#501426;letter-spacing:3px;padding-top:6px">KHAN’S COUTURE</div>
+        </td></tr>
+        <tr><td class="kc-body" align="center" style="padding:34px 54px 30px">
+          <div style="font:bold 10px/16px Arial,sans-serif;letter-spacing:2.4px;color:#87622e">${reset ? "ACCOUNT SECURITY" : "WELCOME TO KHAN’S COUTURE"}</div>
+          <h1 class="kc-title" style="margin:8px 0 12px;font:38px/44px Georgia,serif;color:#501426">${title}</h1>
+          <p style="margin:0 0 24px;font:16px/24px Arial,sans-serif">${instruction}</p>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#501426">
+            <tr><td style="padding:6px">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #a77b55">
+                <tr><td align="center" style="padding:17px 0 16px">
+                  <div style="font:bold 10px/16px Arial,sans-serif;color:#eed2a3;letter-spacing:2.4px">ONE-TIME CODE</div>
+                  <div style="font:44px/56px Georgia,serif;letter-spacing:10px;padding-left:10px;color:#fffaf1" class="otp-code">${code}</div>
+                  <div style="font:14px/21px Arial,sans-serif;color:#f6e6d9">Expires in 10 minutes</div>
+                </td></tr>
+              </table>
+            </td></tr>
+          </table>
+          <p style="margin:22px 0 6px;font:bold 14px/21px Arial,sans-serif;color:#501426">Never share this code with anyone.</p>
+          <p style="margin:0;font:14px/21px Arial,sans-serif;color:#6c615c">${notice}</p>
+        </td></tr>
+        <tr><td align="center" bgcolor="#fbf6ee" style="border-top:1px solid #eee2d2;padding:18px 10px">
+          <div style="font:italic 17px/24px Georgia,serif;color:#64402d">Fashion as unique as you are.</div>
+          <a href="https://khanscouture.com/" style="display:inline-block;margin-top:6px;font:12px/20px Arial,sans-serif;color:#735332;text-decoration:none;letter-spacing:1px">khanscouture.com</a>
+        </td></tr>
+      </table>
+      <!--[if mso]></td></tr></table><![endif]-->
+    </td></tr>
+  </table>
 </body>
-</html>
-`;
+</html>`;
+  return { subject, text, html };
+}
 
 export const newsletterWelcomeTemplate = (email) => `
 <!DOCTYPE html>

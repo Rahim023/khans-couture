@@ -4,7 +4,7 @@ import {
   customOrderAdminTemplate,
   orderConfirmationCustomerTemplate,
   orderConfirmationAdminTemplate,
-  otpVerificationTemplate,
+  accountCodeEmail,
   newsletterWelcomeTemplate,
 } from "../config/emailTemplates.js";
 
@@ -100,16 +100,14 @@ export const sendOrderConfirmationAdminEmail = async (order, customer) => {
 // OTP VERIFICATION EMAIL
 // ============================================
 
-export const sendOTPVerificationEmail = async (email, otp, username) => {
+export const sendOTPVerificationEmail = async (email, otp) => {
   try {
-    const html = otpVerificationTemplate(otp, username);
     const transporter = getEmailTransporter();
 
     await transporter.sendMail({
       from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
       to: email,
-      subject: "🔐 Verify Your Khan's Couture Account",
-      html,
+      ...accountCodeEmail(otp, "signup"),
     });
 
     console.log(`✅ OTP verification email sent`);
