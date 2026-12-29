@@ -68,21 +68,16 @@ export const CartProvider = ({ children }) => {
       return [];
     }
   };
-  const saveGuestCart = (items) => {
-    localStorage.setItem(GUEST_KEY, JSON.stringify(items || []));
-  };
   const clearGuestCart = () => localStorage.removeItem(GUEST_KEY);
 
-  // Fetch server cart if token present, otherwise load guest cart
+  // Fetch server cart if token present, otherwise hide any legacy bag until login
   useEffect(() => {
     let mounted = true;
 
     const fetchCart = async () => {
       const token = localStorage.getItem("token");
       if (!isValidToken(token)) {
-        // Load guest cart into UI
-        const guest = getGuestCart();
-        if (mounted) setCart((guest || []).map(normalizeItem));
+        if (mounted) setCart([]);
         return;
       }
 
@@ -141,43 +136,7 @@ export const CartProvider = ({ children }) => {
       return false;
     }
 
-    if (!isValidToken(token)) {
-      localStorage.removeItem("token");
-      window.dispatchEvent(new Event("kc-session"));
-      localStorage.removeItem("user");
-      // If not authenticated, save to guest cart and show login modal
-      try {
-        const guest = getGuestCart();
-        const guestItem = {
-          productId: String(productId),
-          title: product.title,
-          price: Number(product.price) || 0,
-          img: product.img,
-          quantity: Number(product.quantity) || 1,
-          size: product.size,
-          colour: product.colour || product.color || "",
-          sku: product.sku || "",
-          slug: product.slug || "",
-          requiresSize: Boolean(product.requiresSize),
-        };
-        const existing = guest.find((item) =>
-          String(item.productId || item.id || item._id) === String(productId) &&
-          String(item.size || "") === String(product.size || "") &&
-          String(item.colour || item.color || "") === String(product.colour || product.color || "")
-        );
-        // Guest additions bypass the authenticated server-side selection endpoint.
-        const { checkBag } = await import("../storefront/Selection");
-        await checkBag([...guest.filter(line => resolveProductId(line) === String(productId)), guestItem]);
-        if (JSON.stringify(guest) !== JSON.stringify(getGuestCart())) return false;
-        if (existing) existing.quantity = Number(existing.quantity || 1) + guestItem.quantity;
-        else guest.push(guestItem);
-        saveGuestCart(guest);
-        setCart(guest.map(normalizeItem));
-        return true;
-      } catch (e) {
-        throw e;
-      }
-    }
+    if (!isValidToken(token)) return false;
 
     try {
       const payload = {
@@ -205,21 +164,7 @@ export const CartProvider = ({ children }) => {
   // REMOVE
   const removeFromCart = async (id, size, colour) => {
     const token = localStorage.getItem("token");
-    if (!isValidToken(token)) {
-      try {
-        const next = getGuestCart().filter((item) => !(
-          resolveProductId(item) === String(id) &&
-          String(item.size || "") === String(size || "") &&
-          String(item.colour || item.color || "") === String(colour || "")
-        ));
-        saveGuestCart(next);
-        setCart(next.map(normalizeItem));
-        return true;
-      } catch (error) {
-        console.error("Guest cart remove failed:", error);
-        return false;
-      }
-    }
+    if (!isValidToken(token)) return false;
 
     try {
       const targetId = String(id || "").trim();
@@ -246,16 +191,7 @@ export const CartProvider = ({ children }) => {
   // CLEAR
   const clearCart = async () => {
     const token = localStorage.getItem("token");
-    if (!isValidToken(token)) {
-      try {
-        clearGuestCart();
-        setCart([]);
-        return true;
-      } catch (error) {
-        console.error("Guest cart clear failed:", error);
-        return false;
-      }
-    }
+    if (!isValidToken(token)) return false;
 
     try {
       await axiosInstance.delete("/cart/clear");
@@ -267,48 +203,19 @@ export const CartProvider = ({ children }) => {
     }
   };
 
-  const updateGuestQuantity = (id, size, colour, quantity) => {
-    if (isValidToken(localStorage.getItem("token")) || !Number.isSafeInteger(quantity) || quantity < 1) return false;
-    try {
-      const next = getGuestCart().map((item) =>
-        resolveProductId(item) === String(id) &&
-        String(item.size || "") === String(size || "") &&
-        String(item.colour || item.color || "") === String(colour || "")
-          ? { ...item, quantity }
-          : item
-      );
-      saveGuestCart(next);
-      setCart(next.map(normalizeItem));
-      return true;
-    } catch (error) {
-      console.error("Guest cart quantity update failed:", error);
-      return false;
-    }
-  };
-
   async function addSelection(items) {
-    if (isValidToken(localStorage.getItem("token"))) {
-      const {data}=await axiosInstance.post("/cart/selection",{items});
-      setCart(data.items.map(normalizeItem));return;
-    }
-    const next=getGuestCart();
-    for(const {stock,tracked,...item} of items){
-      const same=next.filter(x=>resolveProductId(x)===item.productId);
-      const old=same.find(x=>(x.size||"")===item.size&&(x.colour||x.color||"")===item.colour);
-      const used=tracked?Number(old?.quantity||0):same.reduce((n,x)=>n+Number(x.quantity),0);
-      if(used+item.quantity>stock)throw Error("Check stock and quantity already in your bag.");
-      if(old)Object.assign(old,item,{quantity:Number(old.quantity)+item.quantity});else next.push(item);
-    }
-    saveGuestCart(next);setCart(next.map(normalizeItem));
+    if (!isValidToken(localStorage.getItem("token"))) throw Error("Sign in to add items.");
+    const {data}=await axiosInstance.post("/cart/selection",{items});
+    setCart(data.items.map(normalizeItem));
   }
   async function setQuantity(item,quantity) {
-    if(!isValidToken(localStorage.getItem("token")))return updateGuestQuantity(item.id,item.size,item.colour||item.color,quantity);
+    if(!isValidToken(localStorage.getItem("token")))return false;
     const {data}=await axiosInstance.patch("/cart/quantity",{productId:item.id,size:item.size,colour:item.colour||item.color,previous:item.quantity,quantity});
     setCart(data.items.map(normalizeItem));return true;
   }
   return (
     <CartContext.Provider
-      value={{ cart, refreshBag, mergeError, setQuantity, addSelection, addToCart, removeFromCart, clearCart, updateGuestQuantity, showLoginModal, setShowLoginModal }}
+      value={{ cart, refreshBag, mergeError, setQuantity, addSelection, addToCart, removeFromCart, clearCart, showLoginModal, setShowLoginModal }}
     >
       {children}
     </CartContext.Provider>

@@ -1,3 +1,4 @@
+import { useMember } from "../access/Member";
 import { Score } from "../reviews/Reviews";
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
@@ -20,7 +21,9 @@ function Piece({ product,ratings }) {
     [item.id, item.productId, item._id].includes(id),
   );
   const src = primaryImage(product);
+  const { requireLogin } = useMember();
   async function toggle() {
+    if (!requireLogin()) return;
     setBusy(true);
     try {
       const ok = saved

@@ -1,4 +1,5 @@
 import { rateLimit } from "express-rate-limit";
+import protect from "../middleware/authMiddleware.js";
 import express from "express";
 import NewsletterSubscriber from "../models/NewsletterSubscriber.js";
 import { validateEmailDomain } from "../services/emailValidation.js";
@@ -10,7 +11,7 @@ import {
 const router = express.Router();
 const EMAIL_PATTERN = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 
-router.post("/subscribe", rateLimit({ windowMs: 600000, limit: 10 }), async (req, res) => {
+router.post("/subscribe", rateLimit({ windowMs: 600000, limit: 10 }), protect, async (req, res) => {
   try {
     const email = String(req.body.email || "").trim().toLowerCase();
     if (!EMAIL_PATTERN.test(email)) {

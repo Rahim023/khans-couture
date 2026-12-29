@@ -87,7 +87,10 @@ const titles = {
 export default function Access({ signup = false }) {
   const start = signup ? "signup" : "login",
     navigate = useNavigate();
-  const destination = useLocation().state?.reviewPath;
+  const { state } = useLocation();
+  const destination = state?.reviewPath;
+  const returnTo = typeof state?.returnTo === "string" && /^\/(?![\/\\])/.test(state.returnTo)
+    && !/[\x00-\x1f]/.test(state.returnTo) ? state.returnTo : null;
   const afterLogin = destination === "/reviews" ? "/reviews" : typeof destination === "string" && /^\/(product|signature)\/[^/?#]+#reviews$/.test(destination) ? destination : "/account";
   const [mode, setMode] = useState(start),
     [values, set] = useState({}),
@@ -127,7 +130,7 @@ export default function Access({ signup = false }) {
     localStorage.setItem("user", JSON.stringify(user));
     localStorage.setItem("token", token);
     window.dispatchEvent(new Event("kc-session"));
-    navigate(user.isAdmin || user.role === "admin" ? "/admin" : afterLogin, {
+    navigate(returnTo || (user.isAdmin || user.role === "admin" ? "/admin" : afterLogin), {
       replace: true,
     });
   }
@@ -393,7 +396,7 @@ export default function Access({ signup = false }) {
           {regular ? (
             <>
               {signup ? "Already a member?" : "New to Khan’s Couture?"}{" "}
-              <Link to={signup ? "/login" : "/signup"}>
+              <Link state={state} to={signup ? "/login" : "/signup"}>
                 {signup ? "Sign in" : "Create account"}
               </Link>
             </>

@@ -131,7 +131,7 @@ export async function readReference(req, res, admin = false) {
     } = await database().query(
       `SELECT e.work->'photos' AS photos FROM "Enquiry" e
        LEFT JOIN "Customer" c ON c.id=e."customerId"
-       WHERE e.reference=$1 AND ($2::boolean OR c."mongoUserId"=$3)`,
+       WHERE e.reference=$1 AND ($2::boolean OR c."mongoUserId"=$3 OR e.work->>'storefrontAdminId'=$3)`,
       [reference, admin, String(req.user._id)],
     );
     const photo = row?.photos?.[Number(index)];

@@ -1,3 +1,4 @@
+import { useMember } from "../access/Member";
 import { SiteImage } from "../media/Media";
 import React from "react";
 import { Link, NavLink } from "react-router-dom";
@@ -26,6 +27,7 @@ export function Questions({ title, items }) {
 }
 
 export default function Care({ title, intro, photo, children }) {
+  const { token } = useMember();
   const shop = useShop();
   return (
     <>
@@ -55,7 +57,7 @@ export default function Care({ title, intro, photo, children }) {
                 <Link to="/contact">
                   Contact us <ArrowUpRight size={16} />
                 </Link>
-                {validateWhatsAppNumber(shop.whatsapp) && (
+                {token && validateWhatsAppNumber(shop.whatsapp) && (
                   <a
                     href={"https://wa.me/" + shop.whatsapp.replace(/\D/g, "")}
                     target="_blank"

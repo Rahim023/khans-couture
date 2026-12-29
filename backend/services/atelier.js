@@ -95,7 +95,7 @@ export function validKey(key) {
   );
   return key;
 }
-export async function capture(db, body, staff, accountId = null, batch = null) {
+export async function capture(db, body, staff, accountId = null, batch = null, storefrontAdminId = null) {
   const key = validKey(body?.key),
     kind = body.kind,
     d = fields(body.details);
@@ -127,7 +127,7 @@ export async function capture(db, body, staff, accountId = null, batch = null) {
         kind,
         d,
         consent,
-        staff ? body.customerKey : accountId,
+        staff ? body.customerKey : accountId || storefrontAdminId,
         ...(batch ? [batch.digest] : []),
       ]),
     )
@@ -157,6 +157,8 @@ export async function capture(db, body, staff, accountId = null, batch = null) {
     );
   const ref = await nextOrderId();
   const work = {
+    // A storefront admin owns this request without becoming a showroom customer.
+    ...(storefrontAdminId ? { storefrontAdminId } : {}),
     ...(batch ? { photos: await batch.upload() } : {}),
     stage: "new_enquiry",
     contacted: false,
@@ -375,8 +377,8 @@ export async function customerEnquiries(db,userId) {
  const {rows}=await db.query(`SELECT e.reference,e.kind,e.source,e.details->>'Garment' AS garment,
  substring(e.details->>'Product link' from '/product/([a-zA-Z0-9_-]+)$') AS "productId",
  e."createdAt" AT TIME ZONE 'UTC' AS created, e.work, e."tailoringId" IS NOT NULL AS booked
- FROM "Enquiry" e JOIN "Customer" c ON e."customerId"=c.id
- WHERE c."mongoUserId"=$1 ORDER BY e."updatedAt" DESC`,[String(userId)]);
+ FROM "Enquiry" e LEFT JOIN "Customer" c ON e."customerId"=c.id
+ WHERE c."mongoUserId"=$1 OR e.work->>'storefrontAdminId'=$1 ORDER BY e."updatedAt" DESC`,[String(userId)]);
  return rows.map(({work:w,booked,...row})=>{
  const confirmed=booked && !!w.accepted;
  const payments=(w.payments||[]).map(({at,amount,method})=>({at,amount,method}));

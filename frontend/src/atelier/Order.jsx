@@ -1,6 +1,6 @@
 import { SiteImage } from "../media/Media";
 import React, { useState, useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Check, ArrowRight, ClipboardList, Bookmark, UploadCloud, Ruler, X } from "lucide-react";
 import Header from "../components/Header";
 import { useCurrency } from "../context/CurrencyContext";
@@ -132,14 +132,22 @@ function Upload({ title, files, change }) {
   );
 }
 export default function Order({ bridal = false }) {
-  const [q] = useSearchParams();
-  return <Flow key={q.toString()} bridal={bridal} q={q} />;
+  const [q, setQuery] = useSearchParams();
+  const { key } = useLocation();
+  const [feedback, report] = useState(null);
+  function finish(message) {
+    report(message);
+    // Replacing the entry also resets native file inputs and removes draft/piece links.
+    setQuery({}, { replace: true });
+    window.scrollTo(0, 0);
+  }
+  return <Flow key={key} bridal={bridal} q={q} feedback={feedback} report={report} finish={finish} />;
 }
-function Flow({ bridal, q }) {
+function Flow({ bridal, q, feedback, report, finish }) {
   const piece = q.get("piece"),
     key = designKey(bridal,piece);
   const [account]=useState(owner);
-  const signed=account!=="guest" && !JSON.parse(localStorage.getItem("user")||"null")?.isAdmin;
+  const resumed = React.useRef(null);
   const { currency } = useCurrency(),
     format = usePrice();
   const [step, go] = useState(0),
@@ -155,7 +163,6 @@ function Flow({ bridal, q }) {
     [issue, problem] = useState(""),
     [saved, remember] = useState(null),
     [notice, tell] = useState(""),
-    [feedback, report] = useState(null),
     [saving, setSaving] = useState(false),
     [guide, show] = useState(q.has("guide"));
 
@@ -166,7 +173,7 @@ function Flow({ bridal, q }) {
       .slice(0, 10);
   useEffect(() => {
     let active = true;
-    if(signed)api.get("/auth/profile").then(({data:u})=>{
+    api.get("/auth/profile").then(({data:u})=>{
       if(active)set(v=>({"Full name":u.username,"WhatsApp number":u.contactNumber,Email:u.email,Country:u.country,...v}));
     }).catch(()=>{});
     latest(key,q.get("draft"))
@@ -221,10 +228,11 @@ function Flow({ bridal, q }) {
     try {
       const data = { step, values, tones, images, samples };
       if(account!==owner())throw Error();
-      remember(await snapshot(key,data));
-      report({
+      await snapshot(key,data);
+      finish({
+        draftSaved: true,
         title: "Draft saved",
-        body: "Your details and any reference images are saved in this browser only. Return to this form on the same device and choose Resume saved draft.",
+        body: "Your details and any reference images are saved in this browser only. Open My enquiries on this device to resume your draft.",
       });
     } catch {
       report({
@@ -242,6 +250,7 @@ function Flow({ bridal, q }) {
     window.scrollTo(0, 0);
   }
   function resume(saved) {
+    resumed.current = saved.storageKey;
     set(saved.values);
     paint(saved.tones);
     pics(saved.images);
@@ -417,7 +426,7 @@ function Flow({ bridal, q }) {
   const [consent,setConsent]=useState(false);
   const attempt=React.useRef({});
   async function submitEnquiry(){
-    if(attempt.current.busy)return;
+    if(saving || attempt.current.busy)return;
     if(piece&&!pieceData)return tell("Please reselect the original piece before submitting.");
     if(account!==owner())return tell("Your account changed. Reload before submitting.");
     const details=Object.fromEntries([...lines,...shades.map(([k,v])=>[k+" shade",hex(v)])]);
@@ -440,14 +449,20 @@ function Flow({ bridal, q }) {
       const {data}=await api.post("/enquiries",body,files.length?
         {timeout:180000,headers:{"Content-Type":undefined}}:{timeout:20000});
       if(!data?.reference)throw Error();
-      if(!hasChat){
-        report({title:"Enquiry saved · "+data.reference,submitted:true,body:"The showroom has received your enquiry"+(files.length?" and photos.":".")});
-        return;
-      }
       const gallery=files.length?"\nShowroom gallery (staff sign-in required)\n"+location.origin+"/admin?tab=custom&reference="+encodeURIComponent(data.reference):"";
-      const link="https://wa.me/"+phone+"?text="+encodeURIComponent("Reference "+data.reference+"\n"+message+gallery);
-      report({title:"Enquiry saved · "+data.reference,submitted:true,body:"Tap Send in WhatsApp to share your message."+(files.length?" Your photos are already saved for the showroom.":""),link});
-      if(popup&&!popup.closed)popup.location.href=link;
+      const link=hasChat && "https://wa.me/"+phone+"?text="+encodeURIComponent("Reference "+data.reference+"\n"+message+gallery);
+      let bodyText = link ? "Tap Send in WhatsApp to share your message." : "The showroom has received your enquiry.";
+      if (files.length) bodyText += " Your photos are saved for the showroom.";
+      if (resumed.current) {
+        try {
+          await draft(resumed.current, "delete");
+        } catch {
+          bodyText += " The saved draft could not be removed from this device.";
+        }
+      }
+      finish({ title: "Enquiry saved · " + data.reference, reference: data.reference, body: bodyText, link });
+      // A closed or blocked popup cannot undo the confirmed enquiry.
+      try { if (link && popup && !popup.closed) popup.location.href = link; } catch { /* Reopen via the confirmation. */ }
     }catch(e){
       popup?.close();
       report({title:"Save not confirmed",error:true,body:e.response?.data?.message||"Please retry with the same details. WhatsApp has not opened."});
@@ -594,7 +609,7 @@ function Flow({ bridal, q }) {
                       "tel",
                       "Include country code",
                     )}
-                    {signed && <small>Use the phone number on your account, including the country code.</small>}
+                    <small>Use your account’s WhatsApp number with its country code.</small>
                     {field("Email", null, false, "email")}
                     {field("Country", null, true)}
                     {field("City", null, true)}
@@ -781,7 +796,7 @@ function Flow({ bridal, q }) {
                       We’ll save your {files.length} reference photo{files.length===1?"":"s"} with this enquiry for the showroom. {hasChat && "WhatsApp will include a staff-only gallery link."}
                     </p>
                   )}
-                  {!signed&&<p>Guest enquiries are sent to the boutique. For online tracking, start a new enquiry after signing in. Guest drafts stay in guest mode.</p>}
+
                   <p>{hasChat && "We save your enquiry before opening WhatsApp. Tap Send there to share your message. "}This does not place an order.</p>
                   <label style={{display:"flex",gap:10,alignItems:"center"}}>
                     <input type="checkbox" style={{width:18,height:18}} checked={consent} disabled={saving} onChange={e=>setConsent(e.target.checked)}/>
@@ -835,7 +850,8 @@ function Flow({ bridal, q }) {
             <section style={{ textAlign: "center", justifyItems: "center" }}>
               {feedback.error ? <X size={32} /> : <Check size={32} />}
               <h2>{feedback.title}</h2>
-              {feedback.submitted && signed && <Link className="at-link" to="/my-atelier">Track my enquiry <ArrowRight size={16}/></Link>}
+              {feedback.reference && <Link className="at-link" to={"/my-atelier?reference=" + encodeURIComponent(feedback.reference)}>Track my enquiry <ArrowRight size={16}/></Link>}
+              {feedback.draftSaved && <Link className="at-link" to="/my-atelier?view=drafts">View saved drafts <ArrowRight size={16}/></Link>}
               {feedback.link && <a className="at-link" target="_blank" rel="noreferrer" href={feedback.link}>Open WhatsApp again</a>}
               <p role={feedback.error ? "alert" : "status"}>{feedback.body}</p>
               <button
@@ -843,7 +859,7 @@ function Flow({ bridal, q }) {
                 className="at-btn"
                 onClick={() => report(null)}
               >
-                {review ? "Back to enquiry" : "Continue editing"}
+                {feedback.error ? "Continue editing" : "Done"}
               </button>
             </section>
           </Dialog>

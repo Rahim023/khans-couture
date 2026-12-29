@@ -1,3 +1,4 @@
+import { useMember } from "../access/Member";
 import Reviews, { Score, useRatings } from "../reviews/Reviews";
 import { useStockRefresh } from "../storefront/useStockRefresh";
 import React, { useEffect, useState } from "react";
@@ -19,6 +20,7 @@ import { useWishlist } from "./WishlistContext";
 import "../storefront/product.css";
 
 export default function ProductPage({ signature = false }) {
+  const { requireLogin } = useMember();
   const ratings=useRatings();
   const { id, slug } = useParams();
   const [product, setProduct] = useState(null);
@@ -190,17 +192,17 @@ export default function ProductPage({ signature = false }) {
 
           {colours.length > 0 && <div className="kc-product-option">
             <p>Colour {colour && <span>— {colour}</span>}</p>
-            <div className="kc-product-choices">{colours.map((option) => <button type="button" key={option} aria-pressed={colour === option} onClick={() => { setColour(option); if (tracked) setSize(""); setQuantity(1); }}>{option}</button>)}</div>
+            <div className="kc-product-choices" onClickCapture={requireLogin}>{colours.map((option) => <button type="button" key={option} aria-pressed={colour === option} onClick={() => { setColour(option); if (tracked) setSize(""); setQuantity(1); }}>{option}</button>)}</div>
           </div>}
           {sizes.length > 0 && <div className="kc-product-option">
             <div className="kc-product-option-heading"><p>Size {!sizeRequired && <span>(optional)</span>}</p><Link to="/custom-order?guide=1">Size guide</Link></div>
-            <div className="kc-product-choices">{sizes.map((option) => <button type="button" key={option} aria-pressed={size === option} disabled={tracked && !variants.some((item) => (item.colour || "") === colour && item.size === option && Number(item.stock) > 0)} onClick={() => { setSize(option); setQuantity(1); }}>{option}</button>)}</div>
+            <div className="kc-product-choices" onClickCapture={requireLogin}>{sizes.map((option) => <button type="button" key={option} aria-pressed={size === option} disabled={tracked && !variants.some((item) => (item.colour || "") === colour && item.size === option && Number(item.stock) > 0)} onClick={() => { setSize(option); setQuantity(1); }}>{option}</button>)}</div>
           </div>}
           <div className="kc-product-option">
             <p>Quantity</p>
-            <div className="kc-product-quantity"><button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))}><Minus size={16} /></button><span aria-live="polite">{quantity}</span><button type="button" aria-label="Increase quantity" disabled={!available || (sizeRequired && !size) || quantity >= stock} onClick={() => setQuantity((value) => Math.min(stock, value + 1))}><Plus size={16} /></button></div>
+            <div className="kc-product-quantity" onClickCapture={requireLogin}><button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))}><Minus size={16} /></button><span aria-live="polite">{quantity}</span><button type="button" aria-label="Increase quantity" disabled={!available || (sizeRequired && !size) || quantity >= stock} onClick={() => setQuantity((value) => Math.min(stock, value + 1))}><Plus size={16} /></button></div>
           </div>
-          <div className="kc-product-actions">
+          <div className="kc-product-actions" onClickCapture={requireLogin}>
             {available && <button type="button" className="at-btn" disabled={busy} onClick={add}><ShoppingBag size={18} /> Add to bag</button>}
             <WhatsAppOrderButton disabled={!!product.isDemo} message={available ? message : requestMessage} label={available ? "Enquire on WhatsApp" : "Request on WhatsApp"} onBeforeOpen={available ? confirmEnquiry : undefined} className="at-btn line" />
             <button type="button" className="kc-product-save" aria-pressed={saved} disabled={busy} onClick={toggleWishlist}><Heart size={18} fill={saved ? "currentColor" : "none"} /> {saved ? "Remove from wishlist" : "Save to wishlist"}</button>

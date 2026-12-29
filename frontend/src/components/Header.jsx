@@ -1,3 +1,4 @@
+import { useMember } from "../access/Member";
 import { SiteImage } from "../media/Media";
 import BackButton from "./BackButton";
 import {useShop} from "../business/shop";
@@ -50,7 +51,8 @@ export default function Header({ searchItems }) {
   const [panel, setPanel] = useState("");
   const { pathname } = useLocation();
   const ref = useRef(null);
-  const signed = !!localStorage.getItem("token");
+  const { token, requireLogin } = useMember();
+  const signed = !!token;
   let user = null;
   try {
     user = JSON.parse(localStorage.getItem("user") || "null");
@@ -169,7 +171,7 @@ export default function Header({ searchItems }) {
                   <Link className="kc-profile-link" to="/my-atelier"><ClipboardList size={18} aria-hidden="true"/>My enquiries</Link>
                   <Link className="kc-profile-link" to="/orders"><Package size={18} aria-hidden="true"/>My orders</Link>
                   {isAdmin && <Link className="kc-profile-link" to="/admin"><LayoutDashboard size={18} aria-hidden="true"/>Admin dashboard</Link>}
-                  <button className="kc-profile-link" onClick={() => setPanel("chat")}><MessageCircle size={18} aria-hidden="true"/>Chat with us</button>
+                  <button className="kc-profile-link" onClick={() => requireLogin() && setPanel("chat")}><MessageCircle size={18} aria-hidden="true"/>Chat with us</button>
                   {signed && (
                     <button className="kc-profile-link"
                       onClick={() => {
@@ -190,7 +192,7 @@ export default function Header({ searchItems }) {
           {panel === "search" && <SearchModal catalogueItems={searchItems} onClose={() => setPanel("")} />}
         </nav>
       </header>
-      {panel === "chat" && <SupportChat onClose={() => setPanel("")} />}
+      {signed && panel === "chat" && <SupportChat onClose={() => setPanel("")} />}
     </>
   );
 }

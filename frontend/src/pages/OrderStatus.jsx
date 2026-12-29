@@ -80,6 +80,27 @@ function Progress({ order: o }) {
   );
 }
 
+function PendingEnquiries() {
+  const [rows, setRows] = useState([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    api.get("/enquiries/mine", { signal: controller.signal })
+      .then(({ data }) => setRows(data.filter(row => !row.confirmed && row.stage !== "cancelled")))
+      .catch(() => { if (!controller.signal.aborted) setRows(null); });
+    return () => controller.abort();
+  }, []);
+  if (!rows) return <p role="alert">Couldn’t load enquiries. <Link to="/my-atelier">Open My enquiries</Link></p>;
+  if (!rows.length) return null;
+  return <section aria-label="Enquiries" className="cf-panel mb-6">
+    <h2>My enquiries</h2>
+    {rows.map(row => <Link key={row.reference} className="cf-link flex flex-wrap gap-2 py-2" to={"/my-atelier?reference=" + encodeURIComponent(row.reference)}>
+      <strong>{row.kind === "bridal" ? "Bridal" : "Custom"} · {row.reference}</strong>
+      <span>{row.garment} · {row.stage === "new_enquiry" ? "Pending request" : row.stage.replaceAll("_", " ")}</span>
+      <ArrowRight size={16}/>
+    </Link>)}
+  </section>;
+}
+
 export default function OrderStatus() {
   const { orderId } = useParams(),
     navigate = useNavigate();
@@ -151,6 +172,7 @@ export default function OrderStatus() {
           <p>Follow your pieces from the boutique to your door.</p>
         </section>
         <div className="at-gridwrap kc-customer-content cf-wrap">
+          {!orderId && signed && <PendingEnquiries />}
           {!signed ? (
             <Link className="at-btn" to="/login">
               Sign in to view orders
@@ -173,7 +195,7 @@ export default function OrderStatus() {
                 </>
               ) : (
                 <>
-                  <h2>No orders yet</h2>
+                  <h2>No confirmed orders yet</h2>
                   <p>Confirmed orders will appear here.</p>
                   <Link className="at-btn" to="/products">
                     Explore collection

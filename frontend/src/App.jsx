@@ -1,3 +1,4 @@
+import Member from "./access/Member";
 import { MediaProvider } from "./media/Media";
 import {watchShop} from "./business/shop";
 import React, { useEffect } from "react";
@@ -8,7 +9,6 @@ import ShoppingNotice from "./components/ShoppingNotice";
 import { CartProvider } from "./pages/CartContext";
 import { WishlistProvider } from "./pages/WishlistContext";
 import { CurrencyProvider } from "./context/CurrencyContext";
-
 
 // 🔹 Styles
 import "slick-carousel/slick/slick.css";
@@ -86,6 +86,23 @@ export default function App() {
           <ScrollToTop />
           <ShoppingNotice />
           <PageRecovery><React.Suspense fallback={<p role="status" className="p-6">Loading…</p>}><Routes>
+            <Route element={<Member />}>
+              <Route path="/bridal-enquiry" element={<Order key="bridal" bridal />} />
+              <Route path="/custom-order" element={<Order key="custom" />} />
+              <Route path="/cart" element={<Cart />} />
+              <Route path="/checkout" element={<Checkout />} />
+              <Route path="/orders" element={<OrderStatus />} />
+              <Route path="/reviews" element={<ReviewPage />} />
+              <Route path="/my-atelier" element={<Journal />} />
+              <Route path="/account" element={<Account />} />
+              <Route path="/order-status/:orderId" element={<OrderStatus />} />
+              <Route path="/order-status" element={<OrderStatus />} />
+              <Route path="/wishlist" element={<Wishlist />} />
+              <Route path="/admin/custom-orders" element={<AdminCustomOrders />} />
+              <Route path="/admin/orders" element={<AdminOrders />} />
+              <Route path="/admin" element={<AdminDashboard />} />
+            </Route>
+
             {/* 🔹 Home */}
             <Route path="/invoice" element={<SharedInvoice />} />
             <Route path="/" element={<Home />} />
@@ -97,35 +114,14 @@ export default function App() {
             <Route path="/bridals" element={<Shop collection="bridals" />} />
             <Route path="/luxury-pret" element={<Shop collection="luxury-pret" />} />
             <Route path="/unstitched" element={<Shop collection="unstitched" />} />
-            <Route path="/bridal-enquiry" element={<Order key="bridal" bridal />} />
-            <Route path="/custom-order" element={<Order key="custom" />} />
-            
 
             {/* 🔹 Women Subcategories */}
            
             <Route path="/product/:id" element={<ProductPage />} />
 
-
-            {/* 🔹 Cart + Checkout */}
-            <Route path="/cart" element={<Cart />} />
-            <Route path="/checkout" element={<Checkout />} />
-
             {/* ⭐ NEW PAYMENT ROUTES ⭐ */}
             <Route path="/payment/:orderId" element={<Navigate to="/cart" replace />} />
             <Route path="/payment-success/:orderId" element={<Navigate to="/cart" replace />} />
-
-            {/* ⭐ ORDERS PAGE — FIXED ⭐ */}
-            <Route path="/orders" element={<OrderStatus />} />
-            <Route path="/reviews" element={<ReviewPage />} />
-            <Route path="/my-atelier" element={<Journal />} />
-            <Route path="/account" element={<Account />} />
-
-            {/* 🔹 Detailed order tracking */}
-            <Route path="/order-status/:orderId" element={<OrderStatus />} />
-            <Route path="/order-status" element={<OrderStatus />} />
-
-            {/* 🔹 Wishlist */}
-            <Route path="/wishlist" element={<Wishlist />} />
 
             {/* 🔹 Static informational pages */}
             <Route path="/returns" element={<ReturnPolicy />} />
@@ -135,15 +131,9 @@ export default function App() {
             <Route path="/terms" element={<Terms />} />
             <Route path="/our-story" element={<OurStory />} />
 
-            {/* Admin */}
-            <Route path="/admin/custom-orders" element={<AdminCustomOrders />} />
-            <Route path="/admin/orders" element={<AdminOrders />} />
-            <Route path="/admin" element={<AdminDashboard />} />
-
             {/* 🔹 Authentication */}
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
-
 
             {/* 🔹 Signature Series */}
             <Route path="/products" element={<Shop />} />

@@ -318,7 +318,7 @@ export default function Journal() {
   const [params] = useSearchParams(),
     view = params.get("view") || "enquiries";
   const [deleting, ask] = useState(null),
-    [selected, inspect] = useState(null),
+    [selected, inspect] = useState(() => params.get("reference")),
     [busy, lock] = useState(false);
   const [expanded, expand] = useState(view === "drafts");
   const [items, set] = useState([]),

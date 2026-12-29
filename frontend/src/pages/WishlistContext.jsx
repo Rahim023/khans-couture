@@ -61,13 +61,7 @@ export const WishlistProvider = ({ children }) => {
     const load = async () => {
       const token = localStorage.getItem("token");
       if (!token) {
-        // Load guest wishlist from localStorage
-        try {
-          const guest = getGuestWishlist();
-          setWishlist((guest || []).map(normalize));
-        } catch (e) {
-          setWishlist([]);
-        }
+        setWishlist([]);
         setLoading(false);
         return;
       }
@@ -98,9 +92,6 @@ export const WishlistProvider = ({ children }) => {
     } catch (e) {
       return [];
     }
-  };
-  const saveGuestWishlist = (items) => {
-    localStorage.setItem(GUEST_KEY, JSON.stringify(items || []));
   };
   const clearGuestWishlist = () => localStorage.removeItem(GUEST_KEY);
 
@@ -140,21 +131,7 @@ export const WishlistProvider = ({ children }) => {
       return false;
     }
 
-    // If not authenticated, save to guest wishlist
-    if (!token) {
-      try {
-        const guest = getGuestWishlist();
-        if (!guest.some((item) => resolveId(item) === String(productId))) {
-          guest.push({ ...product, productId: String(productId) });
-        }
-        saveGuestWishlist(guest);
-        setWishlist((guest || []).map(normalize));
-        return true;
-      } catch (e) {
-        console.error("Guest wishlist save failed:", e);
-        return false;
-      }
-    }
+    if (!token) return false;
 
     try {
       const res = await axiosInstance.post("/wishlist/add", {
@@ -171,18 +148,7 @@ export const WishlistProvider = ({ children }) => {
   // 🔹 Remove product
   const removeFromWishlist = async (id) => {
     const token = localStorage.getItem("token");
-    if (!token) {
-      // Remove from guest wishlist
-      try {
-        const guest = getGuestWishlist().filter((g) => (g.productId || g.id || g._id) !== String(id));
-        saveGuestWishlist(guest);
-        setWishlist((guest || []).map(normalize));
-        return true;
-      } catch (e) {
-        console.error("Guest wishlist remove failed:", e);
-        return false;
-      }
-    }
+    if (!token) return false;
 
     try {
       const res = await axiosInstance.delete(`/wishlist/${String(id)}`);

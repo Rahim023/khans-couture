@@ -40,7 +40,7 @@ publicEnquiries.post(
     limit: 25,
     message: { message: "Please wait a few minutes before trying again." },
   }),
-  (req,res,next)=>req.headers.authorization?protect(req,res,next):next(),
+  protect,
   parseReferences,
   route(async(pool,req)=>{
     if(req.body?.photoCount&&!req.references)throw new SaleError("Please attach your reference photos again.");
@@ -48,8 +48,10 @@ publicEnquiries.post(
     let saved=false;
     try{
       return await tx(pool,async db=>{
-        const result=await capture(db,req.body,null,
-          req.user && isCustomer(req.user) ? String(req.user._id) : null,batch);
+        const id = String(req.user._id);
+        const customer = isCustomer(req.user);
+        const result = await capture(db, req.body, null,
+          customer ? id : null, batch, customer ? null : id);
         // A lost COMMIT response must never delete photos from a saved enquiry.
         saved=true;
         return result;

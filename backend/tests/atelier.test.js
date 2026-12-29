@@ -314,20 +314,30 @@ test(
       });
       const api=request(app),staff="Bearer "+token,client="Bearer "+jwt.sign({id:web.insertedId},process.env.JWT_SECRET);
       const file=await readFile(new URL("../assets/kc-monogram.png",import.meta.url));
-      const send=(payload,auth="")=>api.post("/enquiries").set("Authorization",auth)
+      const send=(payload,auth=staff)=>api.post("/enquiries").set("Authorization",auth)
         .field("payload",JSON.stringify({...payload,photoCount:2})).attach("design",file,"design.png").attach("colour",file,"sample.png");
       const bridal={...b,key:randomUUID()};
+      await send(bridal,"").expect(401);
+      await api.post("/enquiries").send(bridal).expect(401);
+      assert.equal(uploads,0);
       const {body:{reference}}=await send(bridal).expect(200);
       assert.equal((await send(bridal)).body.reference,reference);
       assert.equal(uploads,2);
       const path="/enquiries/"+reference+"/photos/0";
       await api.get(path).expect(401);
+      await api.get(path).set("Authorization",staff).expect(200);
+      const own = (await api.get("/enquiries/mine").set("Authorization",staff).expect(200)).body;
+      assert.ok(own.some(e=>e.reference===reference));
+      assert.equal((await database().query('SELECT "customerId" FROM "Enquiry" WHERE reference=$1',[reference])).rows[0].customerId,null);
       await api.get(path).set("Authorization",client).expect(404);
       await api.get("/admin"+path).set("Authorization",client).expect(403);
       await api.get("/admin"+path+"?thumb=1").set("Authorization",staff).expect(200);
       const {body:job}=await send({...webLead,key:randomUUID()},client).expect(200);
       await api.get("/enquiries/"+job.reference+"/photos/1").set("Authorization",client).expect(200);
-      const mine=(await api.get("/enquiries/mine").set("Authorization",client)).body.find(e=>e.reference===job.reference);
+      const customerList=(await api.get("/enquiries/mine").set("Authorization",client)).body;
+      assert.ok(!customerList.some(e=>e.reference===reference));
+      assert.ok(!(await api.get("/enquiries/mine").set("Authorization",staff)).body.some(e=>e.reference===job.reference));
+      const mine=customerList.find(e=>e.reference===job.reference);
       assert.deepEqual(mine.photos.map(p=>p.group),["design","colour"]);
       assert.ok(!mine.photos[0].id);
       fail=true;

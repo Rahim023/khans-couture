@@ -1,3 +1,4 @@
+import { useMember } from "../access/Member";
 import React, { useState } from "react";
 import { MessageCircle, Copy } from "lucide-react";
 import PopupModal from "./PopupModal";
@@ -15,13 +16,14 @@ export default function WhatsAppOrderButton({
   disabled = false,
   className = "",
 }) {
+  const { requireLogin } = useMember();
   const [showConfigError, setShowConfigError] = useState(false);
   const [copyFallback, setCopyFallback] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const [checking, setChecking] = useState(false);
   const handleClick = async () => {
-    if (disabled || checking) return;
+    if (disabled || checking || !requireLogin()) return;
     if (!validateWhatsAppNumber(getWhatsAppNumber())) {
       setShowConfigError(true);
       return;

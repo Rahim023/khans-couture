@@ -1,3 +1,4 @@
+import { useMember } from "../access/Member";
 import {FaInstagram,FaWhatsapp,FaFacebookF} from "react-icons/fa";
 import {useShop} from "../business/shop";
 import React, { useState } from "react";
@@ -8,6 +9,7 @@ import { collections } from "../storefront/brand";
 import { validateWhatsAppNumber } from "../utils/whatsapp";
 
 function Newsletter() {
+  const { token, state } = useMember();
   const shop=useShop();
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,7 +33,7 @@ function Newsletter() {
     <form onSubmit={submit}>
       <Link to="/">{shop.name.toUpperCase()}</Link>
       <p>New collections and notes from our atelier.</p>
-      <div>
+      {!token ? <Link to="/login" state={state}>Sign in to subscribe</Link> : <div>
         <input
           placeholder="Email address"
           aria-label="Email address"
@@ -42,13 +44,13 @@ function Newsletter() {
         <button disabled={busy} aria-label="Subscribe to newsletter">
           <ArrowRight />
         </button>
-      </div>
+      </div>}
       <p role="status">{status}</p>
     </form>
   );
 }
 export default function Footer() {
-
+  const { token } = useMember();
   const shop=useShop();
   return (
     <footer className="kc-bottom">
@@ -83,8 +85,8 @@ export default function Footer() {
           <Link to="/contact">{shop.address}</Link>
           {shop.mapsUrl && <a className="kc-location" href={shop.mapsUrl} target="_blank" rel="noopener noreferrer"><MapPin size={16}/>Visit our store<ArrowUpRight size={15}/></a>}
           {shop.hours&&<p>{shop.hours}</p>}
-          {shop.phone&&<a href={"tel:"+shop.phone.replace(/[^+0-9]/g,"")}>{shop.phone}</a>}
-          {shop.email&&<a href={"mailto:"+shop.email}>{shop.email}</a>}
+          {token && shop.phone&&<a href={"tel:"+shop.phone.replace(/[^+0-9]/g,"")}>{shop.phone}</a>}
+          {token && shop.email&&<a href={"mailto:"+shop.email}>{shop.email}</a>}
         </div>
       </div>
       <div>
@@ -99,10 +101,11 @@ export default function Footer() {
 }
 
 export function SocialLinks() {
+  const { token } = useMember();
   const shop = useShop();
   const links = [
     ["Instagram", shop.instagram, FaInstagram],
-    ["WhatsApp", validateWhatsAppNumber(shop.whatsapp) && "https://wa.me/" + shop.whatsapp.replace(/\D/g, ""), FaWhatsapp],
+    ["WhatsApp", token && validateWhatsAppNumber(shop.whatsapp) && "https://wa.me/" + shop.whatsapp.replace(/\D/g, ""), FaWhatsapp],
     ["Facebook", shop.facebook, FaFacebookF],
   ].filter(([, url]) => url);
   if (!links.length) return null;

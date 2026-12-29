@@ -1,3 +1,4 @@
+import { useMember } from "../access/Member";
 import { SiteImage } from "../media/Media";
 import { notifyShopping } from "../components/ShoppingNotice";
 import { Score, useRatings } from "../reviews/Reviews";
@@ -104,7 +105,9 @@ function HeartButton({ p }) {
   );
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(false);
+  const { requireLogin } = useMember();
   async function toggle() {
+    if (!requireLogin()) return;
     setBusy(true);
     try {
       const ok = saved
@@ -201,6 +204,7 @@ function Gallery({ p, big = false, open }) {
   );
 }
 function Quick({ p, close, cloth }) {
+  const { requireLogin } = useMember();
   const format = usePrice(),
     { addToCart } = useCart();
   const [guide, setGuide] = useState(false),
@@ -233,6 +237,7 @@ function Quick({ p, close, cloth }) {
     "&colour=" +
     encodeURIComponent(colour);
   async function buy() {
+    if (!requireLogin()) return;
     if (sizes.length && !size) return notifyShopping("cart",false,null,"Choose a size first.");
     if (tracked && !(variant?.stock > 0))
       return notifyShopping("cart",false,null,"This combination is unavailable.");
@@ -279,6 +284,7 @@ function Quick({ p, close, cloth }) {
             <select
               value={colour}
               onChange={(e) => {
+                if (!requireLogin()) return;
                 setColour(e.target.value);
                 setSize("");
               }}
@@ -309,7 +315,7 @@ function Quick({ p, close, cloth }) {
                   }
                   aria-pressed={size === v}
                   onClick={() => {
-                    setSize(v);
+                    if (requireLogin()) setSize(v);
                   }}
                 >
                   {v}

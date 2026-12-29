@@ -40,7 +40,7 @@ export default function Checkout() {
 
   const attempt=React.useRef(null);
   const [saved,setSaved]=useState(null);
-  const signed=!!localStorage.getItem("token");
+
   async function review() {
     if (!cart.length) { setError("Your bag is empty. Add a piece before contacting us."); return false; }
     if (cart.some((item) => !Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1)) {
@@ -53,7 +53,7 @@ export default function Checkout() {
     }
     try {
       await checkBag(cart);
-      if(!signed) return true;
+      if(!localStorage.getItem("token")) return false;
       const items=cart.map(i=>({productId:String(i.productId||i.id||i._id||""),size:i.size||"",colour:i.colour||i.color||"",price:Number(i.price),quantity:Number(i.quantity)}));
       const fingerprint=JSON.stringify({items,note,address});
       if(attempt.current?.fingerprint!==fingerprint)attempt.current={fingerprint,key:crypto.randomUUID()};
@@ -120,7 +120,7 @@ export default function Checkout() {
                 {hasDemo(cart) && <p role="status">Remove demo pieces before ordering.</p>}
                 {issue?<p role="alert">{issue} <button className="cf-link" onClick={refresh}>Retry</button></p>:!hasDemo(cart)&&!ready&&<p role="status">Checking prices and stock…</p>}
                 {soldOut&&<RequestPiece product={soldOut.product} colour={soldOut.item.colour||soldOut.item.color} size={soldOut.item.size} quantity={soldOut.item.quantity}/>}
-                {signed ? <p>Continuing saves a pending request to your account before WhatsApp opens.</p> : <p><Link to="/login" className="cf-link">Sign in</Link> to track your request. Guest messages are sent through WhatsApp only.</p>}
+                <p>Continuing saves a pending request to your account before WhatsApp opens.</p>
                 <WhatsAppOrderButton message={message} label="Continue on WhatsApp" onBeforeOpen={review} disabled={hasDemo(cart)||!ready} className="at-btn" />
               </aside>
             </div>
