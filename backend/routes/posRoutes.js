@@ -1,3 +1,5 @@
+import {issueLink} from "../services/invoiceDelivery.js";
+import {rateLimit} from "express-rate-limit";
 import {buyerCode,salesRegister} from "../services/salesRegister.js";
 import {addCustomer} from "../services/studioCustomers.js";
 import { invoiceAction } from "../services/invoiceActions.js";
@@ -100,4 +102,7 @@ pos.get(
     res.json(rows[0].snapshot);
   }),
 );
+pos.post("/sales/:id/link", rateLimit({windowMs:60000,limit:30}), handle(async (req,res,db)=>{
+  res.json(await issueLink(db,req.params.id,req.body?.phone,lookup));
+}));
 export default pos;

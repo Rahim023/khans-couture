@@ -95,7 +95,7 @@ export function validKey(key) {
   );
   return key;
 }
-export async function capture(db, body, staff, accountId = null) {
+export async function capture(db, body, staff, accountId = null, batch = null) {
   const key = validKey(body?.key),
     kind = body.kind,
     d = fields(body.details);
@@ -128,6 +128,7 @@ export async function capture(db, body, staff, accountId = null) {
         d,
         consent,
         staff ? body.customerKey : accountId,
+        ...(batch ? [batch.digest] : []),
       ]),
     )
     .digest("hex");
@@ -156,6 +157,7 @@ export async function capture(db, body, staff, accountId = null) {
     );
   const ref = await nextOrderId();
   const work = {
+    ...(batch ? { photos: await batch.upload() } : {}),
     stage: "new_enquiry",
     contacted: false,
     history: [
@@ -383,6 +385,7 @@ export async function customerEnquiries(db,userId) {
  if(stage && stage!==history.at(-1)?.stage)history.push({stage,at});
  }
  return {...row,confirmed,stage:w.stage,history,
+ photos:(w.photos||[]).map(({group,at})=>({group,at})),
  quote:confirmed||w.stage==="quotation_sent"?w.quote:null,
  promised:confirmed?w.promised:null,fitting:confirmed?w.fitting:null,
  payments:confirmed?payments:[]};

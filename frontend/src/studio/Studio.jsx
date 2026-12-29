@@ -1,3 +1,4 @@
+import ReferenceGallery from "../atelier/ReferenceGallery";
 import {DirectoryRow,RecordActions} from "./DirectoryRow";
 import CustomerCard, { masked, phoneId } from "./CustomerCard";
 import React, { useState, useEffect, useRef } from "react";
@@ -280,6 +281,7 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
                 {r.customerCode || "Unlinked contact"} · {label(r.source)} ·{" "}
                 {date(r.createdAt)}
               </p>
+              <ReferenceGallery admin reference={r.reference} photos={w.photos}/>
               <dl>
                 {Object.entries(r.details).map(([k, value]) => (
                   <div key={k}>
@@ -450,7 +452,8 @@ export default function Studio({ page, request, initial, go }) {
     [filter, choose] = useState("All"),
     [term, search] = useState(initial?.search || initial?.number || ""),
     [offset, move] = useState(0);
-  const pending = useRef(initial);
+  const reference=new URLSearchParams(window.location.search).get("reference");
+  const pending = useRef(initial || (reference?{reference}:null));
   async function load() {
     wait(true);
     fail("");
@@ -467,8 +470,8 @@ export default function Studio({ page, request, initial, go }) {
         const target=pending.current;
         pending.current=null;
         if(target.create)edit({walk:customers});
-        else if(!customers && target.id){
-          const job=j.find(r=>r.id===target.id);
+        else if(!customers && (target.id||target.reference)){
+          const job=j.find(r=>target.id ? r.id===target.id : r.reference===target.reference);
           if(job)edit({job});
         }else if(customers && target.number){
           const person=p.find(r=>r.customerId===target.number);
@@ -708,6 +711,7 @@ export default function Studio({ page, request, initial, go }) {
                     <mark className={r.kind}>{label(r.kind)}</mark>
                     <small>
                       {r.details.Garment} · {r.source}
+                    {!!r.work.photos?.length && <small>{r.work.photos.length} reference photo{r.work.photos.length===1?"":"s"}</small>}
                     </small>
                   </td>
                   <td data-label={headers[1]}>

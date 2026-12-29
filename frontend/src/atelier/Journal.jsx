@@ -1,3 +1,4 @@
+import ReferenceGallery from "./ReferenceGallery";
 import { SiteImage } from "../media/Media";
 import React, { useState, useEffect, useRef } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
@@ -216,6 +217,7 @@ function Details({ row: r, close }) {
           )}
         </dl>
       )}
+      <ReferenceGallery reference={r.reference} photos={r.photos}/>
       <h3>Status history</h3>
       <ol>
         {r.history.map(({ at, stage }, i) => (

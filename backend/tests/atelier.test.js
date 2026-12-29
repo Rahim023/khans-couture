@@ -1,3 +1,7 @@
+import pos from "../routes/posRoutes.js";
+import {openInvoice} from "../services/invoiceDelivery.js";
+import request from "supertest";
+import cloudinary from "cloudinary";
 import {adminBusiness,publicBusiness} from "../services/businessSettings.js";
 import {businessReport} from "../services/businessReport.js";
 import jwt from "jsonwebtoken";
@@ -43,6 +47,8 @@ test(
     app.put("/admin/business-settings",protect,requireAdmin,adminBusiness);
     app.get("/admin/business-settings",protect,requireAdmin,adminBusiness);
     app.get("/admin/business-report",protect,requireAdmin,businessReport);
+    app.post("/invoice-download",openInvoice);
+    app.use("/admin/pos",protect,requireAdmin,pos);
     app.use("/admin", protect, requireAdmin, atelierAdmin);
     const server = app.listen(0, "127.0.0.1");
     t.after(async () => {
@@ -266,5 +272,70 @@ test(
     const inv = (await call(base + "/profile")).sales[0];
     assert.equal(Number(inv.due), 12000);
     assert.ok(!inv.privateField);
+    await t.test("Registered invoice links require staff, check the current recipient and expire", async()=>{
+      const snapshot={id:sid,number:"INV-11",date:new Date().toISOString(),
+        buyer:{type:"Registered",customerId:c.customerId,phone,name},
+        lines:[],payments:{Cash:8000},gross:20000,discount:0,billDiscount:0,total:20000,paid:8000,due:12000};
+      const saveSnapshot=doc=>database().query('UPDATE "Invoice" SET snapshot=$1 WHERE "saleId"=$2',[doc,sid]);
+      await saveSnapshot(snapshot);
+      const route="/admin/pos/sales/"+sid+"/link";
+      const api=request(app),staff="Bearer "+token;
+      const make=()=>api.post(route).set("Authorization",staff).send({phone:"91"+phone});
+      await api.post(route).send({phone:"91"+phone}).expect(401);
+      await api.post(route).set("Authorization",staff).send({phone:"919999999999"}).expect(409);
+      const {body}=await make().expect(200);
+      const download=()=>api.post("/invoice-download").send({token:body.token});
+      const pdf=await download().expect(200).expect("Content-Type",/application\/pdf/);
+      assert.equal(pdf.body.subarray(0,4).toString(),"%PDF");
+      await api.post("/invoice-download").send({token:"x".repeat(43)}).expect(404);
+      await saveSnapshot({...snapshot,cancelled:true});
+      await download().expect(404);
+      await make().expect(409);
+      await saveSnapshot({...snapshot,buyer:{...snapshot.buyer,customerId:"KC-WLK"}});
+      await make().expect(409);
+      await saveSnapshot(snapshot);
+      await mongoose.model("InvoiceLink").updateMany({saleId:sid},{expiresAt:new Date(0)});
+      await download().expect(404);
+    });
+    await t.test("Private bridal and custom references, retry safety and failed upload rollback",async()=>{
+      Object.assign(process.env,{CLOUDINARY_CLOUD_NAME:"fake",CLOUDINARY_API_KEY:"fake",CLOUDINARY_API_SECRET:"fake"});
+      const photos=cloudinary.v2.uploader;
+      let uploads=0,fail=false,removed=0;
+      t.mock.method(photos,"upload",async(path,opts)=>{
+        uploads++;
+        assert.equal(opts.type,"authenticated");
+        if(fail&&uploads%2===0)throw Error();
+        return {public_id:opts.public_id,type:opts.type};
+      });
+      t.mock.method(photos,"destroy",async()=>removed++);
+      t.mock.method(globalThis,"fetch",async url=>{
+        assert.match(url,/image\/authenticated\/s--/);
+        return new Response("photo",{headers:{"Content-Type":"image/jpeg"}});
+      });
+      const api=request(app),staff="Bearer "+token,client="Bearer "+jwt.sign({id:web.insertedId},process.env.JWT_SECRET);
+      const file=await readFile(new URL("../assets/kc-monogram.png",import.meta.url));
+      const send=(payload,auth="")=>api.post("/enquiries").set("Authorization",auth)
+        .field("payload",JSON.stringify({...payload,photoCount:2})).attach("design",file,"design.png").attach("colour",file,"sample.png");
+      const bridal={...b,key:randomUUID()};
+      const {body:{reference}}=await send(bridal).expect(200);
+      assert.equal((await send(bridal)).body.reference,reference);
+      assert.equal(uploads,2);
+      const path="/enquiries/"+reference+"/photos/0";
+      await api.get(path).expect(401);
+      await api.get(path).set("Authorization",client).expect(404);
+      await api.get("/admin"+path).set("Authorization",client).expect(403);
+      await api.get("/admin"+path+"?thumb=1").set("Authorization",staff).expect(200);
+      const {body:job}=await send({...webLead,key:randomUUID()},client).expect(200);
+      await api.get("/enquiries/"+job.reference+"/photos/1").set("Authorization",client).expect(200);
+      const mine=(await api.get("/enquiries/mine").set("Authorization",client)).body.find(e=>e.reference===job.reference);
+      assert.deepEqual(mine.photos.map(p=>p.group),["design","colour"]);
+      assert.ok(!mine.photos[0].id);
+      fail=true;
+      const key=randomUUID();
+      await send({...b,key}).expect(409);
+      assert.equal(removed,1);
+      assert.equal((await database().query('SELECT * FROM "Enquiry" WHERE "requestKey"=$1',[key])).rowCount,0);
+    });
+
   },
 );

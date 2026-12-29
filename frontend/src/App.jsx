@@ -15,6 +15,7 @@ import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
 
 // 🔹 Pages
+const SharedInvoice = React.lazy(() => import("./pos/SharedInvoice"));
 const ProductPage = React.lazy(() => import("./pages/ProductPage"));
 const SignatureProductPage = React.lazy(() => import("./pages/SignatureProductPage"));
 import Recovery from "./components/Recovery";
@@ -86,6 +87,7 @@ export default function App() {
           <ShoppingNotice />
           <PageRecovery><React.Suspense fallback={<p role="status" className="p-6">Loading…</p>}><Routes>
             {/* 🔹 Home */}
+            <Route path="/invoice" element={<SharedInvoice />} />
             <Route path="/" element={<Home />} />
 
             {/* 🔹 Kurtis */}

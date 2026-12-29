@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { performanceFor, hoursFor } from "./channels.mjs";
-import { invoiceChat } from "../pos/whatsappInvoice.mjs";
+import { invoiceChat, whatsappUrl } from "../pos/whatsappInvoice.mjs";
 test("POS and website revenue, profit, collections and current balances", () => {
   const day = "2026-12-27",
     time = "12:14:56";
@@ -41,7 +41,7 @@ test("POS and website revenue, profit, collections and current balances", () => 
   assert.equal(performanceFor(d, "Showroom").profit, 200);
 });
 test("Walk-in and cancelled invoices never get WhatsApp links", () => {
-  const buyer = { customerId: "KC-101", name: "Guest", phone: "9876543210" };
+  const buyer = { type:"Registered", customerId: "KC-101", name: "Guest", phone: "9876543210" };
   const data = {
     buyer,
     number: "KC-01",
@@ -52,7 +52,11 @@ test("Walk-in and cancelled invoices never get WhatsApp links", () => {
   };
   const chat = invoiceChat(data, String, String);
   assert.equal(chat.phone, "919876543210");
-  assert.match(decodeURIComponent(chat.url), /Silk/);
+  const token="a".repeat(43);
+  const url=new URL(whatsappUrl({...chat,number:data.number,token},"https://khanscouture.com"));
+  assert.equal(url.pathname,"/919876543210");
+  assert.ok(url.searchParams.get("text").includes("https://khanscouture.com/invoice#"+token));
+  assert.doesNotMatch(url.searchParams.get("text"),/Silk|Guest/);
   assert.equal(invoiceChat({ ...data, cancelled: true }, String, String), null);
   assert.equal(
     invoiceChat(

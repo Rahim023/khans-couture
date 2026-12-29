@@ -4,6 +4,7 @@ dotenv.config();
 
 import { mode, database } from "./services/inventory.js";
 import { recoverStockChanges } from "./services/websiteStock.js";
+import { openInvoice } from "./services/invoiceDelivery.js";
 import {publicEnquiries} from "./routes/atelierRoutes.js";
 import {bestsellers} from "./services/bestsellers.js";
 import express from "express";
@@ -77,6 +78,7 @@ app.get("/api/customer-count", publicCount);
 app.use("/api/website-media", websiteMedia);
 app.use("/api/assets", assetsRoutes);
 app.use("/api/custom-orders", customOrderRoutes);
+app.post("/api/invoice-download", rateLimit({windowMs:60000,limit:40}), openInvoice);
 app.use("/api/enquiries",publicEnquiries);
 app.use("/api/admin", adminRoutes);
 app.use("/api/newsletter", newsletterRoutes);

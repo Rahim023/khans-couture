@@ -1,3 +1,4 @@
+import {parseReferences,referenceBatch,readReference} from "../services/enquiryPhotos.js";
 import {
   leads,
   linkLead,
@@ -40,9 +41,27 @@ publicEnquiries.post(
     message: { message: "Please wait a few minutes before trying again." },
   }),
   (req,res,next)=>req.headers.authorization?protect(req,res,next):next(),
-  route((pool, req) => tx(pool, (db) => capture(db, req.body, null,
-    req.user && isCustomer(req.user) ? String(req.user._id) : null))),
+  parseReferences,
+  route(async(pool,req)=>{
+    if(req.body?.photoCount&&!req.references)throw new SaleError("Please attach your reference photos again.");
+    const batch=req.references ? await referenceBatch(req.references) : null;
+    let saved=false;
+    try{
+      return await tx(pool,async db=>{
+        const result=await capture(db,req.body,null,
+          req.user && isCustomer(req.user) ? String(req.user._id) : null,batch);
+        // A lost COMMIT response must never delete photos from a saved enquiry.
+        saved=true;
+        return result;
+      });
+    }catch(error){
+      if(batch&&!saved)await batch.discard();
+      throw error;
+    }
+  }),
 );
+publicEnquiries.get("/:reference/photos/:index",protect,(req,res)=>readReference(req,res));
+atelierAdmin.get("/enquiries/:reference/photos/:index",(req,res)=>readReference(req,res,true));
 atelierAdmin.get(
   "/customers",
   route((pool) => directory(pool)),

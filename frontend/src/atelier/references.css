@@ -1,0 +1,87 @@
+.kc-refs {
+  margin: 20px 0;
+  color: #511829;
+}
+.kc-refs h3 {
+  font:
+    24px Georgia,
+    serif;
+  margin-bottom: 14px;
+}
+.kc-ref-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 12px;
+}
+.kc-refs .kc-ref-grid button,
+.kc-refs .kc-ref-tools :is(button, a),
+.kc-refs .kc-ref-title button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  background: #fcf8f1;
+  color: #511829;
+  border: 1px solid #dfd2be;
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.kc-refs .kc-ref-grid button {
+  flex-direction: column;
+  padding: 5px 5px 9px;
+  overflow: hidden;
+}
+.kc-refs .kc-ref-grid img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.kc-refs dialog[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(96vw, 1120px);
+  height: 92dvh;
+  max-height: 96dvh;
+  max-width: 96vw;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: none;
+  border-radius: 14px;
+  background: #fffdf9;
+  color: #511829;
+}
+.kc-refs dialog::backdrop {
+  background: #210914bf;
+}
+.kc-ref-title,
+.kc-ref-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.kc-ref-tools {
+  justify-content: center;
+}
+.kc-ref-image {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+.kc-ref-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.kc-ref-image img.enlarged {
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+}

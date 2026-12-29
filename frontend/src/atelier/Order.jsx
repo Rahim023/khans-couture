@@ -401,14 +401,15 @@ function Flow({ bridal, q }) {
   );
   const shades = Object.entries(tones).filter(([, v]) => v);
   const phone = getWhatsAppNumber(),
-    files = [...images, ...samples];
+    files = [...images, ...samples],
+    hasChat = validateWhatsAppNumber(phone);
   const message = [
     "Khan’s Couture · " +
       (bridal ? "Bridal consultation" : "Custom order enquiry"),
     ...lines.map(([k, v]) => k + " — " + v),
     ...shades.map(([k, v]) => k + " shade — " + hex(v)),
     files.length
-      ? "Reference images to attach separately — " + files.length
+      ? "Reference photos saved with enquiry — " + files.length
       : "",
   ]
     .filter(Boolean)
@@ -419,19 +420,33 @@ function Flow({ bridal, q }) {
     if(attempt.current.busy)return;
     if(piece&&!pieceData)return tell("Please reselect the original piece before submitting.");
     if(account!==owner())return tell("Your account changed. Reload before submitting.");
-    const details=Object.fromEntries([...lines,...shades.map(([k,v])=>[k+" shade",hex(v)]),["Reference files to request",String(files.length)]]);
+    const details=Object.fromEntries([...lines,...shades.map(([k,v])=>[k+" shade",hex(v)])]);
     const payload={kind:bridal?"bridal":"regular",consent,details};
-    const fingerprint=JSON.stringify(payload);
-    if(attempt.current.fingerprint!==fingerprint)attempt.current={fingerprint,key:crypto.randomUUID()};
+    const fingerprint=JSON.stringify([payload,images.length,files.map(f=>[f.name,f.size,f.lastModified])]);
+    if(attempt.current.fingerprint!==fingerprint || files.some((file,i)=>attempt.current.files?.[i]!==file))attempt.current={fingerprint,files,key:crypto.randomUUID()};
     attempt.current.busy=true;
     setSaving(true);
-    const popup=window.open("about:blank","_blank");
+    const popup=hasChat ? window.open("about:blank","_blank") : null;
     if(popup)popup.opener=null;
     try{
-      const {data}=await api.post("/enquiries",{...payload,key:attempt.current.key},{timeout:20000});
+      const submission={...payload,key:attempt.current.key};
+      let body=submission;
+      if(files.length){
+        body=new FormData();
+        body.append("payload",JSON.stringify({...submission,photoCount:files.length}));
+        images.forEach(f=>body.append("design",f));
+        samples.forEach(f=>body.append("colour",f));
+      }
+      const {data}=await api.post("/enquiries",body,files.length?
+        {timeout:180000,headers:{"Content-Type":undefined}}:{timeout:20000});
       if(!data?.reference)throw Error();
-      const link="https://wa.me/"+phone+"?text="+encodeURIComponent("Reference "+data.reference+"\n"+message);
-      report({title:"Enquiry saved · "+data.reference,body:"Tap Send in WhatsApp to share your message."+(files.length?" Attach your reference images there.":""),link});
+      if(!hasChat){
+        report({title:"Enquiry saved · "+data.reference,submitted:true,body:"The showroom has received your enquiry"+(files.length?" and photos.":".")});
+        return;
+      }
+      const gallery=files.length?"\nShowroom gallery (staff sign-in required)\n"+location.origin+"/admin?tab=custom&reference="+encodeURIComponent(data.reference):"";
+      const link="https://wa.me/"+phone+"?text="+encodeURIComponent("Reference "+data.reference+"\n"+message+gallery);
+      report({title:"Enquiry saved · "+data.reference,submitted:true,body:"Tap Send in WhatsApp to share your message."+(files.length?" Your photos are already saved for the showroom.":""),link});
       if(popup&&!popup.closed)popup.location.href=link;
     }catch(e){
       popup?.close();
@@ -763,30 +778,22 @@ function Flow({ bridal, q }) {
                   </div>
                   {!!files.length && (
                     <p>
-                      Attach {files.length} reference image(s) manually in
-                      WhatsApp. Your files stay on this device.
+                      We’ll save your {files.length} reference photo{files.length===1?"":"s"} with this enquiry for the showroom. {hasChat && "WhatsApp will include a staff-only gallery link."}
                     </p>
                   )}
                   {!signed&&<p>Guest enquiries are sent to the boutique. For online tracking, start a new enquiry after signing in. Guest drafts stay in guest mode.</p>}
-                  <p>We save your enquiry before opening WhatsApp, even if you close the chat. Tap Send there to share your message. This does not place an order.</p>
+                  <p>{hasChat && "We save your enquiry before opening WhatsApp. Tap Send there to share your message. "}This does not place an order.</p>
                   <label style={{display:"flex",gap:10,alignItems:"center"}}>
                     <input type="checkbox" style={{width:18,height:18}} checked={consent} disabled={saving} onChange={e=>setConsent(e.target.checked)}/>
                     You may follow up on this enquiry by WhatsApp or phone.
                   </label>
-                  {validateWhatsAppNumber(phone) ? (
-                    <button type="button" className="at-btn" disabled={saving} onClick={submitEnquiry}>{saving?"Saving…":"Save & open WhatsApp"}</button>
-                  ) : (
-                    <p>
-                      WhatsApp is not configured.{" "}
-                      <Link className="at-under" to="/contact">
-                        Contact the atelier
-                      </Link>
-                    </p>
-                  )}
-                  <details>
+                  <button type="button" className="at-btn" disabled={saving} onClick={submitEnquiry}>
+                    {saving?(files.length?"Saving photos…":"Saving…"):hasChat?"Save & open WhatsApp":"Submit enquiry"}
+                  </button>
+                  {hasChat && <details>
                     <summary>Message preview</summary>
                     <pre>{message}</pre>
-                  </details>
+                  </details>}
                 </>
               )}
               {notice && <p role="status">{notice}</p>}
@@ -828,7 +835,7 @@ function Flow({ bridal, q }) {
             <section style={{ textAlign: "center", justifyItems: "center" }}>
               {feedback.error ? <X size={32} /> : <Check size={32} />}
               <h2>{feedback.title}</h2>
-              {feedback.link && signed && <Link className="at-link" to="/my-atelier">Track my enquiry <ArrowRight size={16}/></Link>}
+              {feedback.submitted && signed && <Link className="at-link" to="/my-atelier">Track my enquiry <ArrowRight size={16}/></Link>}
               {feedback.link && <a className="at-link" target="_blank" rel="noreferrer" href={feedback.link}>Open WhatsApp again</a>}
               <p role={feedback.error ? "alert" : "status"}>{feedback.body}</p>
               <button

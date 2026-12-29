@@ -1,6 +1,6 @@
 import { SiteImage } from "../media/Media";
 import SalesRegister from "./SalesRegister";
-import {invoiceChat} from "./whatsappInvoice.mjs";
+import {invoiceChat,whatsappUrl} from "./whatsappInvoice.mjs";
 import InvoiceActions, { Activity } from "./InvoiceActions";
 import React, { useState, useEffect } from "react";
 import { ArrowLeft, Download, Printer, Share2, MessageCircle } from "lucide-react";
@@ -114,6 +114,7 @@ export function Invoice({
   const [data, replace] = useState(initial),
     [notice, notify] = useState("");
   function updated(next, message) {
+    setChatUrl("");
     replace({...next,buyer:{...data.buyer,...next.buyer}});
     notify(message);
     report("");
@@ -125,7 +126,24 @@ export function Invoice({
       } catch {}
   }
   const [error, report] = useState("");
-  const chat=invoiceChat(data,money,date);
+  const chat=invoiceChat(data);
+  const [chatUrl,setChatUrl]=useState("");
+  async function shareLink(){
+    if (!chat || preparing) return;
+    report("");prepare(true);setChatUrl("");
+    const popup=window.open("about:blank","_blank");
+    if(popup)popup.opener=null;
+    try {
+      const result=await request("/pos/sales/"+encodeURIComponent(data.id)+"/link",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({phone:chat.phone}),
+      }).then(r=>r.json());
+      const url=whatsappUrl(result,window.location.origin);
+      setChatUrl(url);
+      if(popup&&!popup.closed)popup.location.replace(url);
+    }catch(e){popup?.close();report(e.message||"Couldn't create a link. Try again.");}
+    finally{prepare(false);}
+  }
   const [preparing,prepare]=useState(false);
   const canShare =
     typeof navigator.canShare === "function" &&
@@ -173,7 +191,7 @@ export function Invoice({
           <Download size={16} />
           PDF
         </button>
-        {chat && <button onClick={()=>prepare(!preparing)} aria-expanded={preparing}><MessageCircle size={16}/> WhatsApp invoice</button>}
+        {chat && <button type="button" onClick={shareLink} disabled={preparing}><MessageCircle size={16}/> {preparing?"Preparing link…":"WhatsApp PDF link · +"+chat.phone}</button>}
         {canShare && (
           <button onClick={() => download(true)}>
             <Share2 size={16} />
@@ -181,11 +199,10 @@ export function Invoice({
           </button>
         )}
       </div>
-      {chat && preparing && <aside className="kc-send-invoice">
+      {chat && chatUrl && <aside className="kc-send-invoice" role="status">
         <strong>{data.buyer.name} · +{chat.phone}</strong>
-        <p>{chat.needsPdf?"Download the full invoice and attach it in WhatsApp.":"An itemized invoice will open in WhatsApp. Tap Send to confirm."} {canShare?"You can also choose WhatsApp from Share PDF.":"For a PDF, download and attach it manually."}</p>
-        <button type="button" onClick={()=>download()}>Download PDF</button>
-        <a href={chat.url} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>
+        <p>Check the recipient and tap Send in WhatsApp. Anyone with the link can download the current invoice for seven days.</p>
+        <a href={chatUrl} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>
       </aside>}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
