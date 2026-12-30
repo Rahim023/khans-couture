@@ -108,7 +108,7 @@ export function Invoice({
   data: initial,
   request,
   back,
-  label = "Sales & invoices",
+  label = "Sales",
   onUpdate,
 }) {
   const [data, replace] = useState(initial),

@@ -310,7 +310,7 @@ function Desk({ request, user, go, logout, people, orders }) {
           {[
             [PackagePlus, "Add product", "products", "Product"],
             [UserPlus, "Add visitor", "users", "Visitor"],
-            [Scissors, "New enquiry", "custom", "Enquiry"],
+            [Scissors, "New showroom order", "custom", "Order"],
             [Plus, "New sale", "pos", "New sale"],
           ].map(([Icon, label, tab, mini]) => (
             <button key={tab} onClick={() => go(tab, { create: true })}>

@@ -130,7 +130,7 @@ export function RecordActions({ r, open, go, save, error, busy, close }) {
             View profile
           </button>
           <button disabled={busy} onClick={() => open({ person: r })}>
-            New enquiry
+            New showroom order
           </button>
           <button
             disabled={busy}

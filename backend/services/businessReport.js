@@ -308,10 +308,10 @@ export function websiteSummary(orders,{start,end,today},stocks=[]){
   const sales=[],receipts=[],balances=[];
   let unknownBalances=0;
   for(const o of orders){
-    if(["Pending","Cancelled"].includes(o.status))continue;
-    const base={number:o.orderId||String(o._id),tab:"orders",kind:"Website"};
+    if(o.status==="Cancelled" || (o.status==="Pending"&&!o.paymentRecorded))continue;
+    const base={number:o.orderId||o.enquiryId||String(o._id),tab:o.paymentRecorded?"enquiries":"orders",kind:"Website"};
     const day=ist(o.confirmedAt || o.createdAt),amount=Math.round(o.totalINR*100);
-    if((day>=start&&day<=end)||day===today){
+    if(!o.paymentRecorded&&((day>=start&&day<=end)||day===today)){
       const recorded=Number.isSafeInteger(o.merchandiseCostPaise);
       const cost=recorded?o.merchandiseCostPaise:o.madeToOrder?null:estimate(o.items);
       sales.push({...base,day,time:clock(o.confirmedAt || o.createdAt),amount,
@@ -326,6 +326,7 @@ export function websiteSummary(orders,{start,end,today},stocks=[]){
       if((date>=start&&date<=end)||date===today)
         receipts.push({...base,day:date,time:clock(p.at),method:p.method,amount:p.amount});
     }
+    if(o.paymentRecorded)continue;
     if(o.paidPaise==null){unknownBalances++;continue}
     if(amount>o.paidPaise)balances.push({...base,day,due:amount-o.paidPaise});
   }
@@ -376,8 +377,8 @@ export async function report(pool, range) {
   }
   const dates = { $gte: new Date(since), $lt: new Date(Date.parse(range.end + "T00:00:00+05:30") + DAY) };
   const [confirmed, products, orders] = await Promise.all([
-    Order.find({status:{$nin:["Pending","Cancelled"]}})
-      .select("orderId createdAt confirmedAt madeToOrder totalINR status paidPaise payments.amount payments.method payments.at revision items.productId items.sku items.title items.quantity items.size items.colour +merchandiseCostPaise")
+    Order.find({$or:[{status:{$nin:["Pending","Cancelled"]}},{paymentRecorded:true}]})
+      .select("orderId enquiryId paymentRecorded createdAt confirmedAt madeToOrder totalINR status paidPaise payments.amount payments.method payments.at revision items.productId items.sku items.title items.quantity items.size items.colour +merchandiseCostPaise")
       .lean(),
     Product.find({ _id: { $in: stocks.map((s) => s.sourceId) } })
       .select("collections status img images isDemo")

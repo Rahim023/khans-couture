@@ -289,7 +289,8 @@ export async function updateJob(db, id, b, actor) {
   if (accepted && !r.tailoringId) {
     if (["new_enquiry","consultation","quotation_sent"].includes(stage)) stage = "advance_received";
     requireValue(stage !== "cancelled", "A cancelled enquiry cannot be invoiced.");
-    w.invoice = await issueInvoice(r.reference, { name: r.contact, phone: r.phone },
+    const {rows:[buyer]}=await db.query('SELECT "customerId" FROM "Customer" WHERE id=$1',[customer]);
+    w.invoice = await issueInvoice(r.reference, { name: r.contact, phone: r.phone,customerId:buyer?.customerId },
       [{ title: details.Garment, quantity: 1, price: quote / 100 }], quote, w.payments[0], db);
     w.orderId = await nextOrderId();
   }
@@ -390,7 +391,7 @@ export async function customerEnquiries(db,userId) {
  substring(e.details->>'Product link' from '/product/([a-zA-Z0-9_-]+)$') AS "productId",
  e."createdAt" AT TIME ZONE 'UTC' AS created, e.work, e."tailoringId" IS NOT NULL AS booked
  FROM "Enquiry" e LEFT JOIN "Customer" c ON e."customerId"=c.id
- WHERE c."mongoUserId"=$1 OR e.work->>'storefrontAdminId'=$1 ORDER BY e."updatedAt" DESC`,[String(userId)]);
+ WHERE (c."mongoUserId"=$1 OR e.work->>'storefrontAdminId'=$1) AND NOT (e.work ? 'bookingDigest') ORDER BY e."updatedAt" DESC`,[String(userId)]);
  return rows.map(({work:w,booked,...row})=>{
  const confirmed=booked && !!w.accepted;
  const payments=(w.payments||[]).map(({at,amount,method})=>({at,amount,method}));
@@ -404,4 +405,28 @@ export async function customerEnquiries(db,userId) {
  promised:confirmed?w.promised:null,fitting:confirmed?w.fitting:null,
  payments:confirmed?payments:[]};
  });
+}
+
+// The desk keeps its internal reference for the existing work history. No
+// unconfirmed enquiry or orphan visitor is published if any part fails.
+export async function showroomOrder(db, body, actor) {
+  const key = validKey(body?.key);
+  const digest = createHash("sha256").update(JSON.stringify(body)).digest("hex");
+  await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[key]);
+  const prior = (await db.query('SELECT reference, work FROM "Enquiry" WHERE "requestKey"=$1',[key])).rows[0];
+  if (prior) {
+    requireValue(prior.work.bookingDigest === digest,"This booking was saved with different details. Reload the desk.");
+    return {reference:prior.reference,orderId:prior.work.orderId,invoiceNumber:prior.work.invoice.number};
+  }
+  const fresh = body.customerKey === "new";
+  const customer = fresh ? await addCustomer(db,body.name,body.phone,body.email) :
+    await resolveContact(db,clean(body.customerKey));
+  requireValue(customer && body.received === true && cash(body.payment)>0,"Select a customer and confirm payment.");
+  const details = {...body.details,"Full name":customer.name,"WhatsApp number":customer.phone};
+  const {reference} = await capture(db,{key,kind:body.kind,customerKey:fresh?customer.key:body.customerKey,
+    details,consent:body.consent},actor);
+  const {rows:[job]} = await db.query('UPDATE "Enquiry" SET work=work || jsonb_build_object(\'bookingDigest\',$1::text) WHERE reference=$2 RETURNING id,version',[digest,reference]);
+  return updateJob(db,job.id,{version:job.version,accepted:true,stage:"advance_received",contacted:true,
+    quote:body.quote,payment:body.payment,received:true,method:body.method,
+    promised:details["Needed by"], fitting:details["Preferred fitting date"], assigned:body.assigned},actor);
 }

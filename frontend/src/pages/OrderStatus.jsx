@@ -1,3 +1,4 @@
+import {useMemberUpdates} from "../studio/DeskActivity";
 import Footer from "../components/Footer";
 import OrderInvoice from "../components/OrderInvoice";
 import React, { useState, useEffect } from "react";
@@ -94,8 +95,8 @@ function PendingEnquiries() {
   if (!rows.length) return null;
   return <section aria-label="Enquiries" className="cf-panel mb-6">
     <h2>My enquiries</h2>
-    {rows.map(row => <Link key={row.reference} className="cf-link flex flex-wrap gap-2 py-2" to={"/my-atelier?reference=" + encodeURIComponent(row.reference)}>
-      <strong>{({bridal:"Bridal",regular:"Custom",available:"Available stock",unavailable:"Unavailable stock"})[row.kind]} · {row.reference}</strong>
+    {rows.map(row => <Link key={row.reference} className="kc-pending-link" to={"/my-atelier?reference=" + encodeURIComponent(row.reference)}>
+      <strong>{({bridal:"Bridal",regular:"Custom",available:"Product",unavailable:"Special request"})[row.kind]} · {row.reference}</strong>
       <span>{row.garment} · {row.stage === "new_enquiry" ? "Pending request" : row.stage.replaceAll("_", " ")}</span>
       <ArrowRight size={16}/>
     </Link>)}
@@ -112,6 +113,12 @@ export default function OrderStatus() {
   const [modal, open] = useState(""),
     [busy, wait] = useState(false),
     [problem, warn] = useState("");
+  useMemberUpdates("orders");
+  useEffect(()=>{
+    const refresh=()=>reload(n=>n+1);
+    window.addEventListener("kc-member-update",refresh);
+    return ()=>window.removeEventListener("kc-member-update",refresh);
+  },[]);
   const signed = !!localStorage.getItem("token");
   useEffect(() => {
     if (!signed) return;
@@ -173,7 +180,7 @@ export default function OrderStatus() {
           <p>Follow your pieces from the boutique to your door.</p>
         </section>
         <div className="at-gridwrap kc-customer-content cf-wrap">
-          {!orderId && signed && <PendingEnquiries />}
+          {!orderId && signed && <PendingEnquiries key={retry}/>}
           {!signed ? (
             <Link className="at-btn" to="/login">
               Sign in to view orders

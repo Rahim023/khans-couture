@@ -1,5 +1,5 @@
 import ReferenceGallery from "../atelier/ReferenceGallery";
-import {DirectoryRow,RecordActions} from "./DirectoryRow";
+import { DirectoryRow, RecordActions } from "./DirectoryRow";
 import CustomerCard, { masked, phoneId } from "./CustomerCard";
 import OrderInvoice from "../components/OrderInvoice";
 import React, { useState, useEffect, useRef } from "react";
@@ -98,6 +98,7 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
         }
       : {
           kind: "regular",
+          method: "UPI",
           key: crypto.randomUUID(),
           customerKey: c?.key || "",
         },
@@ -128,20 +129,42 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
   const heading = item.walk
     ? "Register a visitor"
     : r
-      ? (w.orderId ? w.orderId + " · " : "") + r.reference + " · " + label(r.kind)
-      : "Showroom enquiry";
+      ? (w.orderId ? w.orderId + " · " : "") +
+        r.reference +
+        " · " +
+        label(r.kind)
+      : "New showroom order";
   function submit(e) {
     e.preventDefault();
     if (duplicate) return;
-    if (item.walk) return save("/customers", { name: v.name, phone: v.phone, email:v.email });
+    if (item.walk)
+      return save("/customers", {
+        name: v.name,
+        phone: v.phone,
+        email: v.email,
+      });
     if (r) {
       const changes = { ...v };
       delete changes.history;
       delete changes.payments;
       return save("/enquiries/" + r.id, changes, "PATCH");
     }
-    if (!chosen) return;
-    const { key, kind, customerKey, consent, ...details } = v;
+    if (!chosen && v.customerKey !== "new") return;
+    const {
+      key,
+      kind,
+      customerKey,
+      consent,
+      name,
+      phone,
+      email,
+      quote,
+      payment,
+      received,
+      method,
+      assigned,
+      ...details
+    } = v;
     if (kind === "regular")
       for (const k of [
         "Wedding date",
@@ -150,15 +173,21 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
         "Preferred fitting date",
       ])
         delete details[k];
-    save("/enquiries", {
+    save("/showroom-orders", {
+      name,
+      phone,
+      email,
+      quote,
+      payment,
+      received,
+      method,
+      assigned,
       key,
       kind,
       customerKey,
       consent,
       details: {
         ...details,
-        "Full name": chosen.name,
-        "WhatsApp number": chosen.phone,
       },
     });
   }
@@ -193,7 +222,10 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
               <div className="st-pair">
                 {f("Full name", "name", { required: true, maxLength: 100 })}
                 {f("Mobile number", "phone", { type: "tel", required: true })}
-                {f("Email (optional)", "email", {type:"email",maxLength:254})}
+                {f("Email (optional)", "email", {
+                  type: "email",
+                  maxLength: 254,
+                })}
               </div>
               {duplicate && (
                 <p className="kc-notice" role="status">
@@ -227,6 +259,7 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
                   onChange={(e) => set({ ...v, customerKey: e.target.value })}
                 >
                   <option value="">Choose a customer</option>
+                  <option value="new">+ Register a new customer</option>
                   {people
                     .filter(
                       (p) =>
@@ -240,15 +273,40 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
                     ))}
                 </select>
               </label>
-              <p>New visitor? Register them under Customers first.</p>
+              {v.customerKey === "new" && (
+                <div className="st-pair">
+                  {f("Full name", "name", { required: true, maxLength: 100 })}
+                  {f("Mobile with country code", "phone", {
+                    type: "tel",
+                    required: true,
+                  })}
+                  {f("Email (optional)", "email", { type: "email" })}
+                </div>
+              )}
               <div className="st-pair">
                 {f("Order type", "kind", { options: ["regular", "bridal"] })}
                 {f("Garment", "Garment", { required: true })}
                 {f("Needed by", "Needed by", {
                   ...day,
-                  required: v.kind === "bridal",
+                  required: true,
                 })}
                 {f("Fabric")}
+                {f("Notebook reference")}
+                {f("Assigned to", "assigned")}
+                {f("Agreed price (₹)", "quote", {
+                  ...price,
+                  min: 0.01,
+                  required: true,
+                })}
+                {f("Received (₹)", "payment", {
+                  ...price,
+                  min: 0.01,
+                  max: v.quote,
+                  required: true,
+                })}
+                {f("Payment method", "method", {
+                  options: ["UPI", "Cash", "Card"],
+                })}
                 {v.kind === "bridal" && (
                   <>
                     {f("Wedding date", "Wedding date", {
@@ -266,6 +324,10 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
                 maxLength: 600,
               })}
               {check(
+                "received",
+                "Payment received and order approved by customer",
+              )}
+              {check(
                 "consent",
                 "Customer agreed to follow-up by WhatsApp or phone",
               )}
@@ -282,7 +344,11 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
                 {r.customerCode || "Unlinked contact"} · {label(r.source)} ·{" "}
                 {date(r.createdAt)}
               </p>
-              <ReferenceGallery admin reference={r.reference} photos={w.photos}/>
+              <ReferenceGallery
+                admin
+                reference={r.reference}
+                photos={w.photos}
+              />
               <dl>
                 {Object.entries(r.details).map(([k, value]) => (
                   <div key={k}>
@@ -324,11 +390,15 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
                       encodeURIComponent(
                         "Hello " +
                           r.contact +
-                          ", this is Khan’s Couture following up on your " +
-                          r.kind +
-                          " enquiry " +
-                          r.reference +
-                          ". Would you like to arrange a consultation?",
+                          (w.orderId
+                            ? ", this is Khan’s Couture following up on order " +
+                              w.orderId +
+                              ". Please let us know if you have any questions about your fitting or delivery."
+                            : ", this is Khan’s Couture following up on your " +
+                              r.kind +
+                              " enquiry " +
+                              r.reference +
+                              ". Would you like to arrange a consultation?"),
                       )
                     }
                     target="_blank"
@@ -347,7 +417,14 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
               )}
               {check("contacted", "Customer contact confirmed")}
               <div className="st-pair">
-                {f("Stage", "stage", { options: stages })}
+                {f("Stage", "stage", {
+                  options: w.invoice
+                    ? stages.filter(
+                        (s, i) =>
+                          s === w.stage || (i >= 3 && s !== "cancelled"),
+                      )
+                    : stages,
+                })}
                 {f("Assigned to", "assigned")}
                 {f("Fitting date", "fitting", day)}
                 {f("Promised delivery", "promised", day)}
@@ -369,9 +446,17 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
                 </details>
               )}
               <h4>Quote &amp; payments</h4>
-              <OrderInvoice order={w}/>
-              {!r.tailoringId && <p>Confirm an advance or full payment with customer approval to issue an invoice and order number.</p>}
-              {f("Quoted price (₹)", "quote", {...price,readOnly:!!w.invoice})}
+              <OrderInvoice order={w} recipient={r.phone} />
+              {!r.tailoringId && (
+                <p>
+                  Confirm an advance or full payment with customer approval to
+                  issue an invoice and order number.
+                </p>
+              )}
+              {f("Quoted price (₹)", "quote", {
+                ...price,
+                readOnly: !!w.invoice,
+              })}
               {check(
                 "accepted",
                 "Customer approved price and delivery date",
@@ -435,7 +520,7 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
                 ? "Save customer"
                 : r
                   ? "Save changes"
-                  : "Save enquiry"}
+                  : "Create order & invoice"}
           </button>
         </footer>
       </form>
@@ -453,11 +538,16 @@ export default function Studio({ page, request, initial, go }) {
     [error, fail] = useState(""),
     [notice, tell] = useState(""),
     [filter, choose] = useState("All"),
+    [channel, setChannel] = useState(""),
+    [kind, setKind] = useState(""),
+    [stage, setStage] = useState(""),
     [term, search] = useState(initial?.search || initial?.number || ""),
     [offset, move] = useState(0);
-  const reference=new URLSearchParams(window.location.search).get("reference");
-  const pending = useRef(initial || (reference?{reference}:null));
-  async function load() {
+  const reference = new URLSearchParams(window.location.search).get(
+    "reference",
+  );
+  const pending = useRef(initial || (reference ? { reference } : null));
+  async function load(quiet = false) {
     wait(true);
     fail("");
     try {
@@ -469,21 +559,23 @@ export default function Studio({ page, request, initial, go }) {
         ),
       );
       setPeople(p);
-      if(pending.current){
-        const target=pending.current;
-        pending.current=null;
-        if(target.create)edit({walk:customers});
-        else if(!customers && (target.id||target.reference)){
-          const job=j.find(r=>target.id ? r.id===target.id : r.reference===target.reference);
-          if(job)edit({job});
-        }else if(customers && target.number){
-          const person=p.find(r=>r.customerId===target.number);
-          if(person && !person.walkIn)edit({person,profile:true});
+      if (pending.current) {
+        const target = pending.current;
+        pending.current = null;
+        if (target.create) edit({ walk: customers });
+        else if (!customers && (target.id || target.reference)) {
+          const job = j.find((r) =>
+            target.id ? r.id === target.id : r.reference === target.reference,
+          );
+          if (job) edit({ job });
+        } else if (customers && target.number) {
+          const person = p.find((r) => r.customerId === target.number);
+          if (person && !person.walkIn) edit({ person, profile: true });
         }
       }
       if (customers) setLeads(j);
       else setJobs(j);
-      move(0);
+      if (quiet !== true) move(0);
     } catch (e) {
       fail(e.message);
     } finally {
@@ -493,6 +585,13 @@ export default function Studio({ page, request, initial, go }) {
   useEffect(() => {
     load();
   }, []);
+  useEffect(() => {
+    const sync = () => {
+      if (!busy) load(true);
+    };
+    window.addEventListener("kc-desk-update", sync);
+    return () => window.removeEventListener("kc-desk-update", sync);
+  }, [item, busy]);
   function open(obj) {
     edit(obj);
     fail("");
@@ -508,11 +607,21 @@ export default function Studio({ page, request, initial, go }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       }).then((r) => r.json());
-      try { localStorage.setItem("kc-report-change",String(Date.now())); } catch {}
+      try {
+        localStorage.setItem("kc-report-change", String(Date.now()));
+      } catch {}
       edit(null);
-      tell("Saved · " + (result.reference || result.customerId));
+      tell(
+        "Saved · " +
+          (result.invoiceNumber
+            ? result.orderId + " · " + result.invoiceNumber
+            : result.reference || result.customerId),
+      );
       if (method !== "PATCH" && !path.startsWith("/leads/")) {
         choose("All");
+        setChannel("");
+        setStage("");
+        setKind("");
         search("");
       }
       await load();
@@ -530,13 +639,27 @@ export default function Studio({ page, request, initial, go }) {
     active(r) && r.consent && r.followUp && r.followUp <= today;
   const reviewing = customers && filter === "Leads";
   const phones = new Map();
-  for(const p of people) {
-    if(!p.phone) continue;
-    const key=phoneId(p.phone);
-    if(!phones.has(key)) phones.set(key,[]);
+  for (const p of people) {
+    if (!p.phone) continue;
+    const key = phoneId(p.phone);
+    if (!phones.has(key)) phones.set(key, []);
     phones.get(key).push(p);
   }
-  const directory = [...people.map(p=>({...p,matches:(phones.get(phoneId(p.phone))||[]).filter(x=>x.key!==p.key)})),{key:"walk",customerId:"KC-WLK",source:"Showroom",name:"Walk-in customer",walkIn:true}];
+  const directory = [
+    ...people.map((p) => ({
+      ...p,
+      matches: (phones.get(phoneId(p.phone)) || []).filter(
+        (x) => x.key !== p.key,
+      ),
+    })),
+    {
+      key: "walk",
+      customerId: "KC-WLK",
+      source: "Showroom",
+      name: "Walk-in customer",
+      walkIn: true,
+    },
+  ];
   const all = reviewing ? leads : customers ? directory : jobs;
   const filters = customers
     ? {
@@ -544,8 +667,8 @@ export default function Studio({ page, request, initial, go }) {
         Leads: () => true,
         Website: (p) => p.source === "Website",
         Showroom: (p) => p.source === "Showroom" || p.showroom,
-        "Needs review": p=>p.legacy || p.matches?.length>0,
-        Outstanding: p=>p.outstanding>0,
+        "Needs review": (p) => p.legacy || p.matches?.length > 0,
+        Outstanding: (p) => p.outstanding > 0,
         "Repeat POS buyers": (p) => p.sales > 1,
         "With enquiries": (p) => p.enquiries > 0,
       }
@@ -564,10 +687,18 @@ export default function Studio({ page, request, initial, go }) {
   const list = all.filter(
     (r) =>
       filters[filter](r) &&
+      (!channel ||
+        reviewing ||
+        r.source?.toLowerCase() === channel ||
+        (customers && channel === "showroom" && r.showroom)) &&
+      (!kind || r.kind === kind) &&
+      (!stage || r.work?.stage === stage) &&
       ((customers
         ? [display(r), r.previousId, r.email, r.reference, r.garment].join(" ")
         : [
-            r.reference, r.work.orderId,
+            r.reference,
+            r.work.orderId,
+            r.work.invoice?.number,
             r.contact,
             r.phone,
             r.customerCode,
@@ -581,17 +712,39 @@ export default function Studio({ page, request, initial, go }) {
         (/^[+\d ()-]+$/.test(q) &&
           number(r.phone).includes(q.replace(/\D/g, "")))),
   );
-  if(customers && !reviewing) list.sort((a,b)=>{
-    if(a.walkIn || b.walkIn) return Number(!!a.walkIn)-Number(!!b.walkIn);
-    if(sort==="balance") return (b.outstanding ?? -1)-(a.outstanding ?? -1);
-    if(sort==="purchases") return (b.sales+(b.delivered||0))-(a.sales+(a.delivered||0));
-    return String(a[sort]||"").localeCompare(String(b[sort]||""),"en",{numeric:true});
-  });
+  if (customers && !reviewing)
+    list.sort((a, b) => {
+      if (a.walkIn || b.walkIn) return Number(!!a.walkIn) - Number(!!b.walkIn);
+      if (sort === "balance")
+        return (b.outstanding ?? -1) - (a.outstanding ?? -1);
+      if (sort === "purchases")
+        return b.sales + (b.delivered || 0) - (a.sales + (a.delivered || 0));
+      return String(a[sort] || "").localeCompare(String(b[sort] || ""), "en", {
+        numeric: true,
+      });
+    });
   const headers = reviewing
     ? ["Lead", "Phone", "Garment", "Follow-up", "Match", "Action"]
     : customers
-      ? ["Customer ID", "Customer", "Phone", "Source", "Purchases", "Outstanding", "Actions"]
-      : ["Enquiry", "Customer", "Stage", "Schedule", "Total", "Paid", "Balance", "Action"];
+      ? [
+          "Customer ID",
+          "Customer",
+          "Phone",
+          "Source",
+          "Purchases",
+          "Outstanding",
+          "Actions",
+        ]
+      : [
+          "Reference",
+          "Customer",
+          "Stage",
+          "Schedule",
+          "Total",
+          "Paid",
+          "Balance",
+          "Action",
+        ];
   return (
     <div className="kc-studio">
       <header>
@@ -608,37 +761,105 @@ export default function Studio({ page, request, initial, go }) {
           onClick={() => open({ walk: customers })}
         >
           <Plus size={16} />
-          {customers ? "Add visitor" : "New enquiry"}
+          {customers ? "Add visitor" : "New showroom order"}
         </button>
       </header>
-      <nav>
-        {Object.entries(filters).map(([name, test]) => (
-          <button
-            key={name}
-            aria-pressed={name === filter}
-            onClick={() => {
-              choose(name);
+      <div className="kd-filters">
+        {!reviewing && (
+          <select
+            aria-label="Channel"
+            value={channel}
+            onChange={(e) => {
+              setChannel(e.target.value);
               move(0);
             }}
           >
-            {name}{" "}
-            <b>
-              {customers
-                ? name === "Leads"
-                  ? leads.length
-                  : directory.filter(test).length
-                : all.filter(test).length}
-            </b>
-          </button>
-        ))}
-      </nav>
-      {customers && !reviewing && <div className="kc-directory-bar">
-        <div><strong>{people.length}</strong> registered · {people.filter(p=>p.source==="Showroom" || p.showroom).length} showroom · {people.filter(p=>p.source==="Website").length} website</div>
-        <label>Sort by <select value={sort} onChange={e=>{setSort(e.target.value);move(0);}}>
-          <option value="customerId">Customer ID</option><option value="name">Name</option>
-          <option value="purchases">Most purchases</option><option value="balance">Highest balance</option>
-        </select></label>
-      </div>}
+            <option value="">All channels</option>
+            <option value="showroom">Showroom</option>
+            <option value="website">Website</option>
+          </select>
+        )}
+        {!customers && (
+          <>
+            <select
+              aria-label="Order type"
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value);
+                move(0);
+              }}
+            >
+              <option value="">All types</option>
+              <option value="bridal">Bridal</option>
+              <option value="regular">Regular</option>
+            </select>
+            <select
+              aria-label="Stage"
+              value={stage}
+              onChange={(e) => {
+                setStage(e.target.value);
+                move(0);
+              }}
+            >
+              <option value="">All stages</option>
+              {stages.map((k) => (
+                <option key={k} value={k}>
+                  {label(k)}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+        <select
+          aria-label="Worklist"
+          value={filter}
+          onChange={(e) => {
+            choose(e.target.value);
+            move(0);
+          }}
+        >
+          {Object.entries(filters)
+            .filter(
+              ([k]) =>
+                !["Bridal", "Regular", "Website", "Showroom"].includes(k),
+            )
+            .map(([k, test]) => (
+              <option value={k} key={k}>
+                {k === "All" ? "All records" : k} ·{" "}
+                {customers
+                  ? k === "Leads"
+                    ? leads.length
+                    : directory.filter(test).length
+                  : all.filter(test).length}
+              </option>
+            ))}
+        </select>
+      </div>
+      {customers && !reviewing && (
+        <div className="kc-directory-bar">
+          <div>
+            <strong>{people.length}</strong> registered ·{" "}
+            {people.filter((p) => p.source === "Showroom" || p.showroom).length}{" "}
+            showroom · {people.filter((p) => p.source === "Website").length}{" "}
+            website
+          </div>
+          <label>
+            Sort by{" "}
+            <select
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value);
+                move(0);
+              }}
+            >
+              <option value="customerId">Customer ID</option>
+              <option value="name">Name</option>
+              <option value="purchases">Most purchases</option>
+              <option value="balance">Highest balance</option>
+            </select>
+          </label>
+        </div>
+      )}
       <div className="st-search">
         <Search size={16} />
         <input
@@ -647,7 +868,7 @@ export default function Studio({ page, request, initial, go }) {
           placeholder={
             customers
               ? "Name, phone, email or customer ID"
-              : "Reference, name, phone, garment or assignee"
+              : "Reference, name or phone"
           }
           value={term}
           onChange={(e) => {
@@ -656,7 +877,13 @@ export default function Studio({ page, request, initial, go }) {
           }}
         />
       </div>
-      {customers && !reviewing && <p className="kc-dir-caption">Purchases include showroom sales and delivered website orders. Outstanding includes known showroom, website and tailoring balances. KC-WLK groups anonymous sales.</p>}
+      {customers && !reviewing && (
+        <p className="kc-dir-caption">
+          Purchases include showroom sales and delivered website orders.
+          Outstanding includes known showroom, website and tailoring balances.
+          KC-WLK groups anonymous sales.
+        </p>
+      )}
       {reviewing && (
         <p className="kc-notice">
           Each open, unlinked enquiry appears separately. Verify the person
@@ -666,7 +893,9 @@ export default function Studio({ page, request, initial, go }) {
       {notice && <p role="status">{notice}</p>}
       {!item && error && <p role="alert">{error}</p>}
       <div className="st-scroll">
-        <table className={customers && !reviewing ? "kc-directory-table" : undefined}>
+        <table
+          className={customers && !reviewing ? "kc-directory-table" : undefined}
+        >
           <thead>
             <tr>
               {headers.map((h) => (
@@ -706,15 +935,26 @@ export default function Studio({ page, request, initial, go }) {
                   </td>
                 </tr>
               ) : customers ? (
-                <DirectoryRow key={r.key} {...{r,headers,open,go,money}} review={person=>open({review:person})}/>
+                <DirectoryRow
+                  key={r.key}
+                  {...{ r, headers, open, go, money }}
+                  review={(person) => open({ review: person })}
+                />
               ) : (
                 <tr key={r.id}>
                   <td data-label={headers[0]}>
-                    <strong>{r.work.orderId || r.reference}</strong>{r.work.orderId && <small>{r.reference}</small>}
+                    <strong>{r.work.orderId || r.reference}</strong>
+                    {r.work.orderId && <small>{r.reference}</small>}
+                    {r.work.invoice && <small>{r.work.invoice.number}</small>}
                     <mark className={r.kind}>{label(r.kind)}</mark>
                     <small>
                       {r.details.Garment} · {r.source}
-                    {!!r.work.photos?.length && <small>{r.work.photos.length} reference photo{r.work.photos.length===1?"":"s"}</small>}
+                      {!!r.work.photos?.length && (
+                        <small>
+                          {r.work.photos.length} reference photo
+                          {r.work.photos.length === 1 ? "" : "s"}
+                        </small>
+                      )}
                     </small>
                   </td>
                   <td data-label={headers[1]}>
@@ -723,7 +963,8 @@ export default function Studio({ page, request, initial, go }) {
                     <small>{r.customerCode}</small>
                   </td>
                   <td data-label={headers[2]}>
-                    {label(r.work.stage)}<small>{label(r.source)}</small>
+                    {label(r.work.stage)}
+                    <small>{label(r.source)}</small>
                     <small>{r.work.assigned || "Unassigned"}</small>
                     {active(r) && !r.work.contacted && (
                       <small>Contact unconfirmed</small>
@@ -747,7 +988,8 @@ export default function Studio({ page, request, initial, go }) {
                     )}
                   </td>
                   <td data-label={headers[4]}>
-                    {r.work.quote ? money(r.work.quote) : "—"}</td>
+                    {r.work.quote ? money(r.work.quote) : "—"}
+                  </td>
                   <td data-label={headers[5]}>{money(paid(r))}</td>
                   <td data-label={headers[6]}>
                     {r.work.stage === "cancelled"
@@ -784,9 +1026,15 @@ export default function Studio({ page, request, initial, go }) {
           </button>
         </footer>
       )}
-      {item?.review ? <RecordActions r={item.review} {...{open,go,save,error,busy}} close={()=>open(null)}/> : item && (item.profile || item.lead) ? (
+      {item?.review ? (
+        <RecordActions
+          r={item.review}
+          {...{ open, go, save, error, busy }}
+          close={() => open(null)}
+        />
+      ) : item && (item.profile || item.lead) ? (
         <CustomerCard
-          {...{ item, people, open, request, busy, error, save,go }}
+          {...{ item, people, open, request, busy, error, save, go }}
           close={() => open(null)}
         />
       ) : (

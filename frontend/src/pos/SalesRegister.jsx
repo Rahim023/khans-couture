@@ -225,6 +225,11 @@ export default function SalesRegister({
     [version, refresh] = useState(0),
     [data, setData] = useState(null),
     [issue, report] = useState("");
+  useEffect(()=>{
+    const sync=()=>refresh(n=>n+1);
+    window.addEventListener("kc-desk-update",sync);
+    return ()=>window.removeEventListener("kc-desk-update",sync);
+  },[]);
   const invalid = query.from && query.to && query.from > query.to;
   const change = (patch) => {
     page(0);

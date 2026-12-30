@@ -25,6 +25,7 @@ const orderSchema = new mongoose.Schema({
   },
 
   enquiryId: { type: String, unique: true, sparse: true },
+  paymentRecorded: Boolean, neededBy: String, parentEnquiry: String, deferred: [mongoose.Schema.Types.Mixed],
   unavailable: Boolean, madeToOrder: Boolean, consulting: Boolean,
   invoiceNumber: String, invoice: { type: mongoose.Schema.Types.Mixed, select: false },
   confirmedAt: Date,
@@ -46,6 +47,7 @@ const orderSchema = new mongoose.Schema({
       quantity: Number,
       size: String,
       colour: String,
+      fulfilment: String,
       sku: String,
       img: String
     }

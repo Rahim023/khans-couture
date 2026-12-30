@@ -17,13 +17,14 @@ const date = (d) =>
   });
 const labels = {
   Pending: "Pending request",
+  Consulting: "Consultation",
   Ordered: "Confirmed",
   advance_received: "Advance paid",
 };
 const title = (v) =>
   labels[v] || v.replaceAll("_", " ").replace(/^./, (s) => s.toUpperCase());
 const actions = {
-  Pending: ["Consulting", "Ordered", "Cancelled"],
+  Pending: ["Consulting", "Payment received", "Cancelled"],
   Ordered: ["Ordered", "Processing", "Shipped", "Delivered", "Cancelled"],
   Processing: ["Processing", "Shipped", "Delivered", "Cancelled"],
   Shipped: ["Shipped", "Out for Delivery", "Delivered"],
@@ -38,7 +39,11 @@ function webRow(o) {
     phone: o.customer?.phone || o.user?.phone,
     code: o.customer?.customerId || o.user?.customerId,
     item: o.items.map((i) => i.title).join(", "),
-    status: o.status === "Pending" && o.consulting ? "Consulting" : o.status,
+    status: o.paymentRecorded
+      ? "Payment received"
+      : o.status === "Pending" && o.consulting
+        ? "Consulting"
+        : o.status,
     total: Math.round(o.totalINR * 100),
     paid: o.paidPaise,
     created: o.confirmedAt || o.createdAt,
@@ -64,15 +69,48 @@ function tailorRow(j) {
 const cancelled = (r) => r.status.toLowerCase() === "cancelled";
 const delivered = (r) => r.status.toLowerCase() === "delivered";
 const balance = (r) =>
-  cancelled(r) || ["Pending","Consulting"].includes(r.status) || r.paid == null
+  cancelled(r) || ["Pending", "Consulting"].includes(r.status) || r.paid == null
     ? null
     : r.total - r.paid;
 function Manage({ r, postgres, busy, error, close, save }) {
   const ref = useRef(null),
     o = r.web,
-    choices = actions[o.status],
+    choices = o.paymentRecorded ? ["Ordered"] : actions[o.status],
     a = o.shippingAddress;
-  const [status, set] = useState(o.status === "Pending" ? "" : o.status);
+  const [status, set] = useState(
+    o.paymentRecorded ? "Ordered" : o.status === "Pending" ? "" : o.status,
+  );
+  const [plan, changePlan] = useState(() =>
+    o.items.map((i) => (i.available ? "stock" : "later")),
+  );
+  const selected = o.items.reduce(
+    (t, i, k) =>
+      t + (plan[k] === "later" ? 0 : Math.round(i.price * 100) * i.quantity),
+    0,
+  );
+  const phone = String(r.phone || "")
+    .replace(/\D/g, "")
+    .replace(/^00/, "");
+  const message =
+    "Hello " +
+    r.name +
+    ", thank you for your enquiry " +
+    r.ref +
+    " with Khan’s Couture. Could you confirm your preferred size, delivery city and the date you need your pieces by? If you’d like to proceed, we’ll confirm the details and share payment instructions.";
+  const taking = status === "Payment received";
+  const planning = taking || o.consulting || status === "Consulting";
+  const changed =
+    planning && o.items.some((i, k) => !i.available && plan[k] === "stock");
+  const requestPayment =
+    "Hello " +
+    r.name +
+    ", may we proceed with " +
+    r.ref +
+    "? The selected pieces total " +
+    money(selected) +
+    ". Please confirm your delivery details before making the agreed payment. Once paid, please share your transaction reference. Thank you, Khan’s Couture.";
+  const chat =
+    "https://wa.me/" + (phone.length === 10 ? "91" : "") + phone + "?text=";
   useEffect(() => {
     const d = ref.current;
     d.showModal();
@@ -88,7 +126,7 @@ function Manage({ r, postgres, busy, error, close, save }) {
         status,
         revision: o.revision || 0,
         received: body.received === "on",
-        manufacture: body.manufacture === "on",
+        ...(taking ? { plan } : {}),
       },
       "PUT",
     );
@@ -115,7 +153,7 @@ function Manage({ r, postgres, busy, error, close, save }) {
           </button>
         </header>
         <div className="st-body">
-          <OrderInvoice order={o}/>
+          <OrderInvoice order={o} recipient={r.phone} />
           <h4>
             {r.name} · {r.code}
           </h4>
@@ -147,6 +185,37 @@ function Manage({ r, postgres, busy, error, close, save }) {
                     .filter(Boolean)
                     .join(" · ")}
                 </small>
+                {i.fulfilment && (
+                  <small>
+                    {i.fulfilment === "make" ? "Made to order" : "From stock"}
+                  </small>
+                )}
+                {o.status === "Pending" && !o.paymentRecorded && (
+                  <>
+                    <small className={i.available ? "" : "st-late"}>
+                      {i.available ? "In stock" : "Insufficient stock"}
+                    </small>
+                    {planning && (
+                      <select
+                        aria-label={"Fulfil " + i.title}
+                        value={plan[k]}
+                        onChange={(e) =>
+                          changePlan(
+                            plan.map((x, j) => (j === k ? e.target.value : x)),
+                          )
+                        }
+                      >
+                        {(i.available || plan[k] === "stock") && (
+                          <option disabled={!i.available} value="stock">
+                            {i.available ? "Use stock" : "Stock changed"}
+                          </option>
+                        )}
+                        <option value="make">Make on demand</option>
+                        <option value="later">Keep for later</option>
+                      </select>
+                    )}
+                  </>
+                )}
               </div>
               <b>{money(Math.round(i.price * 100) * i.quantity)}</b>
             </article>
@@ -166,42 +235,105 @@ function Manage({ r, postgres, busy, error, close, save }) {
           {o.cancelledReason && <p>Cancelled · {o.cancelledReason}</p>}
           {choices && (
             <>
-              {o.status === "Pending" && (
-                <>
-                  <p>Confirm receipt of an advance or full payment to issue the invoice and order number.</p>
-                  {o.unavailable && status === "Ordered" && <label className="st-check">
-                    <input type="checkbox" name="manufacture" /> Manufacture on demand without deducting showroom stock
-                  </label>}
-                  <p>{postgres ? "Stock orders deduct inventory once. Do not enter a second POS sale." : "Stock is checked but not reserved."}</p>
-                </>
+              {o.neededBy && <p>Needed by {o.neededBy}</p>}
+              {o.paymentRecorded ? (
+                <p>
+                  Payment recorded. Issue the invoice without entering payment
+                  again.
+                  {!!o.deferred?.length &&
+                    " A linked enquiry will keep " +
+                      o.deferred.map((i) => i.title).join(", ") +
+                      " for later."}
+                </p>
+              ) : (
+                o.status === "Pending" && (
+                  <>
+                    {o.consulting && <p>In consultation</p>}
+                    {/^\d{10,15}$/.test(phone) && (
+                      <a
+                        className="kc-chat"
+                        href={chat + encodeURIComponent(message)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Consult via WhatsApp
+                      </a>
+                    )}
+                    <label>
+                      Needed by
+                      <input
+                        type="date"
+                        name="neededBy"
+                        defaultValue={o.neededBy}
+                      />
+                    </label>
+                    {changed && (
+                      <p role="alert">
+                        Stock changed. Choose how to fulfil the affected pieces.
+                      </p>
+                    )}
+                    {planning &&
+                      !changed &&
+                      selected > 0 &&
+                      /^\d{10,15}$/.test(phone) && (
+                        <a
+                          className="kc-chat"
+                          target="_blank"
+                          rel="noreferrer"
+                          href={chat + encodeURIComponent(requestPayment)}
+                        >
+                          Request payment via WhatsApp
+                        </a>
+                      )}
+                    <label>
+                      Delivery or pickup details
+                      <textarea
+                        name="deliveryText"
+                        defaultValue={o.deliveryText}
+                        maxLength={1500}
+                        rows={2}
+                      />
+                    </label>
+                    {planning && (
+                      <p>
+                        Selected total <b>{money(selected)}</b>. Confirm any
+                        made-to-order pieces with the customer first.{" "}
+                        {postgres &&
+                          "Stock is deducted when payment is recorded."}
+                      </p>
+                    )}
+                  </>
+                )
               )}
-              {o.stockDeducted && (
-                <p>Stock deducted. Cancelling this order returns the pieces to inventory.</p>
+              {!o.paymentRecorded && (
+                <label>
+                  {o.status === "Pending" ? "Enquiry status" : "Order status"}
+                  <select
+                    required
+                    value={status}
+                    onChange={(e) => set(e.target.value)}
+                  >
+                    {!status && <option value="">Choose an action</option>}
+                    {choices
+                      .filter((x) => x !== "Cancelled" || !r.paid)
+                      .map((x) => (
+                        <option key={x} value={x}>
+                          {x === "Consulting" && o.consulting
+                            ? "Update consultation date"
+                            : title(x)}
+                        </option>
+                      ))}
+                  </select>
+                </label>
               )}
-              <label>
-                {o.status === "Pending" ? "Enquiry status" : "Order status"}
-                <select
-                  required
-                  value={status}
-                  onChange={(e) => set(e.target.value)}
-                >
-                  {!status && <option value="">Choose an action</option>}
-                  {choices
-                    .filter((x) => (x !== "Cancelled" || !r.paid) && (x !== "Consulting" || !o.consulting))
-                    .map((x) => (
-                      <option key={x} value={x}>
-                        {title(x)}
-                      </option>
-                    ))}
-                </select>
-              </label>
               {status === "Cancelled" ? (
                 <label>
                   Reason
                   <textarea name="reason" required maxLength={300} />
                 </label>
               ) : (
-                status !== "Consulting" && r.paid != null &&
+                (taking || o.status !== "Pending") &&
+                r.paid != null &&
                 r.total > r.paid && (
                   <>
                     <div className="st-pair">
@@ -210,8 +342,9 @@ function Manage({ r, postgres, busy, error, close, save }) {
                         <input
                           name="payment"
                           type="number"
-                          required={o.status === "Pending"} min={o.status === "Pending" ? "0.01" : "0"}
-                          max={(r.total - r.paid) / 100}
+                          required={o.status === "Pending"}
+                          min={o.status === "Pending" ? "0.01" : "0"}
+                          max={((taking ? selected : r.total) - r.paid) / 100}
                           step=".01"
                         />
                       </label>
@@ -225,8 +358,12 @@ function Manage({ r, postgres, busy, error, close, save }) {
                       </label>
                     </div>
                     <label className="st-check">
-                      <input type="checkbox" name="received" required={o.status==="Pending"} />I have received
-                      the payment entered above.
+                      <input
+                        type="checkbox"
+                        name="received"
+                        required={o.status === "Pending"}
+                      />
+                      I have received the payment entered above.
                     </label>
                   </>
                 )
@@ -240,8 +377,17 @@ function Manage({ r, postgres, busy, error, close, save }) {
             Close
           </button>
           {choices && (
-            <button disabled={busy} className="st-main">
-              {o.status !== "Pending" ? "Save order" : status === "Ordered" ? "Generate invoice & order" : "Save enquiry"}
+            <button
+              disabled={busy || (taking && changed) || (taking && !selected)}
+              className="st-main"
+            >
+              {o.status !== "Pending"
+                ? "Save order"
+                : status === "Ordered"
+                  ? "Generate invoice & order"
+                  : taking
+                    ? "Record payment"
+                    : "Save enquiry"}
             </button>
           )}
         </footer>
@@ -268,7 +414,7 @@ export default function OrderDesk({
     [stage, setStage] = useState(""),
     [page, move] = useState(0);
   const serial = useRef(0);
-  async function load() {
+  async function load(refresh = false) {
     const n = ++serial.current;
     wait(true);
     fail("");
@@ -282,15 +428,36 @@ export default function OrderDesk({
       ]);
       if (n !== serial.current) return;
       onOrders?.(web);
+      if (refresh === true && enquiries)
+        select((prev) => {
+          const live = web.find((x) => x._id === prev?.key);
+          if (!live || !prev?.web || live.revision !== prev.web.revision)
+            return prev;
+          return webRow(live);
+        });
       setJobs(all);
       setPeople(customers);
       setRows(
         [
-          ...web.filter(o => (o.status === "Pending" || !o.orderId) === enquiries).map(webRow),
-          ...all.filter((j) => j.tailoringId && j.work.accepted).map(tailorRow),
+          ...web
+            .filter((o) =>
+              enquiries
+                ? o.status === "Pending" || !o.orderId
+                : !!o.orderId && !!o.invoiceNumber && o.status !== "Pending",
+            )
+            .map(webRow),
+          ...all
+            .filter(
+              (j) =>
+                j.source === "website" &&
+                j.work.orderId &&
+                j.work.invoice &&
+                j.work.accepted,
+            )
+            .map(tailorRow),
         ].sort((a, b) => new Date(b.created) - new Date(a.created)),
       );
-      move(0);
+      if (refresh !== true) move(0);
     } catch (e) {
       if (n === serial.current) fail(e.message);
     } finally {
@@ -303,6 +470,33 @@ export default function OrderDesk({
       serial.current++;
     };
   }, [postgres]);
+  useEffect(() => {
+    const sync = () => {
+      if (!busy) load(true);
+    };
+    window.addEventListener("kc-desk-update", sync);
+    return () => window.removeEventListener("kc-desk-update", sync);
+  }, [busy, selected]);
+  async function inspect(row) {
+    if (!row.web || !enquiries) return select(row);
+    wait(true);
+    try {
+      const current = await request("/orders", { cache: "no-store" }).then(
+        (r) => r.json(),
+      );
+      const item = current.find((x) => x._id === row.key);
+      if (!item || item.revision !== row.web.revision) {
+        await load(true);
+        fail("The enquiry changed. Please review the updated record.");
+        return;
+      }
+      select(webRow(item));
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      wait(false);
+    }
+  }
   function close() {
     fail("");
     select(null);
@@ -312,12 +506,18 @@ export default function OrderDesk({
     wait(true);
     fail("");
     try {
-      await request((method === "PATCH" ? "/atelier" : "") + path, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      const result = await request(
+        (method === "PATCH" ? "/atelier" : "") + path,
+        {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
+      const saved = await result.json();
       close();
+      if (saved.invoiceNumber && enquiries) select(webRow(saved));
+      if (saved.paymentRecorded || saved.consulting) select(webRow(saved));
       try {
         localStorage.setItem("kc-report-change", String(Date.now()));
       } catch {}
@@ -329,30 +529,42 @@ export default function OrderDesk({
       wait(false);
     }
   }
-  const filters = enquiries ? {
-    All: () => true,
-    "Available stock": r => !r.web.unavailable,
-    "Unavailable stock": r => !!r.web.unavailable,
-    Pending: r => r.status === "Pending" && !r.web.consulting,
-    Consulting: r => r.status === "Consulting",
-    Cancelled: cancelled,
-  } : {
-    All: () => true,
+  const filters = enquiries
+    ? {
+        All: () => true,
+        "Available stock": (r) => !r.web.paymentRecorded && !r.web.unavailable,
+        "Unavailable stock": (r) =>
+          !r.web.paymentRecorded &&
+          r.web.unavailable &&
+          !r.web.items.some((i) => i.available),
+        "Mixed stock": (r) =>
+          r.web.unavailable && r.web.items.some((i) => i.available),
+        "Awaiting invoice": (r) => !!r.web.paymentRecorded,
+        Pending: (r) => r.status === "Pending" && !r.web.consulting,
+        Consulting: (r) => r.status === "Consulting",
+        Cancelled: cancelled,
+      }
+    : {
+        All: () => true,
 
-    Website: (r) => r.source === "Website",
-    Showroom: (r) => r.source === "Showroom",
-    Custom: (r) => !!r.job,
-    Outstanding: (r) => balance(r) > 0,
-    Delivered: delivered,
-    Cancelled: cancelled,
-  };
+        Stock: (r) => !!r.web,
+        Bridal: (r) => r.job?.kind === "bridal",
+        Custom: (r) => r.job?.kind === "regular",
+        Outstanding: (r) => balance(r) > 0,
+        Delivered: delivered,
+        Cancelled: cancelled,
+      };
   const q = query.trim().toLowerCase();
   const list = rows.filter(
     (r) =>
       filters[filter](r) &&
       (!stage || stage === r.status) &&
       [
-        r.ref, r.web?.enquiryId, r.job?.reference,
+        r.ref,
+        r.web?.invoiceNumber,
+        r.job?.work.invoice?.number,
+        r.web?.enquiryId,
+        r.job?.reference,
         r.name,
         r.phone,
         r.code,
@@ -388,49 +600,42 @@ export default function OrderDesk({
           <RefreshCw size={15} /> Refresh
         </button>
       </header>
-      {!enquiries && <><div className="od-summary">
-        {[
-          ["Confirmed orders", active.length],
-          ["Order value", money(sum((r) => r.total))],
-          ["Received", money(sum((r) => r.paid))],
-          ["Outstanding", money(sum(balance))],
-        ].map(([k, v]) => (
-          <div key={k}>
-            <small>{k}</small>
-            <b>{v}</b>
+      {!enquiries && (
+        <>
+          <div className="od-summary">
+            {[
+              ["Confirmed orders", active.length],
+              ["Order value", money(sum((r) => r.total))],
+              ["Received", money(sum((r) => r.paid))],
+              ["Outstanding", money(sum(balance))],
+            ].map(([k, v]) => (
+              <div key={k}>
+                <small>{k}</small>
+                <b>{v}</b>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <small>
-        Totals exclude pending and cancelled orders. A dash means no payment
-        record is available or no balance applies.
-      </small></>}
-      <nav>
-        {Object.entries(filters).map(([k, fn]) => (
-          <button
-            key={k}
-            aria-pressed={filter === k}
-            onClick={() => {
-              choose(k);
-              setStage("");
-              move(0);
-            }}
-          >
-            {k} · {rows.filter(fn).length}
-          </button>
-        ))}
-      </nav>
-      <div className="st-search">
-        <input
-          type="search"
-          aria-label={enquiries ? "Search enquiries" : "Search orders"}
-          placeholder="Order, customer, phone, garment or SKU"
-          value={query}
+          <small>
+            Totals exclude pending and cancelled orders. A dash means no payment
+            record is available or no balance applies.
+          </small>
+        </>
+      )}
+      <div className="kd-filters">
+        <select
+          aria-label="Filter records"
+          value={filter}
           onChange={(e) => {
-            search(e.target.value);
+            choose(e.target.value);
             move(0);
           }}
-        />
+        >
+          {Object.entries(filters).map(([k, fn]) => (
+            <option key={k} value={k}>
+              {k} · {rows.filter(fn).length}
+            </option>
+          ))}
+        </select>
         <select
           aria-label="Filter by stage"
           value={stage}
@@ -447,6 +652,18 @@ export default function OrderDesk({
           ))}
         </select>
       </div>
+      <div className="st-search">
+        <input
+          type="search"
+          aria-label={enquiries ? "Search enquiries" : "Search orders"}
+          placeholder="Order, customer, phone, garment or SKU"
+          value={query}
+          onChange={(e) => {
+            search(e.target.value);
+            move(0);
+          }}
+        />
+      </div>
       {!selected && error && <p role="alert">{error}</p>}
       <div className="st-scroll">
         <table>
@@ -462,6 +679,12 @@ export default function OrderDesk({
               <tr key={r.key}>
                 <td data-label={heads[0]}>
                   <strong>{r.ref}</strong>
+                  <small>
+                    {r.web?.invoiceNumber || r.job?.work.invoice?.number}
+                  </small>
+                  {r.web?.parentEnquiry && (
+                    <small>From {r.web.parentEnquiry}</small>
+                  )}
                   <small>{date(r.created)}</small>
                   <small title={r.item}>{r.item}</small>
                 </td>
@@ -472,7 +695,25 @@ export default function OrderDesk({
                 </td>
                 <td data-label={heads[2]}>
                   {r.source}
-                  <small>{r.job ? (r.job.kind==="bridal" ? "Bridal" : "Custom") : r.web.madeToOrder ? "On demand" : r.web.unavailable ? "Unavailable stock" : "Available stock"}</small>
+                  <small>
+                    {r.job
+                      ? r.job.kind === "bridal"
+                        ? "Bridal"
+                        : "Custom"
+                      : r.web.paymentRecorded
+                        ? "Awaiting invoice"
+                        : r.web.madeToOrder
+                          ? "On demand"
+                          : r.status === "Cancelled"
+                            ? "Closed"
+                            : r.web.unavailable
+                              ? r.web.items.some((i) => i.available)
+                                ? "Mixed stock"
+                                : "Unavailable stock"
+                              : enquiries
+                                ? "Available stock"
+                                : "Stock"}
+                  </small>
                 </td>
                 <td data-label={heads[3]}>
                   <span className="od-badge" data-done={delivered(r)}>
@@ -495,7 +736,7 @@ export default function OrderDesk({
                     disabled={busy}
                     onClick={() => {
                       fail("");
-                      select(r);
+                      inspect(r);
                     }}
                   >
                     Manage <ArrowUpRight size={14} />
@@ -507,7 +748,13 @@ export default function OrderDesk({
         </table>
       </div>
       {!list.length && (
-        <p role="status">{busy ? "Loading…" : enquiries ? "No matching enquiries." : "No matching orders."}</p>
+        <p role="status">
+          {busy
+            ? "Loading…"
+            : enquiries
+              ? "No matching enquiries."
+              : "No matching orders."}
+        </p>
       )}
       {list.length > 20 && (
         <footer>
@@ -532,7 +779,12 @@ export default function OrderDesk({
             people={people}
           />
         ) : (
-          <Manage {...modal} postgres={postgres} r={selected} />
+          <Manage
+            key={selected.key + ":" + selected.web.revision}
+            {...modal}
+            postgres={postgres}
+            r={selected}
+          />
         ))}
     </section>
   );

@@ -307,6 +307,28 @@ test(
       await mongoose.model("InvoiceLink").updateMany({saleId:sid},{expiresAt:new Date(0)});
       await download().expect(404);
     });
+    await t.test("Direct bridal order with inline visitor is atomic and retry safe",async()=>{
+      const body={key:randomUUID(),customerKey:"new",name:"Bride",phone:"9123456780",
+        kind:"bridal",details:{Garment:"Lehenga","Needed by":"2030-01-01","Wedding date":"2030-01-02"},
+        quote:"40000",payment:"5000",method:"UPI",received:true};
+      const path="/admin/showroom-orders";
+      await call(path,{...body,payment:"50000"},409);
+      const [first,retry]=await Promise.all([call(path,body),call(path,body)]);
+      assert.equal(first.orderId,retry.orderId);
+      assert.match(first.invoiceNumber,/^KC-STUDIO-/);
+      const entry=(await call("/admin/pos/invoices")).find(i=>i.orderId===first.orderId);
+      assert.equal(entry.source,"showroom");
+      assert.equal(entry.due,3500000);
+      const result=await call("/admin/pos/sales/order:"+first.orderId+"/link",{phone:"91"+body.phone});
+      await request(app).post("/invoice-download").send({token:result.token}).expect(200).expect("Content-Type",/pdf/);
+      const feed=await call("/admin/pos/activity");
+      assert.ok(feed.sales.some(([k])=>k.startsWith("t")));
+      const existing=(await call("/admin/customers")).find(p=>p.name===body.name);
+      const next=await call(path,{...body,key:randomUUID(),customerKey:existing.key,kind:"regular",
+        details:{Garment:"Kurta","Needed by":"2030-02-01"}});
+      assert.notEqual(next.orderId,first.orderId);
+      assert.equal((await call("/admin/customers")).filter(p=>p.name===body.name).length,1);
+    });
     await t.test("Private bridal and custom references, retry safety and failed upload rollback",async()=>{
       Object.assign(process.env,{CLOUDINARY_CLOUD_NAME:"fake",CLOUDINARY_API_KEY:"fake",CLOUDINARY_API_SECRET:"fake"});
       const photos=cloudinary.v2.uploader;

@@ -1,3 +1,4 @@
+import {activity,invoiceRegister} from "../services/desk.js";
 import {issueLink} from "../services/invoiceDelivery.js";
 import {rateLimit} from "express-rate-limit";
 import {buyerCode,salesRegister} from "../services/salesRegister.js";
@@ -36,7 +37,7 @@ const handle = (fn) => async (req, res) => {
     console.error("POS operation failed", e.code || e.name);
     res.status(503).json({
       message:
-        "Could not confirm the result. Check Sales & invoices or retry the same request.",
+        "Could not confirm the result. Check Invoices or retry the same request.",
     });
   }
 };
@@ -105,4 +106,6 @@ pos.get(
 pos.post("/sales/:id/link", rateLimit({windowMs:60000,limit:30}), handle(async (req,res,db)=>{
   res.json(await issueLink(db,req.params.id,req.body?.phone,lookup));
 }));
+pos.get("/activity",handle(async(req,res,db)=>res.json(await activity(db))));
+pos.get("/invoices",handle(async(req,res,db)=>res.json(await invoiceRegister(db))));
 export default pos;

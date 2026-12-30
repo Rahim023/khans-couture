@@ -1,3 +1,4 @@
+import { orderReceipt } from "./orderInvoice.js";
 import { createHash, randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import User from "../models/User.js";
@@ -8,22 +9,25 @@ import { SaleError } from "./pos.js";
 
 // A browser may confirm a displayed recipient, but cannot choose the destination.
 async function invoiceRecipient(db, id, expected, lookup, recipient) {
-  const {
-    rows: [row],
-  } = await db.query(
-    `SELECT s.status, i.snapshot, c."customerId", c."mongoUserId", c.phone
+  const order = id.startsWith("order:");
+  const row = order
+    ? await orderReceipt(id.slice(6), "", true, db)
+    : (
+        await db.query(
+          `SELECT s.status, i.snapshot, c."customerId", c."mongoUserId", c.phone
        FROM "Invoice" i JOIN "Sale" s ON s.id=i."saleId"
        JOIN "Customer" c ON c.id=s."customerId" WHERE s.id=$1`,
-    [id],
-  );
+          [id],
+        )
+      ).rows[0];
   const sale = row?.snapshot;
   if (
     !sale ||
     sale.cancelled ||
-    row.status === "cancelled" ||
+    row.status?.toLowerCase() === "cancelled" ||
     !row.customerId ||
     row.customerId === WALK_ID ||
-    sale.buyer?.type !== "Registered" ||
+    (!order && sale.buyer?.type !== "Registered") ||
     sale.buyer.customerId === WALK_ID
   )
     throw new SaleError(
@@ -74,12 +78,10 @@ export async function openInvoice(req, res) {
     "X-Robots-Tag": "noindex, nofollow",
   });
   const unavailable = () =>
-    res
-      .status(404)
-      .json({
-        message:
-          "This link has expired or is unavailable. Ask the showroom for a new invoice link.",
-      });
+    res.status(404).json({
+      message:
+        "This link has expired or is unavailable. Ask the showroom for a new invoice link.",
+    });
   try {
     const token = req.body?.token;
     if (typeof token !== "string" || !/^[\w-]{43}$/.test(token))

@@ -1,3 +1,4 @@
+import {useMemberUpdates} from "../studio/DeskActivity";
 import ReferenceGallery from "./ReferenceGallery";
 import { SiteImage } from "../media/Media";
 import React, { useState, useEffect, useRef } from "react";
@@ -135,7 +136,7 @@ function Overlay({ close, title, children, compact = false }) {
     </dialog>
   );
 }
-const kindName = kind => ({ bridal:"Bridal", regular:"Custom", available:"Available stock", unavailable:"Unavailable stock" })[kind] || "Enquiry";
+const kindName = kind => ({ bridal:"Bridal", regular:"Custom", available:"Product", unavailable:"Special request" })[kind] || "Enquiry";
 function Record({ row: r, open }) {
   const bridal = r.kind === "bridal";
   const index = ["available","unavailable"].includes(r.kind) ? null : progress[r.stage];
@@ -153,7 +154,7 @@ function Record({ row: r, open }) {
         </p>
         {r.quote != null && r.stage !== "cancelled" && (
           <p className="aj-balance">
-            {r.confirmed
+            {r.confirmed || r.stage==="payment_received"
               ? balance > 0
                 ? "Balance " + money(balance)
                 : "Paid in full"
@@ -246,6 +247,9 @@ function Details({ row: r, close, refresh }) {
           </li>
         ))}
       </ol>
+      {!!r.deferred?.length && <p>Kept for later · {r.deferred.join(", ")}</p>}
+      {r.parentEnquiry && <p>Continued from {r.parentEnquiry}</p>}
+      {r.neededBy && <p>Needed by {r.neededBy}</p>}
       <h3>Payments</h3>
       {r.payments.length ? (
         r.payments.map(({ at, method, amount }, i) => (
@@ -259,7 +263,7 @@ function Details({ row: r, close, refresh }) {
       ) : (
         <p>No payments recorded.</p>
       )}
-      {r.requestId && !r.confirmed && r.stage !== "cancelled" && (
+      {r.requestId && !r.payments.length && !r.confirmed && r.stage !== "cancelled" && (
         <details>
           <summary>Cancel enquiry</summary>
           <form onSubmit={cancel}>
@@ -408,6 +412,12 @@ export default function Journal() {
       window.removeEventListener("focus", update);
     };
   }, [refresh, signed, account]);
+  useMemberUpdates("enquiries");
+  useEffect(()=>{
+    const refresh=()=>reload(n=>n+1);
+    window.addEventListener("kc-member-update",refresh);
+    return ()=>window.removeEventListener("kc-member-update",refresh);
+  },[]);
   async function remove(row) {
     if (busy) return;
     lock(true);

@@ -1,8 +1,9 @@
-import {changeWithStock} from "./websiteStock.js";
-import {StockError} from "./inventory.js";
-import {costLookup, snapshotCost} from "./orderCosts.js";
+import { phoneKey } from "./customerIdentity.js";
+import { changeWithStock } from "./websiteStock.js";
+import { StockError } from "./inventory.js";
+import { costLookup, snapshotCost } from "./orderCosts.js";
 import { createHash } from "node:crypto";
-import {syncBag} from "./submittedBag.js";
+import { syncBag } from "./submittedBag.js";
 import Order from "../models/orders.js";
 import Product from "../models/Products.js";
 import Signature from "../models/Signature.js";
@@ -23,11 +24,19 @@ function field(s = "", limit = 150) {
   check(typeof s === "string" && s.length <= limit, "Check the order details.");
   return s.trim();
 }
-export function priceLines(lines, products, requestOnly = false, checkUnavailable = false) {
+export function priceLines(
+  lines,
+  products,
+  requestOnly = false,
+  checkUnavailable = false,
+) {
   const sums = new Map();
   let total = 0;
   const items = lines.map((line) => {
-    check(typeof line?.productId==="string" && line.productId.trim(),"Check the product reference.");
+    check(
+      typeof line?.productId === "string" && line.productId.trim(),
+      "Check the product reference.",
+    );
     const p = products.get(line.productId);
     check(
       p &&
@@ -71,14 +80,24 @@ export function priceLines(lines, products, requestOnly = false, checkUnavailabl
     }
     if (checkUnavailable) {
       const available = tracked
-        ? p.variants.filter(v => (!size || v.size === size) && (!colour || v.colour === colour))
-          .reduce((sum, v) => sum + Number(v.stock || 0), 0)
+        ? p.variants
+            .filter(
+              (v) =>
+                (!size || v.size === size) && (!colour || v.colour === colour),
+            )
+            .reduce((sum, v) => sum + Number(v.stock || 0), 0)
         : Number(p.stock || 0);
-      check(available < quantity, "This piece is available. Refresh the product and select your options.");
+      check(
+        available < quantity,
+        "This piece is available. Refresh the product and select your options.",
+      );
     }
     if (requestOnly && tracked && !variant) {
-      check((!size || p.variants.some(v => v.size === size)) &&
-        (!colour || p.variants.some(v => v.colour === colour)), "Check the requested variant.");
+      check(
+        (!size || p.variants.some((v) => v.size === size)) &&
+          (!colour || p.variants.some((v) => v.colour === colour)),
+        "Check the requested variant.",
+      );
     }
     const key = JSON.stringify([String(p._id), tracked ? variant?.sku : ""]);
     const count = (sums.get(key) || 0) + quantity;
@@ -109,6 +128,14 @@ async function quote(lines, requestOnly = false, checkUnavailable = false) {
     Array.isArray(lines) && lines.length > 0 && lines.length <= 60,
     "Choose 1 to 60 items.",
   );
+  return priceLines(
+    lines,
+    await catalogue(lines),
+    requestOnly,
+    checkUnavailable,
+  );
+}
+async function catalogue(lines) {
   const ids = [...new Set(lines.map((l) => field(l?.productId)))];
   const found = await Product.find({
     _id: { $in: ids },
@@ -138,17 +165,49 @@ async function quote(lines, requestOnly = false, checkUnavailable = false) {
         products.set(String(s.id), p);
     }
   }
-  return priceLines(lines, products, requestOnly, checkUnavailable);
+  return products;
+}
+
+// Compare each variant against sellable units, including repeated bag lines.
+export async function availability(orders) {
+  const pending = orders.filter(
+    (o) => o.status === "Pending" && !o.paymentRecorded && o.items?.length,
+  );
+  if (!pending.length) return orders;
+  const products = await catalogue(pending.flatMap((o) => o.items));
+  for (const order of pending) {
+    const allocated = new Map();
+    for (const item of order.items) {
+      const product = products.get(item.productId);
+      const variant =
+        product?.inventoryMode === "postgres"
+          ? product.variants.find(
+              (v) =>
+                (v.size || "") === (item.size || "") &&
+                (v.colour || "") === (item.colour || "") &&
+                (!item.sku || item.sku === v.sku),
+            )
+          : product;
+      const key = JSON.stringify([item.productId, variant?.sku]);
+      const remaining = allocated.get(key) ?? Number(variant?.stock || 0);
+      item.available =
+        !!product &&
+        !["draft", "archived"].includes(product.status) &&
+        product.salesChannels?.online !== false &&
+        remaining >= item.quantity;
+      allocated.set(key, remaining - item.quantity);
+    }
+    order.unavailable = order.items.some((i) => !i.available);
+  }
+  return orders;
 }
 function fail(res, e) {
   if (e instanceof OrderIssue || e instanceof StockError)
     return res.status(409).json({ message: e.message });
   console.error("Order operation failed", e.name, e.code);
-  return res
-    .status(503)
-    .json({
-      message: "Could not confirm the change. Refresh orders before retrying.",
-    });
+  return res.status(503).json({
+    message: "Could not confirm the change. Refresh orders before retrying.",
+  });
 }
 export async function checkout(req, res) {
   try {
@@ -158,10 +217,20 @@ export async function checkout(req, res) {
       "Invalid checkout reference.",
     );
     const unavailable = req.body.unavailable === true;
-    check(!unavailable || (items?.length === 1 && !req.body.consume), "Request one unavailable piece at a time.");
+    check(
+      !unavailable || (items?.length === 1 && !req.body.consume),
+      "Request one unavailable piece at a time.",
+    );
     const checkoutKey = req.user.id + ":" + key;
     const fingerprint = createHash("sha256")
-      .update(JSON.stringify({ items, note, address, ...(unavailable ? { unavailable } : {}) }))
+      .update(
+        JSON.stringify({
+          items,
+          note,
+          address,
+          ...(unavailable ? { unavailable } : {}),
+        }),
+      )
       .digest("hex");
     const result = async (o) => {
       check(
@@ -172,8 +241,10 @@ export async function checkout(req, res) {
         o.status === "Pending",
         "This request was already handled. Check My orders.",
       );
-      const bagSynced = req.body.consume === true
-        ? await syncBag(o).catch(()=>false) : undefined;
+      const bagSynced =
+        req.body.consume === true
+          ? await syncBag(o).catch(() => false)
+          : undefined;
       return res.json({
         bagSynced,
         reference: o.enquiryId || o.orderId,
@@ -197,7 +268,7 @@ export async function checkout(req, res) {
       user: u._id,
       customer: {
         name: u.username,
-        phone: u.phone,
+        phone: "+" + phoneKey(u.phone, u.country),
         email: u.email,
         customerId: u.customerId,
         userId: u.id,
@@ -284,11 +355,39 @@ export async function manageWebsite(req, res) {
       o && b.revision === (o.revision || 0),
       "Order changed. Refresh and try again.",
     );
-    const consulting = o.status === "Pending" && b.status === "Consulting";
-    if (consulting) check(!b.payment && !o.consulting, "Consultation cannot collect payment.");
+    const pending = o.status === "Pending";
+    const consulting = pending && b.status === "Consulting";
+    const record = pending && b.status === "Payment received";
+    const issue = pending && b.status === "Ordered";
+    const actor = String(req.user._id);
+    if (o.paymentRecorded)
+      check(
+        issue && !b.payment,
+        "Generate the invoice for this payment first.",
+      );
+    if (consulting)
+      check(
+        !b.payment &&
+          (!o.consulting ||
+            (b.neededBy && b.neededBy !== o.neededBy) ||
+            (b.deliveryText && b.deliveryText !== o.deliveryText)),
+        "Update the requested date or delivery details, or choose another stage.",
+      );
     const update = consulting
       ? { $set: { consulting: true }, $inc: { revision: 1 } }
-      : orderChange(o, b, String(req.user._id));
+      : orderChange(o, record ? { ...b, status: "Ordered" } : b, actor);
+    if ((record || consulting) && b.deliveryText)
+      update.$set.deliveryText = field(b.deliveryText, 1500);
+    if (pending && b.neededBy && !o.paymentRecorded) {
+      const day = field(b.neededBy, 10);
+      check(
+        /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+          !isNaN(Date.parse(day)) &&
+          new Date(day).toISOString().slice(0, 10) === day,
+        "Check the requested date.",
+      );
+      update.$set.neededBy = day;
+    }
     const filter = {
       _id: o._id,
       status: o.status,
@@ -296,29 +395,139 @@ export async function manageWebsite(req, res) {
       stockTask: { $exists: false },
     };
     let movement, lines;
-    if (o.status === "Pending" && b.status === "Ordered") {
+    if (issue && o.paymentRecorded) {
+      const invoice = await issueInvoice(
+        o.enquiryId || o.orderId,
+        o.customer,
+        o.items,
+        Math.round(o.totalINR * 100),
+        o.payments[0],
+      );
+      Object.assign(update.$set, {
+        invoice,
+        invoiceNumber: invoice.number,
+        confirmedAt: new Date(),
+        consulting: false,
+        paymentRecorded: false,
+        orderId: o.orderId || (await nextOrderId()),
+      });
+      if (o.deferred?.length) {
+        // Publish the remaining request and the issued order together, even on retries.
+        const next = await nextEnquiryId();
+        let saved;
+        await Order.db.transaction(async (session) => {
+          const changed = await Order.findOneAndUpdate(
+            filter,
+            { ...update, $unset: { deferred: 1 } },
+            { session, new: true },
+          );
+          check(changed, "Order changed. Refresh and try again.");
+          await Order.create(
+            [
+              {
+                enquiryId: next,
+                parentEnquiry: o.enquiryId,
+                checkoutKey: "split:" + o._id,
+                customer: o.customer,
+                user: o.user,
+                source: "Website",
+                status: "Pending",
+                paidPaise: 0,
+                customerNote: o.customerNote,
+                deliveryText: o.deliveryText,
+                neededBy: o.neededBy,
+                items: o.deferred,
+                totalINR:
+                  o.deferred.reduce(
+                    (s, i) => s + Math.round(i.price * 100) * i.quantity,
+                    0,
+                  ) / 100,
+              },
+            ],
+            { session },
+          );
+          saved = changed;
+        });
+        return res.json(saved);
+      }
+    } else if (record || issue) {
       const payment = update.$push?.payments;
-      check(payment?.amount > 0, "Confirm an advance or full payment to issue the invoice.");
-      const manufacture = o.unavailable && b.manufacture === true;
-      const priced = await quote(o.items, manufacture);
-      const invoice = await issueInvoice(o.enquiryId || o.orderId, o.customer, priced.items,
-        Math.round(o.totalINR * 100), payment);
-      Object.assign(update.$set, { invoice, invoiceNumber: invoice.number,
-        confirmedAt: payment.at, madeToOrder: !!manufacture, consulting: false });
-      if (!manufacture) update.$set.merchandiseCostPaise = await snapshotCost(priced.items);
-      if (!manufacture && mode() === "postgres") {
+      check(
+        payment?.amount > 0,
+        "Confirm an advance or full payment to issue the invoice.",
+      );
+      const plan =
+        b.plan ??
+        o.items.map(() =>
+          o.unavailable && b.manufacture === true ? "make" : "stock",
+        );
+      check(
+        Array.isArray(plan) &&
+          plan.length === o.items.length &&
+          plan.every((x) => ["make", "stock", "later"].includes(x)) &&
+          plan.some((x) => x !== "later") &&
+          (record || !plan.includes("later")),
+        "Choose at least one piece for payment.",
+      );
+      const kept = o.items.filter((_, i) => plan[i] !== "later");
+      const deferred = o.items.filter((_, i) => plan[i] === "later");
+      lines = o.items.filter((_, i) => plan[i] === "stock");
+      if (lines.length) lines = (await quote(lines)).items;
+      const priced = await quote(kept, true);
+      const included = plan.filter((x) => x !== "later");
+      priced.items.forEach((item, i) => (item.fulfilment = included[i]));
+      const total = Math.round(priced.totalINR * 100);
+      check(payment.amount <= total, "Payment exceeds the selected pieces.");
+      const manufacture = plan.includes("make");
+      Object.assign(update.$set, priced, {
+        madeToOrder: manufacture,
+        consulting: false,
+      });
+      if (record)
+        Object.assign(update.$set, {
+          status: "Pending",
+          paymentRecorded: true,
+          deferred,
+        });
+      else {
+        const invoice = await issueInvoice(
+          o.enquiryId || o.orderId,
+          o.customer,
+          priced.items,
+          total,
+          payment,
+        );
+        Object.assign(update.$set, {
+          invoice,
+          invoiceNumber: invoice.number,
+          confirmedAt: payment.at,
+        });
+      }
+      if (!manufacture)
+        update.$set.merchandiseCostPaise = await snapshotCost(priced.items);
+      if (lines.length && mode() === "postgres") {
         movement = "sale";
-        lines = priced.items;
         update.$set.stockDeducted = true;
-      } else if (!o.orderId) update.$set.orderId = await nextOrderId();
+      } else if (issue && !o.orderId) update.$set.orderId = await nextOrderId();
     } else if (o.stockDeducted && b.status === "Cancelled") {
       movement = "return";
       update.$set.stockDeducted = false;
     }
     const saved = movement
-      ? await changeWithStock(filter, update, movement, String(req.user._id), lines)
-      : await Order.findOneAndUpdate(filter, update, { new: true, runValidators: true });
+      ? await changeWithStock(
+          filter,
+          update,
+          movement,
+          String(req.user._id),
+          lines,
+        )
+      : await Order.findOneAndUpdate(filter, update, {
+          new: true,
+          runValidators: true,
+        });
     check(saved, "Order changed. Refresh and try again.");
+    if (consulting)
+      return res.json((await availability([saved.toObject()]))[0]);
     return res.json(saved);
   } catch (e) {
     return fail(res, e);
@@ -340,7 +549,8 @@ export async function tailoringForAccount(db, userId) {
   return rows.map((r) => ({
     _id: "custom-" + r.reference,
     orderId: r.orderId || r.reference,
-    invoiceNumber: r.invoiceNumber, enquiryId: r.reference,
+    invoiceNumber: r.invoiceNumber,
+    enquiryId: r.reference,
     custom: true,
     createdAt: r.issued || r.created,
     status: r.stage.replaceAll("_", " ").replace(/^./, (s) => s.toUpperCase()),

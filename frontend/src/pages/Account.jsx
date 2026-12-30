@@ -1,3 +1,4 @@
+import {useMemberUpdates} from "../studio/DeskActivity";
 import Reviews from "../reviews/Reviews";
 import Footer from "../components/Footer";
 import React, { useEffect, useState } from "react";
@@ -11,6 +12,7 @@ import { api } from "../services/api";
 import { QrCode, Star, Scissors, ArrowRight, ClipboardList, Heart, Package, ShoppingBag, ShieldCheck } from "lucide-react";
 
 export default function Account() {
+  const updates=useMemberUpdates("account");
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [orders, setOrders] = useState([]);
@@ -39,10 +41,13 @@ export default function Account() {
 
   useEffect(() => {
     if (!localStorage.getItem("token")) { setOrdersLoading(false); return; }
-    api.get("/orders/my-orders")
+    const update=()=>api.get("/orders/my-orders")
       .then((response) => setOrders(Array.isArray(response.data) ? response.data : []))
       .catch(() => setOrdersError("We couldn't load your orders. Please try again later."))
       .finally(() => setOrdersLoading(false));
+    update();
+    window.addEventListener("kc-member-update",update);
+    return ()=>window.removeEventListener("kc-member-update",update);
   }, []);
 
   if (!user) {
@@ -86,7 +91,7 @@ export default function Account() {
               ["/cart","Shopping bag",ShoppingBag],
               user.isAdmin || user.role==="admin"?["/admin","Admin dashboard",ShieldCheck]:["/account#reviews","My reviews",Star],
               ["/custom-order","New custom order",Scissors]
-            ].map(([to,label,Icon])=><Link to={to} key={to}><Icon size={23}/>{label}<ArrowRight size={16}/></Link>)}
+            ].map(([to,label,Icon])=><Link to={to} key={to}><Icon size={23}/>{label}{!!updates[to==="/orders"?"orders":to==="/my-atelier"?"enquiries":""]&&<b className="kc-count">{updates[to==="/orders"?"orders":"enquiries"]}</b>}<ArrowRight size={16}/></Link>)}
           </nav>
           <section className="kc-member-info">
             <Profile user={user} onSave={saved}/>

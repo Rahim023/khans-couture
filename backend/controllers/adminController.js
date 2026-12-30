@@ -1,3 +1,4 @@
+import {availability} from "../services/websiteOrders.js";
 import {snapshotCost} from "../services/orderCosts.js";
 import { saveContact, contactError } from "../services/webContact.js";
 import {enrich,attributes,syncReference} from "../services/catalogueSettings.js";
@@ -41,8 +42,10 @@ export const getAdminOverview = async (req, res) => {
 };
 
 export const getAdminOrders = async (req, res) => {
-  const orders = await Order.find().populate("user", "username email phone").sort({ createdAt: -1 });
-  res.json(orders);
+  try {
+    const orders = await Order.find().populate("user", "username email phone").sort({ createdAt: -1 }).lean();
+    res.json(await availability(orders));
+  } catch { res.status(503).json({message:"Unable to check current stock. Refresh before taking payment."}); }
 };
 
 export const getAdminProducts = async (req, res) => {

@@ -74,7 +74,7 @@ function History({ data, tab, choose, go }) {
       id: o.orderId || o.enquiryId,
       name: o.status === "Pending" || !o.orderId ? "Website enquiry" : "Website order",
       when: o.createdAt,
-      status: o.status,
+      status: o.paymentRecorded?"Payment received":o.consulting?"Consultation":o.status,
       paid: o.paidPaise,
       total: Math.round(o.totalINR * 100),
       due:
@@ -426,7 +426,7 @@ export default function CustomerCard({
         ) : (
           <button className="st-main" onClick={() => open({ person: c })}>
             <UserRound size={16} />
-            New enquiry
+            New showroom order
           </button>
         )}
       </footer>

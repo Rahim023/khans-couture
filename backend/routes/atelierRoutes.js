@@ -12,7 +12,7 @@ import { database, mode } from "../services/inventory.js";
 import { SaleError } from "../services/pos.js";
 import protect from "../middleware/authMiddleware.js";
 import { isCustomer } from "../services/studioCustomers.js";
-import { customerEnquiries, capture, tx, updateJob } from "../services/atelier.js";
+import { customerEnquiries, showroomOrder, capture, tx, updateJob } from "../services/atelier.js";
 import {repairCustomer} from "../services/customerRepair.js";
 import { addCustomer, directory } from "../services/studioCustomers.js";
 export const publicEnquiries = express.Router(),
@@ -33,18 +33,30 @@ const route = (fn) => async (req, res) => {
   }
 };
 const actor = (req) => req.user.username || String(req.user._id);
+publicEnquiries.get("/activity",protect,route(async(pool,req)=>{
+ const id=String(req.user._id);
+ const [web,jobs]=await Promise.all([
+   Order.find({user:id,hiddenByCustomer:{$ne:true}}).select("orderId status updatedAt").lean(),
+   pool.query(`SELECT e.reference,e.version,e.work->>'orderId' AS issued FROM "Enquiry" e
+     LEFT JOIN "Customer" c ON c.id=e."customerId" WHERE c."mongoUserId"=$1 OR e.work->>'storefrontAdminId'=$1`,[id])
+ ]);
+ const data={orders:[],enquiries:[]};
+ for(const o of web)data[o.orderId&&o.status!=="Pending"?"orders":"enquiries"].push([o._id,0,+o.updatedAt]);
+ for(const j of jobs.rows)data[j.issued?"orders":"enquiries"].push([j.reference,0,j.version]);
+ return data;
+}));
 publicEnquiries.get("/mine", protect, route(async (pool, req) => {
   const [custom, web] = await Promise.all([
     customerEnquiries(pool, req.user._id),
     Order.find({ user: req.user._id, hiddenByCustomer: { $ne: true },
       $or: [{ enquiryId: { $exists: true } }, {status: "Pending"}] })
-      .select("enquiryId orderId invoiceNumber unavailable consulting status items totalINR payments.amount payments.method payments.at createdAt updatedAt").lean(),
+      .select("enquiryId orderId invoiceNumber unavailable consulting paymentRecorded neededBy parentEnquiry deferred.title status items totalINR payments.amount payments.method payments.at createdAt updatedAt").lean(),
   ]);
   const stock = web.map(o => {
     const confirmed = !!o.orderId && o.status !== "Pending" && o.status !== "Cancelled";
-    const stage = o.status === "Pending" ? (o.consulting ? "consultation" : "new_enquiry") : o.status.toLowerCase();
+    const stage = o.status === "Pending" ? (o.paymentRecorded ? "payment_received" : o.consulting ? "consultation" : "new_enquiry") : o.status.toLowerCase();
     return {
-      requestId: o._id, reference: o.enquiryId || o.orderId, orderId: confirmed ? o.orderId : undefined, confirmed,
+      requestId: o._id, deferred:o.deferred?.map(i=>i.title), neededBy:o.neededBy, parentEnquiry:o.parentEnquiry, reference: o.enquiryId || o.orderId, orderId: confirmed ? o.orderId : undefined, confirmed,
       kind: o.unavailable ? "unavailable" : "available", source: "website", stage,
       created: o.createdAt, history: [{ stage, at: o.updatedAt }], photos: [],
       garment: o.items.map(i => [i.title, i.colour, i.size, "× " + i.quantity].filter(Boolean).join(" · ")).join(", "),
@@ -83,6 +95,7 @@ publicEnquiries.post(
   }),
 );
 publicEnquiries.get("/:reference/photos/:index",protect,(req,res)=>readReference(req,res));
+atelierAdmin.post("/showroom-orders",route((pool,req)=>tx(pool,db=>showroomOrder(db,req.body,actor(req)))));
 atelierAdmin.get("/enquiries/:reference/photos/:index",(req,res)=>readReference(req,res,true));
 atelierAdmin.get(
   "/customers",

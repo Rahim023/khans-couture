@@ -120,7 +120,7 @@ export async function profile(db, key) {
     ),
     c.source === "Website"
       ? Order.find({ user: c.key })
-          .select("orderId enquiryId totalINR paidPaise payments.amount payments.at payments.method status createdAt -_id")
+          .select("orderId enquiryId invoiceNumber paymentRecorded consulting totalINR paidPaise payments.amount payments.at payments.method status createdAt -_id")
           .sort({ createdAt: -1 })
           .lean()
       : [],

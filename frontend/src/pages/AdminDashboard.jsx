@@ -1,3 +1,5 @@
+import Register from "../studio/Register";
+import {useDesk,Trend} from "../studio/DeskActivity";
 import { SiteImage } from "../media/Media";
 import WebsiteMedia from "../media/WebsiteMedia";
 import Reviews from "../reviews/Reviews";
@@ -6,7 +8,6 @@ import OrderDesk from "../studio/OrderDesk";
 import PopupModal from "../components/PopupModal";
 import Studio from "../studio/Studio";
 import {Provider,Settings,Details,Visibility,Profit} from "../intake/Settings";
-import Invoices from "../pos/Invoices";
 import SaleDesk from "../pos/SaleDesk";
 import { emptySale } from "../pos/sale.mjs";
 import {Settings2, ReceiptText, Inbox} from "lucide-react";
@@ -148,7 +149,7 @@ export default function AdminDashboard() {
   const tab = [
     "products",
     "upload","settings","business","reviews",
-    "inventory", "pos", "sales",
+    "inventory", "pos", "sales","invoices",
     "users",
     "custom",
     "enquiries",
@@ -268,6 +269,7 @@ export default function AdminDashboard() {
       const body = await response.json().catch(() => ({}));
       throw Object.assign(new Error(body.message || "Request failed"),{status:response.status});
     }
+    if(options.method && options.method!=="GET")window.dispatchEvent(new Event("kc-refresh-feed"));
     return response;
   };
 
@@ -476,10 +478,12 @@ export default function AdminDashboard() {
     });
   };
 
+  const feed=useDesk(authFetch,user,tab,inventoryMode==="postgres");
   const nav = [
     ["overview", "Overview", LayoutDashboard],
     ["pos", "New sale", ReceiptText],
-    ["sales", "Sales & invoices", FileSpreadsheet],
+    ["sales", "Sales", ReceiptText],
+    ["invoices","Invoices",FileSpreadsheet],
     ["enquiries", "Enquiries", Inbox],
     ["orders", "Orders", ShoppingBag],
     ["custom", "Custom orders", Scissors],
@@ -554,15 +558,16 @@ export default function AdminDashboard() {
             aria-expanded={menu}
             onClick={() => expand(!menu)}
           >
+            {!menu&&Object.values(feed.counts).some(Boolean)&&<span className="kc-count">{Object.values(feed.counts).reduce((a,b)=>a+b,0)}</span>}
             {menu ? <X /> : <Menu />}
           </button>
         </div>
         <nav aria-label="Administration" className={menu ? "ko-open" : ""}>
           {nav.map(([key, label, Icon], i) => (
             <React.Fragment key={key}>
-              {[0, 5, 10].includes(i) && (
+              {[0, 6, 11].includes(i) && (
                 <small>
-                  {i === 0 ? "Business" : i === 5 ? "Management" : "Tools"}
+                  {i === 0 ? "Business" : i === 6 ? "Management" : "Tools"}
                 </small>
               )}
               <button
@@ -571,8 +576,8 @@ export default function AdminDashboard() {
               >
                 <Icon size={18} />
                 {label}
-                {key === "enquiries" && overview.pendingOrders > 0 ? (
-                  <b>{overview.pendingOrders}</b>
+                {feed.counts[key] > 0 ? (
+                  <b aria-label={feed.counts[key]+" unread updates"}>{feed.counts[key]}</b>
                 ) : null}
               </button>
             </React.Fragment>
@@ -674,6 +679,7 @@ export default function AdminDashboard() {
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.24 }}
             >
+              <Trend feed={feed} tab={tab}/>
               {dashboard && <React.Suspense fallback={<p>Opening dashboard…</p>}>
                 <BusinessDashboard request={authFetch} go={setTab} user={user} logout={logout} people={users.filter(u=>u.role!=="admin")} orders={orders}/>
               </React.Suspense>}
@@ -688,7 +694,7 @@ export default function AdminDashboard() {
               {tab==="business" && <Business request={authFetch}/>}
               {tab === "media" && <WebsiteMedia />}
               {tab === "announcement" && <AnnouncementEditor />}
-              {tab === "sales" && <Invoices go={setTab} initial={jump} request={authFetch} onStockChange={refreshCatalogue} />}
+              {(tab==="sales"||tab==="invoices") && <Register sales={tab==="sales"} go={setTab} initial={jump} request={authFetch} onStockChange={refreshCatalogue} />}
               {tab === "pos" && (
                 <SaleDesk request={authFetch} sale={sale} setSale={setSale} products={products} users={users}
                   mode={inventoryMode} reload={async () => {
