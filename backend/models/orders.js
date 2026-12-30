@@ -24,6 +24,10 @@ const orderSchema = new mongoose.Schema({
     username: String,
   },
 
+  enquiryId: { type: String, unique: true, sparse: true },
+  unavailable: Boolean, madeToOrder: Boolean, consulting: Boolean,
+  invoiceNumber: String, invoice: { type: mongoose.Schema.Types.Mixed, select: false },
+  confirmedAt: Date,
   checkoutKey:{type:String,unique:true,sparse:true},
   fingerprint:String,source:String,customerNote:String,deliveryText:String,
   merchandiseCostPaise: {type:Number,select:false},

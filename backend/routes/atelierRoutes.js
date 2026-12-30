@@ -1,3 +1,4 @@
+import Order from "../models/orders.js";
 import {parseReferences,referenceBatch,readReference} from "../services/enquiryPhotos.js";
 import {
   leads,
@@ -32,7 +33,26 @@ const route = (fn) => async (req, res) => {
   }
 };
 const actor = (req) => req.user.username || String(req.user._id);
-publicEnquiries.get("/mine",protect,route((pool,req)=>customerEnquiries(pool,req.user._id)));
+publicEnquiries.get("/mine", protect, route(async (pool, req) => {
+  const [custom, web] = await Promise.all([
+    customerEnquiries(pool, req.user._id),
+    Order.find({ user: req.user._id, hiddenByCustomer: { $ne: true },
+      $or: [{ enquiryId: { $exists: true } }, {status: "Pending"}] })
+      .select("enquiryId orderId invoiceNumber unavailable consulting status items totalINR payments.amount payments.method payments.at createdAt updatedAt").lean(),
+  ]);
+  const stock = web.map(o => {
+    const confirmed = !!o.orderId && o.status !== "Pending" && o.status !== "Cancelled";
+    const stage = o.status === "Pending" ? (o.consulting ? "consultation" : "new_enquiry") : o.status.toLowerCase();
+    return {
+      requestId: o._id, reference: o.enquiryId || o.orderId, orderId: confirmed ? o.orderId : undefined, confirmed,
+      kind: o.unavailable ? "unavailable" : "available", source: "website", stage,
+      created: o.createdAt, history: [{ stage, at: o.updatedAt }], photos: [],
+      garment: o.items.map(i => [i.title, i.colour, i.size, "× " + i.quantity].filter(Boolean).join(" · ")).join(", "),
+      productId: o.items[0]?.productId, quote: Math.round(o.totalINR * 100), payments: o.payments || [],
+    };
+  });
+  return [...custom, ...stock].sort((a,b) => new Date(b.created) - new Date(a.created));
+}));
 publicEnquiries.post(
   "/",
   rateLimit({

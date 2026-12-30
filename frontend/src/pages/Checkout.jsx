@@ -60,12 +60,12 @@ export default function Checkout() {
       const token=localStorage.getItem("token");
       const {data}=await api.post("/orders/requests",{items,note,address,key:attempt.current.key,consume:true});
       if(token!==localStorage.getItem("token"))return false;
-      setSaved({message,reference:data.orderId,token,warning:!data.bagSynced});
+      setSaved({message,reference:data.reference,token,warning:!data.bagSynced});
       refreshBag().catch(()=>setSaved(s=>s&&({...s,warning:true})));
-      return "Request "+data.orderId+"\n"+message;
+      return "Request "+data.reference+"\n"+message;
     } catch (e) {
       refresh();
-      setError(e.response?.data?.message || (e.isAxiosError ? "Unable to confirm your request. Check My orders before retrying." : e.message));
+      setError(e.response?.data?.message || (e.isAxiosError ? "Unable to confirm your request. Check My enquiries before retrying." : e.message));
       return false;
     }
   }
@@ -87,7 +87,7 @@ export default function Checkout() {
             <p>Tap Send in WhatsApp to share the details with our boutique.</p>
             {saved.warning&&<p role="alert">Refresh your bag to check its contents. Do not submit this order again.</p>}
             <WhatsAppOrderButton message={"Request "+saved.reference+"\n"+saved.message} label="Reopen WhatsApp" className="at-btn"/>
-            <Link className="cf-link" to={"/order-status/"+saved.reference}>Track request</Link>
+            <Link className="cf-link" to={"/my-atelier?reference="+encodeURIComponent(saved.reference)}>Track request</Link>
             <Link className="cf-link" to="/products">Continue shopping</Link>
           </div> : <>
           <div className="kc-customer-bar"><span>{count} {count === 1 ? "item" : "items"}</span><Link to="/cart">Edit bag</Link></div>
@@ -120,7 +120,7 @@ export default function Checkout() {
                 {hasDemo(cart) && <p role="status">Remove demo pieces before ordering.</p>}
                 {issue?<p role="alert">{issue} <button className="cf-link" onClick={refresh}>Retry</button></p>:!hasDemo(cart)&&!ready&&<p role="status">Checking prices and stock…</p>}
                 {soldOut&&<RequestPiece product={soldOut.product} colour={soldOut.item.colour||soldOut.item.color} size={soldOut.item.size} quantity={soldOut.item.quantity}/>}
-                <p>Continuing saves a pending request to your account before WhatsApp opens.</p>
+                <p>Continuing saves a request in My enquiries before WhatsApp opens.</p>
                 <WhatsAppOrderButton message={message} label="Continue on WhatsApp" onBeforeOpen={review} disabled={hasDemo(cart)||!ready} className="at-btn" />
               </aside>
             </div>

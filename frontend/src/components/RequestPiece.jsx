@@ -35,6 +35,7 @@ export default function RequestPiece({
   });
   return (
     <WhatsAppOrderButton
+      stockRequest={{productId:String(id), size:size || "", colour:colour || "", quantity, price:Number(product.price), unavailable:true}}
       label="Request on WhatsApp"
       message={message}
       className={className}

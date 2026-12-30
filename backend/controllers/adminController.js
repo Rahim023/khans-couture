@@ -7,7 +7,7 @@ import Order from "../models/orders.js";
 import Product from "../models/Products.js";
 import User from "../models/User.js";
 import CustomOrder from "../models/CustomOrder.js";
-import { nextCustomerId, nextOrderId } from "../services/idService.js";
+import { nextCustomerId, nextEnquiryId } from "../services/idService.js";
 import {mode,withStock,database} from "../services/inventory.js";
 import {fields} from "../services/productFields.js";
 import { uploadImageDetails } from "../services/imageUpload.js";
@@ -17,21 +17,21 @@ const cleanText = (value) => String(value ?? "").trim();
 export const getAdminOverview = async (req, res) => {
   try {
     const [orders, products, users, customOrders, revenueRows] = await Promise.all([
-      Order.countDocuments(),
+      Order.countDocuments({ orderId: { $exists: true }, status: { $ne: "Pending" } }),
       Product.countDocuments({status:{$ne:"archived"}}),
       User.countDocuments(),
-      CustomOrder.countDocuments(),
+      CustomOrder.countDocuments({ orderId: { $exists: true } }),
       Order.aggregate([
         { $match: { status: { $nin: ["Pending","Cancelled"] } } },
         { $group: { _id: null, revenue: { $sum: "$totalINR" } } },
       ]),
     ]);
-    const pendingOrders = await Order.countDocuments({ status: { $in: ["Pending","Ordered", "Processing"] } });
+    const pendingOrders = await Order.countDocuments({ status: "Pending" });
     res.json({
       orders,
       products,
       users,
-      customOrders: customOrders + (mode()==="postgres" ? await database().query('SELECT count(*)::int AS n FROM "Enquiry"').then(r=>r.rows[0].n).catch(()=>0) : 0),
+      customOrders: customOrders + (mode()==="postgres" ? await database().query('SELECT count(*)::int AS n FROM "Enquiry" WHERE "tailoringId" IS NOT NULL').then(r=>r.rows[0].n).catch(()=>0) : 0),
       pendingOrders,
       revenue: revenueRows[0]?.revenue || 0,
     });
@@ -189,7 +189,7 @@ export const createAdminOrder = async (req, res) => {
 
     const totalINR = normalizedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const order = await Order.create({
-      orderId: await nextOrderId(),
+      enquiryId: await nextEnquiryId(),
       source:"Admin",paidPaise:0,
       user: user._id,
       customer: {
@@ -213,7 +213,7 @@ export const createAdminOrder = async (req, res) => {
       items: normalizedItems,
       merchandiseCostPaise: await snapshotCost(normalizedItems),
       totalINR,
-      status: "Ordered",
+      status: "Pending",
     });
     res.status(201).json(order);
   } catch (error) {
@@ -291,14 +291,14 @@ export const exportNewOrdersToWorkbook = async (req, res) => {
       "Special Instructions", "Reference Images",
     ];
     const orderRows = [];
-    const normalOrders = await Order.find().sort({ createdAt: 1 }).lean();
+    const normalOrders = await Order.find({orderId:{$exists:true},status:{$ne:"Pending"}}).sort({ createdAt: 1 }).lean();
     for (const order of normalOrders) {
       const address = order.shippingAddress || {};
       const addressText = [address.addressLine1, address.addressLine2].filter(Boolean).join(", ");
       const items = order.items?.length ? order.items : [null];
       for (const item of items) {
         orderRows.push([
-          order.orderId || order._id, "Readymade", order.createdAt || "", order.customer?.customerId || "",
+          order.orderId || order._id, "Readymade", order.confirmedAt || order.createdAt || "", order.customer?.customerId || "",
           order.customer?.name || "", order.customer?.email || "", order.customer?.phone || "", order.status || "",
           item?.title || "", item?.size || "", Number(item?.quantity || 0), Number(item?.price || 0),
           Number(item?.price || 0) * Number(item?.quantity || 0), addressText, address.city || "",
@@ -306,7 +306,7 @@ export const exportNewOrdersToWorkbook = async (req, res) => {
         ]);
       }
     }
-    const customOrders = await CustomOrder.find().sort({ createdAt: 1 }).lean();
+    const customOrders = await CustomOrder.find({orderId:{$exists:true}}).sort({ createdAt: 1 }).lean();
     for (const order of customOrders) {
       orderRows.push([
         order.orderId || "", "Custom", order.createdAt || "", order.customerId || "", order.fullName || "",

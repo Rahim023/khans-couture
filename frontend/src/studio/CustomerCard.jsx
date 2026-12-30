@@ -46,7 +46,7 @@ function History({ data, tab, choose, go }) {
   const { jobs, sales, online, notes } = data;
   const groups = {
     Tailoring: jobs.map((j) => ({
-      id: j.reference,
+      id: j.orderId || j.reference,
       name: j.garment,
       when: j.createdAt,
       status: stage(j.stage),
@@ -71,8 +71,8 @@ function History({ data, tab, choose, go }) {
       action: () => go("sales", { id: s.id }),
     })),
     Website: online.map((o) => ({
-      id: o.orderId,
-      name: "Website order",
+      id: o.orderId || o.enquiryId,
+      name: o.status === "Pending" || !o.orderId ? "Website enquiry" : "Website order",
       when: o.createdAt,
       status: o.status,
       paid: o.paidPaise,
@@ -82,7 +82,7 @@ function History({ data, tab, choose, go }) {
           ? null
           : Math.round(o.totalINR * 100) - o.paidPaise,
       payments: o.payments,
-      action: () => go("orders", { number: o.orderId }),
+      action: () => go(o.status === "Pending" || !o.orderId ? "enquiries" : "orders", { number: o.orderId || o.enquiryId }),
     })),
   };
   const sum = (rows, key) => rows.reduce((n, x) => n + Number(x[key] || 0), 0);

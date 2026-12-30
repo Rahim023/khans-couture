@@ -15,6 +15,7 @@ import express from "express";
 import mongoose from "mongoose";
 import nodemailer from "nodemailer";
 import auth from "../routes/authRoutes.js";
+import {publicEnquiries} from "../routes/atelierRoutes.js";
 import orders from "../routes/orderRoutes.js";
 import cart from "../routes/cartRoutes.js";
 import wishlist from "../routes/wishlistRoutes.js";
@@ -104,6 +105,7 @@ test(
     app.use("/shop", shop);
     app.use("/auth", auth);
     app.use("/orders", orders);
+    app.use("/enquiries",publicEnquiries);
     app.use("/cart", cart);
     app.use("/wishlist", wishlist);
     app.use("/reviews", reviews);
@@ -310,13 +312,16 @@ test(
     assert.equal((await call("/cart")).items.length, 0);
     await call("/cart/selection", { items: [item] });
     assert.equal(
-      (await call("/orders/requests", request)).orderId,
-      pending.orderId,
+      (await call("/orders/requests", request)).reference,
+      pending.reference,
     );
     assert.equal((await call("/cart")).items.length, 1);
     const mine = await call("/orders/my-orders");
-    assert.equal(mine.length, 1);
-    const id = mine[0]._id;
+    assert.equal(mine.length, 0);
+    assert.match(pending.reference,/^ENQ-/);
+    assert.equal(pending.orderId,undefined);
+    assert.equal((await call("/enquiries/mine"))[0].reference,pending.reference);
+    const id = (await Order.findOne({enquiryId:pending.reference})).id;
     token = (await call("/auth/login", admin)).token;
     await t.test(
       "Account order history stays scoped to the current customer",
@@ -476,14 +481,18 @@ test(
         ).rows[0].quantity,
       );
     assert.equal(await stock(), 4);
-    await update({ status: "Ordered", revision: 0 });
+    await update({ status: "Ordered", revision: 0 },409);
+    assert.equal(await stock(),4);
+    const approved = await update({status:"Ordered",revision:0,payment:"25",method:"UPI",received:true});
+    assert.match(approved.orderId,/^ORD-/);
+    assert.ok(approved.invoiceNumber);
     assert.equal(await stock(), 2);
     await update({ status: "Ordered", revision: 0 }, 409);
     await update({ status: "Delivered", revision: 1 }, 409);
     await update({
       status: "Processing",
       revision: 1,
-      payment: "75.25",
+      payment: "50.25",
       method: "Cash",
       received: true,
     });
@@ -506,6 +515,12 @@ test(
     token = customer.token;
     const order = await call("/orders/" + id);
     assert.equal(order.status, "Delivered");
+    assert.equal(order.orderId, approved.orderId);
+    assert.equal(order.invoiceNumber,approved.invoiceNumber);
+    const pdf = await fetch("http://127.0.0.1:"+server.address().port+"/orders/invoice/"+approved.orderId,
+      {headers:{Authorization:"Bearer "+token}});
+    assert.equal(pdf.status,200);
+    assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0,4).toString(),"%PDF");
     assert.equal(order.paidPaise, 20000);
     assert.equal(order.merchandiseCostPaise, undefined);
     assert.equal(order.payments[0].actor, undefined);
@@ -541,17 +556,8 @@ test(
       key: randomUUID(),
       items: [item],
     });
-    const extraId = (await call("/orders/my-orders")).find(
-      (o) => o.orderId === extra.orderId,
-    )._id;
-    token = (await call("/auth/login", admin)).token;
-    await call(
-      "/admin/orders/" + extraId,
-      { status: "Ordered", revision: 0 },
-      200,
-      "PUT",
-    );
-    assert.equal(await stock(), 1);
+    const extraId = (await Order.findOne({enquiryId:extra.reference})).id;
+    assert.equal(await stock(), 2);
     token = customer.token;
     await call("/orders/cancel/" + extraId, { reason: " " }, 400, "PUT");
     await call(
@@ -568,16 +574,16 @@ test(
     const adminToken = (await call("/auth/login", admin)).token;
     const pendingPiece = async () => {
       token = customer.token;
-      const { orderId } = await call("/orders/requests", {
+      const { reference } = await call("/orders/requests", {
         ...request,
         key: randomUUID(),
         items: [item],
         consume: false,
       });
-      return (await Order.findOne({ orderId })).id;
+      return (await Order.findOne({ enquiryId: reference })).id;
     };
     await t.test(
-      "Two approvals compete for one unreserved unit; admin cancellation restores only the winner",
+      "Two approvals compete for one unreserved unit; paid orders cannot be cancelled without settlement",
       async () => {
         const ids = [await pendingPiece(), await pendingPiece()];
         const results = await Promise.all(
@@ -593,7 +599,7 @@ test(
                   "Content-Type": "application/json",
                   Authorization: "Bearer " + adminToken,
                 },
-                body: JSON.stringify({ status: "Ordered", revision: 0 }),
+                body: JSON.stringify({ status: "Ordered", revision: 0, payment:"10",method:"Cash",received:true }),
               },
             );
             await res.text();
@@ -614,6 +620,14 @@ test(
           revision: 1,
           reason: "No longer required",
         };
+        assert.equal(loser.orderId,undefined);
+        assert.equal(loser.invoiceNumber,undefined);
+        await call(winner, cancel, 409, "PUT");
+        assert.equal(await stock(), 1);
+        // Simulate an old unpaid order to verify the pre-existing return path.
+        await Order.updateOne({_id:ids[results.indexOf(200)]}, {
+          $set:{paidPaise:0,payments:[]}, $unset:{invoice:1,invoiceNumber:1}
+        });
         await call(winner, cancel, 200, "PUT");
         await call(winner, cancel, 409, "PUT");
         assert.equal(await stock(), 2);
@@ -650,6 +664,27 @@ test(
         assert.equal(await stock(), 1);
       },
     );
+    await t.test("Unavailable stock enquiry can be consulted and invoiced for manufacturing without deducting stock", async () => {
+      token = customer.token;
+      const pending = await call("/orders/requests",{key:randomUUID(),items:[item],unavailable:true});
+      assert.match(pending.reference,/^ENQ-/);
+      assert.equal(pending.orderId,undefined);
+      const row=(await call("/enquiries/mine")).find(r=>r.reference===pending.reference);
+      assert.equal(row.kind,"unavailable");
+      const path="/admin/orders/"+row.requestId;
+      token=adminToken;
+      await call(path,{status:"Consulting",revision:0},200,"PUT");
+      const body={status:"Ordered",revision:1,payment:"5",received:true,method:"Cash"};
+      await call(path,body,409,"PUT");
+      const issued=await call(path,{...body,manufacture:true},200,"PUT");
+      assert.match(issued.orderId,/^ORD-/);
+      assert.ok(issued.invoiceNumber);
+      assert.equal(issued.madeToOrder,true);
+      assert.equal(await stock(),1);
+      await call(path,{...body,manufacture:true},409,"PUT");
+      token=customer.token;
+      assert.ok((await call("/orders/my-orders")).some(o=>o.orderId===issued.orderId));
+    });
     token = customer.token;
     await call("/auth/forgot-password", { email: form.email });
     assert.match(mail.html, /Reset your password/);

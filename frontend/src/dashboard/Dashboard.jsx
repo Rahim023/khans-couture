@@ -195,8 +195,8 @@ function Desk({ request, user, go, logout, people, orders }) {
           })),
           ...d.stock,
           ...orders.map((o) => ({
-            tab: "orders",
-            number: o.orderId || o._id,
+            tab: o.status === "Pending" || !o.orderId ? "enquiries" : "orders",
+            number: o.orderId || o.enquiryId || o._id,
             name: o.customer?.name,
           })),
           ...d.recent.map((r) => ({ ...r, name: r.buyer })),

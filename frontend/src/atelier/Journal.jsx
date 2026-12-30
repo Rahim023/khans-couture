@@ -135,16 +135,17 @@ function Overlay({ close, title, children, compact = false }) {
     </dialog>
   );
 }
+const kindName = kind => ({ bridal:"Bridal", regular:"Custom", available:"Available stock", unavailable:"Unavailable stock" })[kind] || "Enquiry";
 function Record({ row: r, open }) {
   const bridal = r.kind === "bridal";
-  const index = progress[r.stage];
+  const index = ["available","unavailable"].includes(r.kind) ? null : progress[r.stage];
   const balance = r.quote - r.payments.reduce((n, x) => n + x.amount, 0);
   return (
     <article className="aj-version">
       <Preview row={r} bridal={bridal} />
       <div className="aj-design">
         <small>
-          {bridal ? "Bridal" : "Custom"} · {r.reference}
+          {kindName(r.kind)} · {r.reference}
         </small>
         <h3>{r.garment}</h3>
         <p>
@@ -186,12 +187,30 @@ function Record({ row: r, open }) {
     </article>
   );
 }
-function Details({ row: r, close }) {
+function Details({ row: r, close, refresh }) {
+  const [busy, setBusy] = useState(false);
+  const [error, fail] = useState("");
+  async function cancel(e) {
+    e.preventDefault();
+    if (busy) return;
+    const reason = new FormData(e.currentTarget).get("reason").trim();
+    if (!reason) return fail("Enter a reason.");
+    setBusy(true);
+    try {
+      await api.put("/orders/cancel/" + r.requestId, { reason });
+      close();
+      refresh();
+    } catch (err) {
+      fail(err.response?.data?.message || "Refresh your enquiries before retrying.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const paid = r.payments.reduce((n, x) => n + x.amount, 0);
   return (
     <Overlay title="Enquiry details" close={close}>
       <small>
-        {r.kind === "bridal" ? "Bridal" : "Custom"} · {r.reference}
+        {kindName(r.kind)} · {r.reference}
       </small>
       <h2>{r.garment}</h2>
       <span className={"aj-badge " + r.stage}>{label(r.stage)}</span>
@@ -240,8 +259,18 @@ function Details({ row: r, close }) {
       ) : (
         <p>No payments recorded.</p>
       )}
+      {r.requestId && !r.confirmed && r.stage !== "cancelled" && (
+        <details>
+          <summary>Cancel enquiry</summary>
+          <form onSubmit={cancel}>
+            <label>Reason <input name="reason" maxLength={300} required /></label>
+            {error && <p role="alert">{error}</p>}
+            <button disabled={busy} className="aj-primary">Confirm cancellation</button>
+          </form>
+        </details>
+      )}
       {r.confirmed && (
-        <Link className="aj-primary" to={"/order-status/" + r.reference}>
+        <Link className="aj-primary" to={"/order-status/" + (r.orderId || r.reference)}>
           View order <ArrowRight size={16} />
         </Link>
       )}
@@ -493,7 +522,7 @@ export default function Journal() {
         <Link className="aj-orders" to="/orders">
           View my orders <ArrowRight size={16} />
         </Link>
-        {current && <Details row={current} close={() => inspect(null)} />}
+        {current && <Details row={current} refresh={() => reload(v=>v+1)} close={() => inspect(null)} />}
         {deleting && (
           <Overlay
             title="Delete draft"

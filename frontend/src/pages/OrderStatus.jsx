@@ -1,4 +1,5 @@
 import Footer from "../components/Footer";
+import OrderInvoice from "../components/OrderInvoice";
 import React, { useState, useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import {
@@ -94,7 +95,7 @@ function PendingEnquiries() {
   return <section aria-label="Enquiries" className="cf-panel mb-6">
     <h2>My enquiries</h2>
     {rows.map(row => <Link key={row.reference} className="cf-link flex flex-wrap gap-2 py-2" to={"/my-atelier?reference=" + encodeURIComponent(row.reference)}>
-      <strong>{row.kind === "bridal" ? "Bridal" : "Custom"} · {row.reference}</strong>
+      <strong>{({bridal:"Bridal",regular:"Custom",available:"Available stock",unavailable:"Unavailable stock"})[row.kind]} · {row.reference}</strong>
       <span>{row.garment} · {row.stage === "new_enquiry" ? "Pending request" : row.stage.replaceAll("_", " ")}</span>
       <ArrowRight size={16}/>
     </Link>)}
@@ -209,7 +210,7 @@ export default function OrderStatus() {
                 <div className="cf-bar">
                   <div>
                     <small>
-                      {orderId ? "Order" : "Latest order"} · {date(o.createdAt)}
+                      {orderId ? "Order" : "Latest order"} · {date(o.confirmedAt || o.createdAt)}
                     </small>
                     <h2>{ref(o)}</h2>
                   </div>
@@ -243,6 +244,7 @@ export default function OrderStatus() {
                     <div className="cf-bar"><span>Received</span><b>{money(o.paidPaise/100)}</b></div>
                     <div className="cf-bar"><span>Balance</span><b>{money((Math.round(o.totalINR*100)-o.paidPaise)/100)}</b></div>
                   </>}
+                  <OrderInvoice order={o}/>
                   {o.customerNote && <p>{o.customerNote}</p>}
                   {o.cancelledReason && <p>{o.cancelledReason}</p>}
                 </section>
@@ -330,7 +332,7 @@ export default function OrderStatus() {
                     >
                       <span>
                         {ref(x)}
-                        <small>{date(x.createdAt)}</small>
+                        <small>{date(x.confirmedAt || x.createdAt)}</small>
                       </span>
                       <span>{x.status}</span>
                       <b>{money(x.totalINR)}</b>

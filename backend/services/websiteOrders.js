@@ -12,7 +12,8 @@ import {
 } from "../utils/normalizeProduct.js";
 import { withStock, mode, database } from "./inventory.js";
 import { previewItem } from "./demoCatalogue.js";
-import { nextOrderId } from "./idService.js";
+import { issueInvoice } from "./orderInvoice.js";
+import { nextEnquiryId, nextOrderId } from "./idService.js";
 
 class OrderIssue extends Error {}
 function check(ok, message) {
@@ -22,7 +23,7 @@ function field(s = "", limit = 150) {
   check(typeof s === "string" && s.length <= limit, "Check the order details.");
   return s.trim();
 }
-export function priceLines(lines, products) {
+export function priceLines(lines, products, requestOnly = false, checkUnavailable = false) {
   const sums = new Map();
   let total = 0;
   const items = lines.map((line) => {
@@ -64,24 +65,35 @@ export function priceLines(lines, products) {
         !["discover", "unstitched"].includes(p.section);
       check(
         (!shades.length ? !colour : shades.includes(colour)) &&
-          (size ? sizes.includes(size) : !need),
+          (size ? sizes.includes(size) : requestOnly || !need),
         "Check the size and colour in your bag.",
       );
+    }
+    if (checkUnavailable) {
+      const available = tracked
+        ? p.variants.filter(v => (!size || v.size === size) && (!colour || v.colour === colour))
+          .reduce((sum, v) => sum + Number(v.stock || 0), 0)
+        : Number(p.stock || 0);
+      check(available < quantity, "This piece is available. Refresh the product and select your options.");
+    }
+    if (requestOnly && tracked && !variant) {
+      check((!size || p.variants.some(v => v.size === size)) &&
+        (!colour || p.variants.some(v => v.colour === colour)), "Check the requested variant.");
     }
     const key = JSON.stringify([String(p._id), tracked ? variant?.sku : ""]);
     const count = (sums.get(key) || 0) + quantity;
     sums.set(key, count);
     check(
-      variant && count <= Number(variant.stock),
+      requestOnly || (variant && count <= Number(variant.stock)),
       "This selection is unavailable or exceeds remaining stock.",
     );
-    if (line.sku)
+    if (line.sku && !requestOnly)
       check(line.sku === variant.sku, "The selected SKU has changed.");
     total += Math.round(price * 100) * quantity;
     check(Number.isSafeInteger(total), "Order amount is too large.");
     return {
       productId: String(p._id),
-      sku: variant.sku || "",
+      sku: variant?.sku || "",
       title: p.title,
       price,
       quantity,
@@ -92,7 +104,7 @@ export function priceLines(lines, products) {
   });
   return { items, totalINR: total / 100 };
 }
-async function quote(lines) {
+async function quote(lines, requestOnly = false, checkUnavailable = false) {
   check(
     Array.isArray(lines) && lines.length > 0 && lines.length <= 60,
     "Choose 1 to 60 items.",
@@ -126,7 +138,7 @@ async function quote(lines) {
         products.set(String(s.id), p);
     }
   }
-  return priceLines(lines, products);
+  return priceLines(lines, products, requestOnly, checkUnavailable);
 }
 function fail(res, e) {
   if (e instanceof OrderIssue || e instanceof StockError)
@@ -145,9 +157,11 @@ export async function checkout(req, res) {
       typeof key === "string" && /^[0-9a-f-]{36}$/i.test(key),
       "Invalid checkout reference.",
     );
+    const unavailable = req.body.unavailable === true;
+    check(!unavailable || (items?.length === 1 && !req.body.consume), "Request one unavailable piece at a time.");
     const checkoutKey = req.user.id + ":" + key;
     const fingerprint = createHash("sha256")
-      .update(JSON.stringify({ items, note, address }))
+      .update(JSON.stringify({ items, note, address, ...(unavailable ? { unavailable } : {}) }))
       .digest("hex");
     const result = async (o) => {
       check(
@@ -162,18 +176,19 @@ export async function checkout(req, res) {
         ? await syncBag(o).catch(()=>false) : undefined;
       return res.json({
         bagSynced,
-        orderId: o.orderId,
+        reference: o.enquiryId || o.orderId,
         status: o.status,
         totalINR: o.totalINR,
       });
     };
     const existing = await Order.findOne({ checkoutKey }).lean();
     if (existing) return await result(existing);
-    const priced = await quote(items);
+    const priced = await quote(items, unavailable, unavailable);
     const u = req.user;
     const data = {
       ...priced,
-      orderId: await nextOrderId(),
+      enquiryId: await nextEnquiryId(),
+      unavailable,
       checkoutKey,
       fingerprint,
       source: "Website",
@@ -269,7 +284,11 @@ export async function manageWebsite(req, res) {
       o && b.revision === (o.revision || 0),
       "Order changed. Refresh and try again.",
     );
-    const update = orderChange(o, b, String(req.user._id));
+    const consulting = o.status === "Pending" && b.status === "Consulting";
+    if (consulting) check(!b.payment && !o.consulting, "Consultation cannot collect payment.");
+    const update = consulting
+      ? { $set: { consulting: true }, $inc: { revision: 1 } }
+      : orderChange(o, b, String(req.user._id));
     const filter = {
       _id: o._id,
       status: o.status,
@@ -278,13 +297,20 @@ export async function manageWebsite(req, res) {
     };
     let movement, lines;
     if (o.status === "Pending" && b.status === "Ordered") {
-      const priced = await quote(o.items);
-      update.$set.merchandiseCostPaise = await snapshotCost(priced.items);
-      if (mode() === "postgres") {
+      const payment = update.$push?.payments;
+      check(payment?.amount > 0, "Confirm an advance or full payment to issue the invoice.");
+      const manufacture = o.unavailable && b.manufacture === true;
+      const priced = await quote(o.items, manufacture);
+      const invoice = await issueInvoice(o.enquiryId || o.orderId, o.customer, priced.items,
+        Math.round(o.totalINR * 100), payment);
+      Object.assign(update.$set, { invoice, invoiceNumber: invoice.number,
+        confirmedAt: payment.at, madeToOrder: !!manufacture, consulting: false });
+      if (!manufacture) update.$set.merchandiseCostPaise = await snapshotCost(priced.items);
+      if (!manufacture && mode() === "postgres") {
         movement = "sale";
         lines = priced.items;
         update.$set.stockDeducted = true;
-      }
+      } else if (!o.orderId) update.$set.orderId = await nextOrderId();
     } else if (o.stockDeducted && b.status === "Cancelled") {
       movement = "return";
       update.$set.stockDeducted = false;
@@ -304,7 +330,7 @@ export async function linkedTailoring(userId) {
 }
 export async function tailoringForAccount(db, userId) {
   const { rows } = await db.query(
-    `SELECT e.reference,e.contact,e.phone,e.details->>'Garment' AS garment,
+    `SELECT e.reference,e.work->'invoice'->>'date' AS issued,e.work->>'orderId' AS "orderId",e.work->'invoice'->>'number' AS "invoiceNumber",e.contact,e.phone,e.details->>'Garment' AS garment,
  e.work->>'stage' AS stage,e.work->>'promised' AS promised,e."createdAt" AT TIME ZONE 'UTC' AS created,
  t."agreedPriceInr" AS total,t."advanceInr" AS paid
  FROM "Customer" c JOIN "TailoringOrder" t ON t."customerId"=c.id JOIN "Enquiry" e ON e."tailoringId"=t.id AND e."customerId"=c.id
@@ -313,9 +339,10 @@ export async function tailoringForAccount(db, userId) {
   );
   return rows.map((r) => ({
     _id: "custom-" + r.reference,
-    orderId: r.reference,
+    orderId: r.orderId || r.reference,
+    invoiceNumber: r.invoiceNumber, enquiryId: r.reference,
     custom: true,
-    createdAt: r.created,
+    createdAt: r.issued || r.created,
     status: r.stage.replaceAll("_", " ").replace(/^./, (s) => s.toUpperCase()),
     promised: r.promised,
     customer: { name: r.contact, phone: r.phone },

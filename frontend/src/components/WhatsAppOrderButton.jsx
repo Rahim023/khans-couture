@@ -1,4 +1,5 @@
 import { useMember } from "../access/Member";
+import { api } from "../services/api";
 import React, { useState } from "react";
 import { MessageCircle, Copy } from "lucide-react";
 import PopupModal from "./PopupModal";
@@ -13,6 +14,7 @@ export default function WhatsAppOrderButton({
   message,
   label = "Order on WhatsApp",
   onBeforeOpen,
+  stockRequest,
   disabled = false,
   className = "",
 }) {
@@ -21,6 +23,8 @@ export default function WhatsAppOrderButton({
   const [copyFallback, setCopyFallback] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  const attempt = React.useRef(null);
+  const [requestError, setRequestError] = useState("");
   const [checking, setChecking] = useState(false);
   const handleClick = async () => {
     if (disabled || checking || !requireLogin()) return;
@@ -29,12 +33,25 @@ export default function WhatsAppOrderButton({
       return;
     }
     let outgoing=message;
-    if (onBeforeOpen) {
+    if (onBeforeOpen || stockRequest) {
       setChecking(true);
       try {
-        const prepared=await onBeforeOpen();
-        if(prepared===false)return;
-        if(typeof prepared==="string")outgoing=prepared;
+        const prepared = await onBeforeOpen?.();
+        if (prepared === false) return;
+        if (typeof prepared === "string") outgoing = prepared;
+        if (stockRequest) {
+          const { unavailable, ...item } = stockRequest;
+          const payload = { items: [item], unavailable };
+          const fingerprint = JSON.stringify(payload);
+          if (attempt.current?.fingerprint !== fingerprint)
+            attempt.current = { fingerprint, key: crypto.randomUUID() };
+          const { data } = await api.post("/orders/requests", { ...payload, key: attempt.current.key }, { timeout: 20000 });
+          if (!data.reference) throw Error();
+          outgoing = "Enquiry " + data.reference + "\n" + message;
+        }
+      } catch (error) {
+        setRequestError(error.response?.data?.message || "Check My enquiries before retrying.");
+        return;
       } finally {
         setChecking(false);
       }
@@ -77,6 +94,8 @@ export default function WhatsAppOrderButton({
         </button>
       )}
 
+      <PopupModal isOpen={!!requestError} title="Check your enquiry" message={requestError}
+        closeModal={() => setRequestError("")} tone="warning"/>
       <PopupModal
         isOpen={showConfigError}
         title="WhatsApp is not configured"

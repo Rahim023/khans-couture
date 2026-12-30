@@ -16,7 +16,8 @@ const MeasurementSchema = new mongoose.Schema(
 
 const CustomOrderSchema = new mongoose.Schema(
   {
-    orderId: { type: String, unique: true, sparse: true },
+    enquiryId: { type: String, immutable: true },
+    orderId: { type: String, unique: true, sparse: true, immutable: true },
     customerId: { type: String, sparse: true },
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     orderType: { type: String, enum: ["Single Order", "Wedding Order"], required: true },

@@ -204,7 +204,8 @@ export default function ProductPage({ signature = false }) {
           </div>
           <div className="kc-product-actions" onClickCapture={requireLogin}>
             {available && <button type="button" className="at-btn" disabled={busy} onClick={add}><ShoppingBag size={18} /> Add to bag</button>}
-            <WhatsAppOrderButton disabled={!!product.isDemo} message={available ? message : requestMessage} label={available ? "Enquire on WhatsApp" : "Request on WhatsApp"} onBeforeOpen={available ? confirmEnquiry : undefined} className="at-btn line" />
+            <WhatsAppOrderButton disabled={!!product.isDemo} message={available ? message : requestMessage} label={available ? "Enquire on WhatsApp" : "Request on WhatsApp"} stockRequest={{productId:String(productId),size,colour,quantity,price:Number(product.price),unavailable:!available}}
+              onBeforeOpen={available ? confirmEnquiry : undefined} className="at-btn line" />
             <button type="button" className="kc-product-save" aria-pressed={saved} disabled={busy} onClick={toggleWishlist}><Heart size={18} fill={saved ? "currentColor" : "none"} /> {saved ? "Remove from wishlist" : "Save to wishlist"}</button>
           </div>
           {details.length > 0 && <details className="kc-product-details" open><summary>Product details</summary><dl>{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></details>}

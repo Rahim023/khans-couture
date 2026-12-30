@@ -2,7 +2,7 @@ import { saveContact, contactError } from "../services/webContact.js";
 import CustomOrder from "../models/CustomOrder.js";
 import { uploadImages } from "../services/imageUpload.js";
 import { sendAdminNotification, sendCustomerConfirmation } from "../services/emailService.js";
-import { nextOrderId } from "../services/idService.js";
+import { nextEnquiryId } from "../services/idService.js";
 import User from "../models/User.js";
 import { nextCustomerId } from "../services/idService.js";
 import { randomBytes } from "crypto";
@@ -63,7 +63,7 @@ export const createCustomOrder = async (req, res) => {
     }
     const order = await CustomOrder.create({
       ...data,
-      orderId: await nextOrderId(),
+      enquiryId: await nextEnquiryId(),
       customerId: user.customerId,
       user: user._id,
     });

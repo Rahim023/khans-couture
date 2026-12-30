@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { nextOrderId } from "./idService.js";
 import Order from "../models/orders.js";
 import { database, mode, StockError } from "./inventory.js";
 
@@ -98,7 +99,7 @@ async function finishStockChange(orderId, id) {
             inventoryId,
             task.action,
             delta,
-            "Website " + order.orderId,
+            "Website " + (order.enquiryId || order.orderId),
             "web:" + orderId,
             task.actor,
           ],
@@ -106,6 +107,9 @@ async function finishStockChange(orderId, id) {
       }
     }
     await client.query("COMMIT");
+    // The stock ledger is durable. Publish invoice, payment and order together.
+    if (task.change.$set?.invoice && !order.orderId)
+      task.change.$set.orderId = await nextOrderId();
   } catch (error) {
     // A definite validation failure may be retried with a fresh quote. Keep
     // ambiguous failures for recovery, including a lost commit acknowledgement.

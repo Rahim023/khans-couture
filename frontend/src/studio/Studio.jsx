@@ -1,6 +1,7 @@
 import ReferenceGallery from "../atelier/ReferenceGallery";
 import {DirectoryRow,RecordActions} from "./DirectoryRow";
 import CustomerCard, { masked, phoneId } from "./CustomerCard";
+import OrderInvoice from "../components/OrderInvoice";
 import React, { useState, useEffect, useRef } from "react";
 import { X, Plus, RefreshCw, ArrowUpRight, Search } from "lucide-react";
 import "./studio.css";
@@ -127,7 +128,7 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
   const heading = item.walk
     ? "Register a visitor"
     : r
-      ? r.reference + " · " + label(r.kind)
+      ? (w.orderId ? w.orderId + " · " : "") + r.reference + " · " + label(r.kind)
       : "Showroom enquiry";
   function submit(e) {
     e.preventDefault();
@@ -368,10 +369,12 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
                 </details>
               )}
               <h4>Quote &amp; payments</h4>
-              {f("Quoted price (₹)", "quote", price)}
+              <OrderInvoice order={w}/>
+              {!r.tailoringId && <p>Confirm an advance or full payment with customer approval to issue an invoice and order number.</p>}
+              {f("Quoted price (₹)", "quote", {...price,readOnly:!!w.invoice})}
               {check(
                 "accepted",
-                "Customer approved price and delivery date · create tailoring order",
+                "Customer approved price and delivery date",
                 !!w.accepted,
               )}
               <p>
@@ -564,7 +567,7 @@ export default function Studio({ page, request, initial, go }) {
       ((customers
         ? [display(r), r.previousId, r.email, r.reference, r.garment].join(" ")
         : [
-            r.reference,
+            r.reference, r.work.orderId,
             r.contact,
             r.phone,
             r.customerCode,
@@ -707,7 +710,7 @@ export default function Studio({ page, request, initial, go }) {
               ) : (
                 <tr key={r.id}>
                   <td data-label={headers[0]}>
-                    <strong>{r.reference}</strong>
+                    <strong>{r.work.orderId || r.reference}</strong>{r.work.orderId && <small>{r.reference}</small>}
                     <mark className={r.kind}>{label(r.kind)}</mark>
                     <small>
                       {r.details.Garment} · {r.source}

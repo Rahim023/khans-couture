@@ -148,12 +148,21 @@ test("checkout retries reuse the reference and confirmation checks stock and rev
     body: { status: "Ordered", revision: 0 },
     user: req.user,
   };
+  assert.match(first.reference, /^ENQ-/);
+  assert.equal(saved.orderId, undefined);
+  await manageWebsite(confirm, res);
+  assert.equal(res.code, 409);
+  assert.equal(saved.orderId, undefined);
+  Object.assign(confirm.body, { payment: "100", method: "Cash", received: true });
   stock = 0;
   await manageWebsite(confirm, res);
   assert.equal(saved.status, "Pending");
   stock = 2;
   await manageWebsite(confirm, res);
   assert.equal(saved.status, "Ordered");
+  assert.match(saved.orderId, /^ORD-/);
+  assert.equal(saved.invoice.paid,10000);
+  assert.equal(saved.invoice.due,640000);
   res.code = 200;
   await manageWebsite(confirm, res);
   assert.equal(res.code, 409);

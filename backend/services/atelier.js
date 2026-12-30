@@ -1,5 +1,6 @@
 import { randomUUID, createHash } from "node:crypto";
-import { nextOrderId } from "./idService.js";
+import { issueInvoice } from "./orderInvoice.js";
+import { nextEnquiryId, nextOrderId } from "./idService.js";
 import { SaleError } from "./pos.js";
 import {
   resolveContact,
@@ -155,7 +156,7 @@ export async function capture(db, body, staff, accountId = null, batch = null, s
       phoneKey(c.phone) === phoneKey(phone),
       accountId ? "Use your account phone number with its country code, or update it in My account." : "The selected customer’s number differs.",
     );
-  const ref = await nextOrderId();
+  const ref = await nextEnquiryId();
   const work = {
     // A storefront admin owns this request without becoming a showroom customer.
     ...(storefrontAdminId ? { storefrontAdminId } : {}),
@@ -199,13 +200,9 @@ export async function updateJob(db, id, b, actor) {
     r && r.version === b.version,
     "Another change was saved. Reload this enquiry before continuing.",
   );
-  const w = r.work,
-    stage =
-      b.accepted === true && b.stage === "new_enquiry"
-        ? "consultation"
-        : b.stage,
-    previous = w.stage,
-    details = r.details;
+  const w = r.work;
+  let stage = b.stage;
+  const previous = w.stage, details = r.details;
   requireValue(stages.includes(stage), "Choose a valid stage.");
   const follow = date(b.followUp),
     promised = date(b.promised),
@@ -263,6 +260,14 @@ export async function updateJob(db, id, b, actor) {
     customer = c.id;
   }
   const accepted = w.accepted || b.accepted === true;
+  if (accepted && !r.tailoringId)
+    requireValue(paid > 0, "Record a confirmed advance or full payment to issue the invoice.");
+  if (w.invoice) {
+    requireValue(quote === w.invoice.total, "An invoiced price cannot be changed.");
+    requireValue(stage !== "cancelled", "Resolve the payment before cancellation.");
+    requireValue(!["new_enquiry","consultation","quotation_sent"].includes(stage) || stage === previous,
+      "Select a production stage for this invoiced order.");
+  }
   if (production.includes(stage))
     requireValue(accepted, "Confirm customer approval before starting work.");
   if (accepted || paid) {
@@ -281,6 +286,13 @@ export async function updateJob(db, id, b, actor) {
   if (!r.consent && follow)
     throw new SaleError("Follow-up permission was not given.");
   const consent = r.consent && b.stopContact !== true;
+  if (accepted && !r.tailoringId) {
+    if (["new_enquiry","consultation","quotation_sent"].includes(stage)) stage = "advance_received";
+    requireValue(stage !== "cancelled", "A cancelled enquiry cannot be invoiced.");
+    w.invoice = await issueInvoice(r.reference, { name: r.contact, phone: r.phone },
+      [{ title: details.Garment, quantity: 1, price: quote / 100 }], quote, w.payments[0], db);
+    w.orderId = await nextOrderId();
+  }
   Object.assign(w, {
     stage,
     accepted,
@@ -368,7 +380,7 @@ export async function updateJob(db, id, b, actor) {
       id,
     ],
   );
-  return { reference: r.reference };
+  return { reference: r.reference, orderId: w.orderId, invoiceNumber: w.invoice?.number };
 }
 
 
@@ -386,7 +398,7 @@ export async function customerEnquiries(db,userId) {
  for(const {stage,at} of w.history||[]){
  if(stage && stage!==history.at(-1)?.stage)history.push({stage,at});
  }
- return {...row,confirmed,stage:w.stage,history,
+ return {...row,confirmed,orderId:w.orderId,invoiceNumber:w.invoice?.number,stage:w.stage,history,
  photos:(w.photos||[]).map(({group,at})=>({group,at})),
  quote:confirmed||w.stage==="quotation_sent"?w.quote:null,
  promised:confirmed?w.promised:null,fitting:confirmed?w.fitting:null,

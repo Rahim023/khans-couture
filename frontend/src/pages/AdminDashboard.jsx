@@ -9,7 +9,7 @@ import {Provider,Settings,Details,Visibility,Profit} from "../intake/Settings";
 import Invoices from "../pos/Invoices";
 import SaleDesk from "../pos/SaleDesk";
 import { emptySale } from "../pos/sale.mjs";
-import {Settings2, ReceiptText} from "lucide-react";
+import {Settings2, ReceiptText, Inbox} from "lucide-react";
 import Bulk from "../intake/Bulk";
 import { Single } from "../intake/Editor";
 import { CloudUpload } from "lucide-react";
@@ -151,6 +151,7 @@ export default function AdminDashboard() {
     "inventory", "pos", "sales",
     "users",
     "custom",
+    "enquiries",
     "orders",
     "media", "announcement",
     "excel",
@@ -479,6 +480,7 @@ export default function AdminDashboard() {
     ["overview", "Overview", LayoutDashboard],
     ["pos", "New sale", ReceiptText],
     ["sales", "Sales & invoices", FileSpreadsheet],
+    ["enquiries", "Enquiries", Inbox],
     ["orders", "Orders", ShoppingBag],
     ["custom", "Custom orders", Scissors],
     ["products", "Products", Package],
@@ -569,7 +571,7 @@ export default function AdminDashboard() {
               >
                 <Icon size={18} />
                 {label}
-                {key === "orders" && overview.pendingOrders > 0 ? (
+                {key === "enquiries" && overview.pendingOrders > 0 ? (
                   <b>{overview.pendingOrders}</b>
                 ) : null}
               </button>
@@ -925,7 +927,7 @@ export default function AdminDashboard() {
                 </div>
               )}
               {tab==="reviews" && <Reviews admin/>}
-              {tab==="orders" && <OrderDesk onOrders={setOrders} request={authFetch} initial={jump} postgres={inventoryMode==="postgres"} onSaved={refreshCatalogue}/>}
+              {(tab==="orders" || tab==="enquiries") && <OrderDesk key={tab} enquiries={tab==="enquiries"} onOrders={setOrders} request={authFetch} initial={jump} postgres={inventoryMode==="postgres"} onSaved={refreshCatalogue}/>}
               {tab === "custom" && (
                 <section>
                   <Studio initial={jump} page="custom" request={authFetch} />
@@ -1049,7 +1051,7 @@ function Overview({ overview, orders, setTab, inspect }) {
   const cards = [
     ["Order value", money(overview.revenue), TrendingUp, "orders"],
     ["Total orders", overview.orders, ShoppingBag, "orders"],
-    ["Awaiting dispatch", overview.pendingOrders, Clock3, "orders"],
+    ["Pending enquiries", overview.pendingOrders, Clock3, "enquiries"],
     ["Custom orders", overview.customOrders, Scissors, "custom"],
   ];
   return (

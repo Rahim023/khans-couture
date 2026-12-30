@@ -229,7 +229,7 @@ export function summarize(
       id: j.id,
       kind: "Tailoring",
       service: j.kind === "bridal" ? "bridal" : "regular",
-      number: j.reference,
+      number: w.orderId || j.reference,
       buyer: j.contact,
     };
     for (const p of w.payments || [])
@@ -310,11 +310,11 @@ export function websiteSummary(orders,{start,end,today},stocks=[]){
   for(const o of orders){
     if(["Pending","Cancelled"].includes(o.status))continue;
     const base={number:o.orderId||String(o._id),tab:"orders",kind:"Website"};
-    const day=ist(o.createdAt),amount=Math.round(o.totalINR*100);
+    const day=ist(o.confirmedAt || o.createdAt),amount=Math.round(o.totalINR*100);
     if((day>=start&&day<=end)||day===today){
       const recorded=Number.isSafeInteger(o.merchandiseCostPaise);
-      const cost=recorded?o.merchandiseCostPaise:estimate(o.items);
-      sales.push({...base,day,time:clock(o.createdAt),amount,
+      const cost=recorded?o.merchandiseCostPaise:o.madeToOrder?null:estimate(o.items);
+      sales.push({...base,day,time:clock(o.confirmedAt || o.createdAt),amount,
         profit:cost==null?null:amount-cost,
         ...(!recorded && {costOrder:String(o._id),revision:o.revision||0,
           estimatedCost:cost,name:(o.items||[]).map(i=>[i.title||i.productId,i.size,i.colour,"× "+i.quantity].filter(Boolean).join(" ")).join(", ")})
@@ -377,7 +377,7 @@ export async function report(pool, range) {
   const dates = { $gte: new Date(since), $lt: new Date(Date.parse(range.end + "T00:00:00+05:30") + DAY) };
   const [confirmed, products, orders] = await Promise.all([
     Order.find({status:{$nin:["Pending","Cancelled"]}})
-      .select("orderId createdAt totalINR status paidPaise payments.amount payments.method payments.at revision items.productId items.sku items.title items.quantity items.size items.colour +merchandiseCostPaise")
+      .select("orderId createdAt confirmedAt madeToOrder totalINR status paidPaise payments.amount payments.method payments.at revision items.productId items.sku items.title items.quantity items.size items.colour +merchandiseCostPaise")
       .lean(),
     Product.find({ _id: { $in: stocks.map((s) => s.sourceId) } })
       .select("collections status img images isDemo")

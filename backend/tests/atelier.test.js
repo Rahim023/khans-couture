@@ -162,7 +162,17 @@ test(
       method: "Cash",
       received: true,
     };
-    await call(path, edit, 200, "PATCH");
+    assert.match(a.reference, /^ENQ-/);
+    await call(path, {...edit, payment:""}, 409, "PATCH");
+    assert.equal((await call("/admin/enquiries"))[0].work.orderId, undefined);
+    const issued = await call(path, edit, 200, "PATCH");
+    assert.match(issued.orderId, /^ORD-/);
+    assert.ok(issued.invoiceNumber);
+    const { downloadOrderInvoice } = await import("../services/orderInvoice.js");
+    app.get("/invoice/:orderId",protect,downloadOrderInvoice);
+    await request(app).get("/invoice/"+issued.orderId).set("Authorization","Bearer "+token).expect(200).expect("Content-Type",/pdf/);
+    await request(app).get("/invoice/"+issued.orderId).set("Authorization","Bearer "+jwt.sign({id:web.insertedId},process.env.JWT_SECRET)).expect(404);
+    await call(path, {...edit, version:1, quote:"8000"},409,"PATCH");
     await call(path, edit, 409, "PATCH");
     await call(path, { ...edit, version: 1, stage: "delivered" }, 409, "PATCH");
     await call(

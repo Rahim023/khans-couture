@@ -3,7 +3,7 @@ import { changeWithStock } from "../services/websiteStock.js";
 import { linkedTailoring } from "../services/websiteOrders.js";
 import Order from "../models/orders.js";
 import User from "../models/User.js";
-import { nextOrderId } from "../services/idService.js";
+import { nextEnquiryId } from "../services/idService.js";
 import {
   sendOrderConfirmationCustomerEmail,
   sendOrderConfirmationAdminEmail,
@@ -84,13 +84,13 @@ export const createOrder = async (req, res) => {
     }
 
     const order = await Order.create({
-      orderId: await nextOrderId(),
+      enquiryId: await nextEnquiryId(), paidPaise: 0,
       user: userId,
       customer: orderCustomer,
       shippingAddress: orderShippingAddress,
       items,
       totalINR: Number(totalINR || 0),
-      status: "Ordered",
+      status: "Pending",
     });
 
     if (user && user.email) {
@@ -108,7 +108,7 @@ export const createOrder = async (req, res) => {
 export const getMyOrders = async (req, res) => {
   try {
     const [orders, jobs] = await Promise.all([
-      Order.find({ user: req.user.id, hiddenByCustomer: { $ne: true } })
+      Order.find({ user: req.user.id, orderId: {$exists:true}, status: {$ne:"Pending"}, hiddenByCustomer: { $ne: true } })
         .select("-checkoutKey -fingerprint -payments.actor")
         .lean(),
       linkedTailoring(req.user.id),
