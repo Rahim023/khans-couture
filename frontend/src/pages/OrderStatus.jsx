@@ -256,7 +256,9 @@ export default function OrderStatus() {
                   {o.cancelledReason && <p>{o.cancelledReason}</p>}
                 </section>
                 <aside className="cf-panel">
-                  <h2>Delivery details</h2>{o.deliveryText && <p>{o.deliveryText}</p>}
+                  <h2>Delivery details</h2>
+                  {o.neededBy && <p>Requested by {date(o.neededBy+"T12:00:00")}</p>}
+                  {o.deliveryText && <p>{o.deliveryText}</p>}
                   <b>
                     {[a.firstName, a.lastName].filter(Boolean).join(" ") ||
                       o.customer?.name}

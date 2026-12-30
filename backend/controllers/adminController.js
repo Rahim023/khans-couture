@@ -43,7 +43,7 @@ export const getAdminOverview = async (req, res) => {
 
 export const getAdminOrders = async (req, res) => {
   try {
-    const orders = await Order.find().populate("user", "username email phone").sort({ createdAt: -1 }).lean();
+    const orders = await Order.find().select("+consultationPlan").populate("user", "username email phone").sort({ createdAt: -1 }).lean();
     res.json(await availability(orders));
   } catch { res.status(503).json({message:"Unable to check current stock. Refresh before taking payment."}); }
 };

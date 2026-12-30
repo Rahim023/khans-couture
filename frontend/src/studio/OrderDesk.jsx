@@ -81,7 +81,7 @@ function Manage({ r, postgres, busy, error, close, save }) {
     o.paymentRecorded ? "Ordered" : o.status === "Pending" ? "" : o.status,
   );
   const [plan, changePlan] = useState(() =>
-    o.items.map((i) => (i.available ? "stock" : "later")),
+    o.items.map((i, k) => o.consultationPlan?.[k] ?? (i.available ? "stock" : "later")),
   );
   const selected = o.items.reduce(
     (t, i, k) =>
@@ -106,7 +106,11 @@ function Manage({ r, postgres, busy, error, close, save }) {
     r.name +
     ", may we proceed with " +
     r.ref +
-    "? The selected pieces total " +
+    "?\n" +
+    o.items.map((item,k) => plan[k] === "later" ? "" :
+      [item.title, item.colour, item.size, "× " + item.quantity, plan[k] === "make" ? "Made to order" : ""]
+        .filter(Boolean).join(" · ")).filter(Boolean).join("\n") +
+    "\nSelected total " +
     money(selected) +
     ". Please confirm your delivery details before making the agreed payment. Once paid, please share your transaction reference. Thank you, Khan’s Couture.";
   const chat =
@@ -126,7 +130,7 @@ function Manage({ r, postgres, busy, error, close, save }) {
         status,
         revision: o.revision || 0,
         received: body.received === "on",
-        ...(taking ? { plan } : {}),
+        ...(taking || status === "Consulting" ? { plan } : {}),
       },
       "PUT",
     );
@@ -319,7 +323,7 @@ function Manage({ r, postgres, busy, error, close, save }) {
                       .map((x) => (
                         <option key={x} value={x}>
                           {x === "Consulting" && o.consulting
-                            ? "Update consultation date"
+                            ? "Update consultation"
                             : title(x)}
                         </option>
                       ))}
@@ -539,13 +543,13 @@ export default function OrderDesk({
   const filters = enquiries
     ? {
         All: () => true,
-        "Available stock": (r) => !r.web.paymentRecorded && !r.web.unavailable,
+        "Available stock": (r) => !cancelled(r) && !r.web.paymentRecorded && !r.web.unavailable,
         "Unavailable stock": (r) =>
-          !r.web.paymentRecorded &&
+          !cancelled(r) && !r.web.paymentRecorded &&
           r.web.unavailable &&
           !r.web.items.some((i) => i.available),
         "Mixed stock": (r) =>
-          r.web.unavailable && r.web.items.some((i) => i.available),
+          !cancelled(r) && r.web.unavailable && r.web.items.some((i) => i.available),
         "Awaiting invoice": (r) => !!r.web.paymentRecorded,
         Pending: (r) => r.status === "Pending" && !r.web.consulting,
         Consulting: (r) => r.status === "Consulting",

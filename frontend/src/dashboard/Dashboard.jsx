@@ -490,7 +490,7 @@ function Desk({ request, user, go, logout, people, orders }) {
               Custom and bridal bookings use the approval date and exclude cancelled jobs.
               Receipts use payment dates, including payments on earlier bookings.
               Customer types count showroom invoices excluding full returns, plus delivered website orders.
-              The channel filter covers the four totals, sales graphs and best-selling pieces. Daily sales cover the full day. Hourly views cover 9 am to midnight IST. Best sellers count net showroom units and delivered website units by delivery date. Website value uses confirmed orders by original request date, excluding pending and cancelled requests. Payments use the actual receipt date. Outstanding is the current unpaid amount, without a late-payment assumption.
+              The channel filter covers the four totals, sales graphs and best-selling pieces. Daily sales cover the full day. Hourly views cover 9 am to midnight IST. Best sellers count net showroom units and delivered website units by delivery date. Website value uses confirmed orders by confirmation date, excluding pending and cancelled requests. Payments use the actual receipt date. Outstanding is the current unpaid amount, without a late-payment assumption.
               Showroom sales are POS merchandise after discounts and returns, excluding
               tax and services. Returns count on the return date. Gross profit
               deducts recorded product costs. If a cost is missing, a fully

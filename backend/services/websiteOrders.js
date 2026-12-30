@@ -328,6 +328,7 @@ export function orderChange(o, b, actor) {
     updates.cancelledReason = field(b.reason, 300);
     check(updates.cancelledReason, "Enter a cancellation reason.");
     updates.cancelledAt = new Date();
+    updates.consulting = false;
   }
   if (status === "Delivered") updates.deliveredAt = new Date();
   const change = { $set: updates, $inc: { revision: 1 } };
@@ -349,7 +350,7 @@ export function orderChange(o, b, actor) {
 export const websiteCost = (items, rows) => costLookup(rows)(items);
 export async function manageWebsite(req, res) {
   try {
-    const o = await Order.findById(req.params.id).lean(),
+    const o = await Order.findById(req.params.id, "+consultationPlan").lean(),
       b = req.body || {};
     check(
       o && b.revision === (o.revision || 0),
@@ -365,17 +366,26 @@ export async function manageWebsite(req, res) {
         issue && !b.payment,
         "Generate the invoice for this payment first.",
       );
+    if ((consulting || record || issue) && b.plan !== undefined)
+      check(
+        Array.isArray(b.plan) && b.plan.length === o.items.length &&
+          b.plan.every(choice => ["stock", "make", "later"].includes(choice)),
+        "Choose how to fulfil each piece.",
+      );
     if (consulting)
       check(
         !b.payment &&
           (!o.consulting ||
+            (b.plan && b.plan.some((choice, i) => choice !== o.consultationPlan?.[i])) ||
             (b.neededBy && b.neededBy !== o.neededBy) ||
             (b.deliveryText && b.deliveryText !== o.deliveryText)),
-        "Update the requested date or delivery details, or choose another stage.",
+        "Update the pieces, requested date or delivery details, or choose another stage.",
       );
     const update = consulting
       ? { $set: { consulting: true }, $inc: { revision: 1 } }
       : orderChange(o, record ? { ...b, status: "Ordered" } : b, actor);
+    if (consulting && b.plan) update.$set.consultationPlan = b.plan;
+    if (o.consultationPlan && (record || issue || b.status === "Cancelled")) update.$unset = { consultationPlan: 1 };
     if ((record || consulting) && b.deliveryText)
       update.$set.deliveryText = field(b.deliveryText, 1500);
     if (pending && b.neededBy && !o.paymentRecorded) {
@@ -458,6 +468,7 @@ export async function manageWebsite(req, res) {
       );
       const plan =
         b.plan ??
+        o.consultationPlan ??
         o.items.map(() =>
           o.unavailable && b.manufacture === true ? "make" : "stock",
         );
@@ -513,6 +524,7 @@ export async function manageWebsite(req, res) {
       movement = "return";
       update.$set.stockDeducted = false;
     }
+    if (consulting) await availability([o]);
     const saved = movement
       ? await changeWithStock(
           filter,
@@ -526,8 +538,8 @@ export async function manageWebsite(req, res) {
           runValidators: true,
         });
     check(saved, "Order changed. Refresh and try again.");
-    if (consulting)
-      return res.json((await availability([saved.toObject()]))[0]);
+
+    if (consulting) return res.json({ ...saved.toObject(), items: o.items, unavailable: o.unavailable });
     return res.json(saved);
   } catch (e) {
     return fail(res, e);

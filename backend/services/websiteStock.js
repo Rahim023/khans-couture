@@ -125,7 +125,7 @@ async function finishStockChange(orderId, id) {
   }
   return Order.findOneAndUpdate(
     filter,
-    { ...task.change, $unset: { stockTask: 1 } },
+    { ...task.change, $unset: { ...task.change.$unset, stockTask: 1 } },
     { new: true, runValidators: true },
   ).select("-checkoutKey -fingerprint -payments.actor");
 }

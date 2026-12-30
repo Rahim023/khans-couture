@@ -25,6 +25,7 @@ const orderSchema = new mongoose.Schema({
   },
 
   enquiryId: { type: String, unique: true, sparse: true },
+  consultationPlan: {type: [String], default: undefined, select: false},
   paymentRecorded: Boolean, neededBy: String, parentEnquiry: String, deferred: [mongoose.Schema.Types.Mixed],
   unavailable: Boolean, madeToOrder: Boolean, consulting: Boolean,
   invoiceNumber: String, invoice: { type: mongoose.Schema.Types.Mixed, select: false },

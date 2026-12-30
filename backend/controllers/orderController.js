@@ -115,7 +115,7 @@ export const getMyOrders = async (req, res) => {
     ]);
     res.json(
       [...orders, ...jobs].sort(
-        (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
+        (a, b) => new Date(b.confirmedAt || b.createdAt) - new Date(a.confirmedAt || a.createdAt),
       ),
     );
   } catch (err) {
@@ -174,10 +174,12 @@ export const cancelOrder = async (req, res) => {
       $or: [{ paidPaise: 0 }, { paidPaise: { $exists: false } }],
     };
     const change = {
+      $unset: { consultationPlan: 1 },
       $inc: { revision: 1 },
       $set: {
         status: "Cancelled",
         cancelledReason: reason,
+        consulting: false,
         cancelledAt: new Date(),
         stockDeducted: false,
       },

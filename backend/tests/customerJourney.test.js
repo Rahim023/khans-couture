@@ -534,7 +534,8 @@ test(
     await call("/reviews", { ...review, rating: 0 }, 400);
     await call("/reviews", review, 201);
     assert.equal((await call("/reviews?productId=qa-noor")).total, 0);
-    token = (await call("/auth/login", admin)).token;
+    const adminToken = (await call("/auth/login", admin)).token;
+    token = adminToken;
     const row = (
       await call("/reviews/admin?status=pending&search=Noor&rating=5")
     ).items[0];
@@ -557,6 +558,8 @@ test(
       items: [item],
     });
     const extraId = (await Order.findOne({enquiryId:extra.reference})).id;
+    token = adminToken;
+    await call("/admin/orders/" + extraId, { revision: 0, status: "Consulting", plan: ["stock"] }, 200, "PUT");
     assert.equal(await stock(), 2);
     token = customer.token;
     await call("/orders/cancel/" + extraId, { reason: " " }, 400, "PUT");
@@ -568,10 +571,12 @@ test(
     );
     assert.equal(await stock(), 2);
     await call("/orders/cancel/" + extraId, { reason: "Retry" }, 409, "PUT");
+    const cancelled = await Order.findById(extraId).select("+consultationPlan").lean();
+    assert.equal(cancelled.consultationPlan, undefined);
+    assert.equal(cancelled.consulting, false);
     assert.equal(await stock(), 2);
     await call("/orders/" + extraId, null, 200, "DELETE");
     assert.equal((await call("/orders/my-orders")).length, 1);
-    const adminToken = (await call("/auth/login", admin)).token;
     const pendingPiece = async () => {
       token = customer.token;
       const { reference } = await call("/orders/requests", {
@@ -695,16 +700,22 @@ test(
       const current=(await call("/admin/orders")).find(r=>r.enquiryId===enq.reference);
       assert.deepEqual(current.items.map(i=>i.available),[true,false]);
       const path="/admin/orders/"+current._id;
-      const consulted=await call(path,{revision:0,status:"Consulting",neededBy:"2030-02-02",deliveryText:"Pickup"},200,"PUT");
+      await call(path,{revision:0,status:"Consulting",plan:["make"]},409,"PUT");
+      const consulted=await call(path,{revision:0,status:"Consulting",plan:["stock","later"],neededBy:"2030-02-02",deliveryText:"Pickup"},200,"PUT");
       assert.equal(consulted.deliveryText,"Pickup");
+      assert.equal(consulted.unavailable,true);
       assert.deepEqual(consulted.items.map(i=>i.available),[true,false]);
-      const payment={revision:1,status:"Payment received",received:true,payment:"25",method:"UPI",plan:["stock","later"]};
+      const refresh=async()=> (await call("/admin/orders")).find(r=>r.enquiryId===enq.reference);
+      assert.deepEqual((await refresh()).consultationPlan,["stock","later"]);
+      assert.equal(await stock(),2);
+      const payment={revision:1,status:"Payment received",received:true,payment:"25",method:"UPI"};
       await call(path,{...payment,plan:["stock","stock"]},409,"PUT");
       await call(path,{...payment,payment:"101"},409,"PUT");
       const paid=await call(path,payment,200,"PUT");
       assert.equal(paid.orderId,undefined);
       assert.equal(paid.invoiceNumber,undefined);
       assert.equal(paid.paymentRecorded,true);
+      assert.equal((await refresh()).consultationPlan,undefined);
       const interim=await call("/admin/business-report?preset=ten");
       assert.equal(interim.website.receipts.filter(p=>p.number===enq.reference).length,1);
       assert.equal(interim.website.sales.some(s=>s.number===enq.reference),false);
@@ -743,11 +754,13 @@ test(
       const path="/admin/orders/"+row.requestId;
       await adjust(2);
       token=adminToken;
-      const paid=await call(path,{revision:0,status:"Payment received",received:true,payment:"200",
-        method:"Cash",plan:["stock","make"]},200,"PUT");
+      await call(path,{revision:0,status:"Consulting",plan:["stock","later"]},200,"PUT");
+      await call(path,{revision:1,status:"Consulting",plan:["stock","make"]},200,"PUT");
+      const paid=await call(path,{revision:2,status:"Payment received",received:true,payment:"200",
+        method:"Cash"},200,"PUT");
       assert.equal(paid.invoiceNumber,undefined);
       assert.equal(await stock(),1);
-      const issued=await call(path,{revision:1,status:"Ordered"},200,"PUT");
+      const issued=await call(path,{revision:3,status:"Ordered"},200,"PUT");
       assert.deepEqual(issued.items.map(i=>i.fulfilment),["stock","make"]);
       assert.equal(issued.totalINR,200);
       assert.equal(await stock(),1);

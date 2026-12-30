@@ -16,6 +16,7 @@ function useFeed(key, tab, fetchRows, event) {
         const data = await fetchRows();
         if (stopped) return;
         const counts = {};
+        let refresh = false;
         for (const [section, rows] of Object.entries(data)) {
           const id = key + "." + section;
           const current = Object.fromEntries(rows.map(([k, , v]) => [k, v]));
@@ -34,14 +35,13 @@ function useFeed(key, tab, fetchRows, event) {
           previous.current[id] = { seen, current };
           if (
             last &&
-            (section === tab ||
-              (event === "kc-member-update" &&
-                (section === "enquiries" || tab === "account"))) &&
+            (section === tab || event === "kc-member-update") &&
             (Object.keys(last.current).length !== rows.length ||
               rows.some(([k, , v]) => last.current[k] !== v))
           )
-            window.dispatchEvent(new Event(event));
+            refresh = true;
         }
+        if (refresh) window.dispatchEvent(new Event(event));
         set({ data, counts });
       } catch {
         if (!stopped) set((s) => ({ ...s, offline: true }));
