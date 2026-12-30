@@ -407,6 +407,7 @@ export default function OrderDesk({
     [jobs, setJobs] = useState([]),
     [people, setPeople] = useState([]),
     [selected, select] = useState(null),
+    [notice, tell] = useState(""),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [query, search] = useState(initial?.number || ""),
@@ -478,6 +479,7 @@ export default function OrderDesk({
     return () => window.removeEventListener("kc-desk-update", sync);
   }, [busy, selected]);
   async function inspect(row) {
+    tell("");
     if (!row.web || !enquiries) return select(row);
     wait(true);
     try {
@@ -516,8 +518,13 @@ export default function OrderDesk({
       );
       const saved = await result.json();
       close();
-      if (saved.invoiceNumber && enquiries) select(webRow(saved));
-      if (saved.paymentRecorded || saved.consulting) select(webRow(saved));
+      tell(
+        saved.invoiceNumber
+          ? `Saved · ${saved.orderId} · ${saved.invoiceNumber}`
+          : saved.paymentRecorded
+            ? "Payment recorded. Reopen the enquiry to issue the invoice."
+            : enquiries ? "Enquiry saved." : "Order saved.",
+      );
       try {
         localStorage.setItem("kc-report-change", String(Date.now()));
       } catch {}
@@ -664,6 +671,7 @@ export default function OrderDesk({
           }}
         />
       </div>
+      {notice && <p role="status">{notice}</p>}
       {!selected && error && <p role="alert">{error}</p>}
       <div className="st-scroll">
         <table>
