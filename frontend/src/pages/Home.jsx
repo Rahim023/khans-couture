@@ -2,7 +2,7 @@ import { Hero, SiteImage, usePlacement } from "../media/Media";
 import Reviews, { useRatings } from "../reviews/Reviews";
 import {useShop} from "../business/shop";
 import { api } from "../services/api";
-import { Shirt, UsersRound, BadgeCheck, Truck } from "lucide-react";
+import { Shirt, UsersRound, Star, Truck } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, ArrowLeft, ArrowRight } from "lucide-react";
@@ -188,7 +188,7 @@ export default function Home() {
           {[
             ["Available pieces", available ?? "—", Shirt],
             ["Customers", customers ?? "—", UsersRound],
-            ["Verified reviews", ratings?.verified ?? "—", BadgeCheck],
+            ["Customer reviews", ratings?.all.count ?? "—", Star],
             ["Shipping", "By enquiry", Truck],
           ].map(([label, value, Icon]) => (
             <div key={label}>
