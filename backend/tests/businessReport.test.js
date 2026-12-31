@@ -177,3 +177,11 @@ test("Bookings, payment dates and customer types stay separate", () => {
   assert.equal(d.bookings.bridal.length,1);
   assert.equal(d.deposits.filter(p=>p.service==="regular").length,1);
 });
+
+test("Only original POS lines missing costs use a linked estimate",()=>{
+ const run=cost=>summarize(period({},now),{stocks:[],sales:[{snapshot,costs:{A:cost},catalogueCosts:{A:5000}}],payments:[],jobs:[],products:[],web:[]});
+ assert.equal(run(0).lines[0].estimatedCost,15000);
+ assert.equal(run(0).totals.profit,12000);
+ assert.equal(run(4000).totals.profit,15000);
+ assert.equal(run(4000).lines[0].estimatedCost,undefined);
+});

@@ -3,7 +3,7 @@ import {FaInstagram,FaWhatsapp,FaFacebookF} from "react-icons/fa";
 import {useShop} from "../business/shop";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, MapPin, ArrowUpRight } from "lucide-react";
+import { MapPin, ArrowUpRight } from "lucide-react";
 import { api } from "../services/api";
 import { collections } from "../storefront/brand";
 import { validateWhatsAppNumber } from "../utils/whatsapp";
@@ -13,41 +13,34 @@ function Newsletter() {
   const shop=useShop();
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
-  async function submit(e) {
-    e.preventDefault();
-    const form = e.currentTarget;
+  async function change(join) {
     setBusy(true);
     try {
-      const { data } = await api.post("/newsletter/subscribe", {
-        email: form.elements.email.value.trim(),
-      });
-      setStatus(data.message || "Thank you for subscribing.");
-      form.reset();
-    } catch (error) {
-      setStatus(error.response?.data?.message || "Please try again later.");
-    } finally {
-      setBusy(false);
-    }
+      const {data}=await api.post(join?"/newsletter/subscribe":"/newsletter/unsubscribe",{consent:join});
+      setStatus(data.message);
+    } catch(error) { setStatus(error.response?.data?.message || "Please try again later."); }
+    finally {setBusy(false)}
   }
-  return (
-    <form onSubmit={submit}>
-      <Link to="/">{shop.name.toUpperCase()}</Link>
-      <p>New collections and notes from our atelier.</p>
-      {!token ? <Link to="/login" state={state}>Sign in to subscribe</Link> : <div>
-        <input
-          placeholder="Email address"
-          aria-label="Email address"
-          type="email"
-          name="email"
-          required
-        />
-        <button disabled={busy} aria-label="Subscribe to newsletter">
-          <ArrowRight />
-        </button>
-      </div>}
-      <p role="status">{status}</p>
-    </form>
-  );
+  return <form onSubmit={e=>e.preventDefault()}>
+    <Link to="/">{shop.name.toUpperCase()}</Link>
+    <p>New collections, invitations and offers by email. Unsubscribe anytime.</p>
+    {!token ? <Link to="/login" state={state}>Sign in to subscribe or unsubscribe</Link> :
+    <p>{[true,false].map(join=><button key={String(join)} type="button" disabled={busy} style={{width:"auto",background:"transparent",color:"inherit",padding:"8px 15px 8px 0",textDecoration:"underline"}} onClick={()=>change(join)}>{join?"Subscribe":"Unsubscribe"}</button>)}</p>}
+    <p role="status">{status}</p>
+  </form>;
+}
+export function LeaveNewsletter(){
+  const [status,say]=useState(""),[busy,wait]=useState(false);
+  async function leave(){
+    wait(true);
+    try{const {data}=await api.post("/newsletter/leave",{token:window.location.hash.slice(1)});say(data.message)}
+    catch(e){say(e.response?.data?.message || "Please try again later.")}
+    finally{wait(false)}
+  }
+  return <main style={{textAlign:"center",padding:"12vh 24px",color:"#501a29"}}>
+    <h1 style={{font:"36px Georgia"}}>Khan’s Couture</h1><p style={{margin:"25px auto"}}>Stop receiving collection updates, offers and invitations.</p>
+    <button disabled={busy} className="at-btn" onClick={leave}>Unsubscribe</button><p role="status">{status}</p><Link to="/">Return home</Link>
+  </main>
 }
 export default function Footer() {
   const { token } = useMember();

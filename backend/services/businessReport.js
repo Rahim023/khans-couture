@@ -186,7 +186,15 @@ export function summarize(
       recent.push({ ...ref, day: ist(d.date), total: d.total, due: d.due });
     // Match only returns against their own original invoice line in this period.
     const unknownLines = new Map();
+    // A missing original POS cost can be estimated only via the sale's linked
+    // product and variant. Never attach it to an unrelated exchange line.
     for (const l of movements(d, row.costs || {})) {
+      const estimate = row.catalogueCosts?.[l.sku];
+      if (l.cost === null && l.sourceLine.startsWith("item:") &&
+          Number.isSafeInteger(estimate) && estimate > 0) {
+        l.cost = estimate;
+        l.estimatedCost = extended(estimate,l.qty);
+      }
       if (within(l.day) && l.cost === null) {
         const group = unknownLines.get(l.sourceLine) || {
           qty: 0,
@@ -314,7 +322,7 @@ export function websiteSummary(orders,{start,end,today},stocks=[]){
     const day=ist(o.confirmedAt || o.createdAt),amount=Math.round(o.totalINR*100);
     if(!o.paymentRecorded&&((day>=start&&day<=end)||day===today)){
       const recorded=Number.isSafeInteger(o.merchandiseCostPaise);
-      const cost=recorded?o.merchandiseCostPaise:o.madeToOrder?null:estimate(o.items);
+      const cost=recorded?o.merchandiseCostPaise:estimate(o.items);
       sales.push({...base,day,time:clock(o.confirmedAt || o.createdAt),amount,
         profit:cost==null?null:amount-cost,
         ...(!recorded && {costOrder:String(o._id),revision:o.revision||0,
@@ -348,7 +356,11 @@ export async function report(pool, range) {
     sales = (
       await db.query(
         `SELECT s.id,i.snapshot,s.status,c."customerId" AS "customerCode",
- (SELECT jsonb_object_agg(l."skuSnapshot",round(l."costSnapshotInr"*100)) FROM "SaleItem" l WHERE l."saleId"=s.id AND l."skuSnapshot" IS NOT NULL) costs
+ (SELECT jsonb_object_agg(l."skuSnapshot",round(l."costSnapshotInr"*100)) FROM "SaleItem" l WHERE l."saleId"=s.id AND l."skuSnapshot" IS NOT NULL) costs,
+ (SELECT jsonb_object_agg(l."skuSnapshot",round(coalesce(nullif(v."costPriceInr",0),r."costPriceInr")*100))
+ FROM "SaleItem" l JOIN "ProductReference" r ON r.id=l."productId"
+ JOIN "ProductVariant" v ON v.id=l."variantId" AND v."productId"=r.id AND v.sku=l."skuSnapshot"
+ WHERE l."saleId"=s.id AND l."costSnapshotInr"<=0) AS "catalogueCosts"
  FROM "Sale" s LEFT JOIN "Customer" c ON c.id=s."customerId" LEFT JOIN "Invoice" i ON i."saleId"=s.id WHERE s.status!='cancelled' AND
  (s."createdAt">=($1::timestamptz AT TIME ZONE 'UTC') OR i."updatedAt">=$1::timestamptz::timestamp OR (i.snapshot->>'due')::bigint>0 OR i.snapshot IS NULL) ORDER BY s."createdAt" DESC`,
         [since],

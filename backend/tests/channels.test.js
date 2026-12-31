@@ -122,3 +122,11 @@ test("Only confirmed orders with no existing cost and a matching revision can be
   await recordOrderCost(req, res);
   assert.equal(res.result.saved, true);
 });
+
+test("Manufactured and mixed orders estimate from catalogue cost until actual cost is confirmed",()=>{
+ const day="2026-12-27";
+ const order={status:"Ordered",madeToOrder:true,totalINR:45000,createdAt:day,items:[{productId:"A",quantity:1,sku:"sku"}]};
+ const {sales}=websiteSummary([order,{...order,merchandiseCostPaise:3100000},{...order,items:[...order.items,{productId:"B",quantity:1}]}],{start:day,end:day,today:day},[{sourceId:"A",sku:"sku",cost:"30000.00",quantity:0}]);
+ assert.deepEqual(sales.map(s=>s.profit),[1500000,1400000,null]);
+ assert.equal(sales[0].estimatedCost,3000000);
+});

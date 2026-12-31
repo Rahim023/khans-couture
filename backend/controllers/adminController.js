@@ -125,8 +125,9 @@ export const updateAdminProduct=async(req,res)=>{
   if(req.body.attributes){
     if(updates.fabric)updates.fabric={...current.fabric,...updates.fabric};
     if(updates.embroidery)updates.embroidery={...current.embroidery,...updates.embroidery};
-    await syncReference(current,updates,req.body.cost);
   }
+  if(req.body.attributes || req.body.cost != null || updates.price != null || updates.title != null)
+    await syncReference(current,updates,req.body.cost);
   const product=await Product.findOneAndUpdate(
     {_id:req.params.id,status:{$ne:"archived"}},{$set:updates},{new:true,runValidators:true});
   if(!product)return res.status(409).json({message:"Product changed. Refresh the catalogue."});

@@ -354,7 +354,7 @@ function Desk({ request, user, go, logout, people, orders }) {
                 "Gross profit",
                 t.profit,
                 t.profit == null
-                  ? "Review missing costs"
+                  ? (t.missingCosts ? "Review missing website costs" : "Check historical POS costs")
                   : t.missingCosts ? "Partial · "+t.missingCosts+" orders excluded"
                   : t.estimated ? "Estimated · current costs"
                   : t.sales > 0
@@ -388,7 +388,7 @@ function Desk({ request, user, go, logout, people, orders }) {
           {t.unknown>0&&<p className="kd-warning">Older website orders without payment records are excluded from known balances and payments.</p>}
           {!privateMode && costRows.length>0 && <div className="kd-warning">
             {t.missingCosts>0 && <span>{t.missingCosts} website order(s) lack costs and are excluded from profit. </span>}
-            {t.estimated && <span>Estimates use current inventory costs for orders without a saved cost. </span>}
+            {t.estimated && <span>Estimates use current product costs. Confirm actual costs for manufacturing and stitching. </span>}
             <button className="kd-link" onClick={()=>review(true)}>Review website costs ({costRows.length})</button>
           </div>}
           {reviewCosts&&<Popup title="Website order costs" close={()=>review(false)}>

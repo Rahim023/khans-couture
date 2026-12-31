@@ -1,3 +1,4 @@
+import {Newsletters,ResetPanel} from "../dashboard/Operations";
 import Register from "../studio/Register";
 import {useDesk,Trend} from "../studio/DeskActivity";
 import { SiteImage } from "../media/Media";
@@ -148,7 +149,7 @@ export default function AdminDashboard() {
         : new URLSearchParams(query).get("tab");
   const tab = [
     "products",
-    "upload","settings","business","reviews",
+    "upload","settings","business","reviews","newsletter","reset",
     "inventory", "pos", "sales","invoices",
     "users",
     "custom",
@@ -493,11 +494,13 @@ export default function AdminDashboard() {
     ["inventory", "Inventory", Store],
     ["users", "Customers", Users],
     ["reviews","Reviews",ReviewIcon],
+    ["newsletter","Newsletter",Megaphone],
     ["settings","Product settings",Settings2],
     ["business","Business settings",Settings2],
     ["media", "Website media", ImageIcon],
     ["announcement", "Announcement", Megaphone],
     ["excel", "Excel export", FileSpreadsheet],
+    ["reset","Test data reset",Settings2],
   ];
   const dashboard=tab==="overview" && inventoryMode==="postgres";
   const current = nav.find(([k]) => k === tab);
@@ -934,6 +937,8 @@ export default function AdminDashboard() {
                   </section>
                 </div>
               )}
+              {tab==="newsletter" && <Newsletters/>}
+              {tab==="reset" && <ResetPanel/>}
               {tab==="reviews" && <Reviews admin/>}
               {(tab==="orders" || tab==="enquiries") && <OrderDesk key={tab} enquiries={tab==="enquiries"} onOrders={setOrders} request={authFetch} initial={jump} postgres={inventoryMode==="postgres"} onSaved={refreshCatalogue}/>}
               {tab === "custom" && (

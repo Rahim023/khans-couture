@@ -1,3 +1,5 @@
+import newsletterRoutes from "../routes/newsletterRoutes.js";
+import {maintenance} from "../services/adminReset.js";
 import cloudinary from "cloudinary";
 import { Writable } from "node:stream";
 import mediaRoutes from "../routes/websiteMedia.js";
@@ -102,6 +104,7 @@ test(
  INSERT INTO "Inventory"(id,"productId","variantId",quantity,reserved,"updatedAt") VALUES ('i','p','v',4,1,now())`);
     const app = express();
     app.use(express.json());
+    app.use(maintenance);app.use("/newsletter",newsletterRoutes);
     app.use("/shop", shop);
     app.use("/auth", auth);
     app.use("/orders", orders);
@@ -685,6 +688,13 @@ test(
       assert.match(issued.orderId,/^ORD-/);
       assert.ok(issued.invoiceNumber);
       assert.equal(issued.madeToOrder,true);
+      const readCost=async()=> (await call("/admin/business-report?preset=ten")).website.sales.find(s=>s.number===issued.orderId);
+      assert.equal((await readCost()).estimatedCost,5000);
+      await call("/admin/products/qa-noor",{cost:"30000"},200,"PUT");
+      assert.equal((await readCost()).estimatedCost,3000000);
+      assert.equal((await readCost()).profit,10000-3000000);
+      await call("/admin/products/qa-noor",{cost:"50",attributes:JSON.stringify({category:"Kurti"})},200,"PUT");
+      assert.equal((await readCost()).profit,5000);
       assert.equal(await stock(),1);
       await call(path,{...body,manufacture:true},409,"PUT");
       token=customer.token;
@@ -814,5 +824,84 @@ test(
     await call("/auth/profile", null, 401);
     await call("/auth/login", form, 401);
     await call("/auth/login", { ...form, password: "Changed123" });
+    await t.test("Verified newsletter consent, private preview, audience suppression and idempotent dispatch",async()=>{
+      token=(await call("/auth/login",{...form,password:"Changed123"})).token;
+      await call("/newsletter/admin",null,403);
+      await call("/newsletter/subscribe",{},400);
+      await call("/newsletter/subscribe",{consent:true,signup:true,email:"other@example.org"});
+      await call("/newsletter/subscribe",{consent:true});
+      await call("/admin/test-reset/preview",{},403);
+      token=adminToken;
+      const list=await call("/newsletter/admin");
+      assert.equal(list.subscribers.length,1);
+      assert.equal(list.subscribers[0].email,form.email);
+      const id=list.subscribers[0]._id;
+      const draft={id:randomUUID(),recipients:[id,id],subject:"Winter",title:"Noor",message:"An edit <script>",path:"/bridals",cta:"Discover",template:"collection"};
+      for(const d of list.designs){
+        const preview=await call("/newsletter/preview",{...draft,template:d.key});
+        assert.match(preview.html,/&lt;script&gt;/);
+        assert.match(preview.html,/Unsubscribe/);
+      }
+      await call("/newsletter/preview",{...draft,path:"//example.com"},400);
+      await call("/newsletter/preview",{...draft,image:"https://example.com/test.jpg"},400);
+      assert.match((await call("/newsletter/preview",{...draft,image:"https://res.cloudinary.com/demo/image/upload/qa.jpg"})).html,/qa.jpg/);
+      await call("/newsletter/send",draft);
+      await call("/newsletter/send",draft);
+      async function finished(field){
+        for(let i=0;i<50;i++){
+          const c=(await call("/newsletter/admin")).campaigns[0];
+          if(c[field]===1)return c;
+          await new Promise(r=>setTimeout(r,20));
+        }
+        assert.fail("Missing "+field);
+      }
+      assert.equal((await finished("sent")).total,1);
+      assert.equal(mail.to,form.email);
+      assert.equal(mail.subject,"Winter");
+      const unsubscribe=mail.text.split("/unsubscribe#")[1];
+      offline=true;
+      await call("/newsletter/send",{...draft,id:randomUUID()});
+      await finished("failed");
+      offline=false;
+      token="";
+      await call("/newsletter/leave",{token:unsubscribe});
+      token=adminToken;
+      await call("/newsletter/send",{...draft,id:randomUUID()},409);
+      assert.equal((await call("/newsletter/admin")).subscribers[0].active,false);
+      token=(await call("/auth/login",{...form,password:"Changed123"})).token;
+      await call("/newsletter/subscribe",{consent:true});
+      await call("/newsletter/leave",{token:unsubscribe},410);
+      await call("/newsletter/unsubscribe",{});
+      token=adminToken;
+      assert.equal((await call("/newsletter/admin")).subscribers[0].active,false);
+    });
+    await t.test("Reset requires preview and code, protects admins, settings and newsletter choices",async()=>{
+      assert.equal(mongoose.connection.name,ns);
+      assert.equal((await database().query('select current_schema() as name')).rows[0].name,ns);
+      token=adminToken;
+      delete process.env.KC_RESET_CODE;
+      const path="/admin/test-reset/";
+      await call(path+"preview",{},403);
+      const code=process.env.KC_RESET_CODE=randomUUID();
+      await User.create({...admin,email:"other-admin@store.test",customerId:"KC-10002",phone:"9912345678"});
+      await mongoose.connection.db.collection("websiteMedia").insertOne({title:"Keep"});
+      const preview=await call(path+"preview",{});
+      assert.ok(preview.counts["Mongo orders"]>0);
+      const body={nonce:preview.nonce,code,phrase:"DELETE ALL TEST DATA"};
+      await call(path+"apply",{...body,code:"wrong"},403);
+      await Order.collection.insertOne({status:"Pending"});
+      await call(path+"apply",body,409);
+      assert.ok(await Product.countDocuments());
+      body.nonce=(await call(path+"preview",{})).nonce;
+      await call(path+"apply",body);
+      await call(path+"apply",body,403);
+      const after=await call(path+"preview",{});
+      assert.ok(Object.values(after.counts).every(v=>v===0));
+      assert.equal(after.admins,2);
+      assert.equal(after.next,"KC-10003");
+      assert.equal((await database().query(`SELECT nextval('"KcPosInvoice"') n`)).rows[0].n,"1");
+      assert.ok(await mongoose.connection.db.collection("websiteMedia").findOne({title:"Keep"}));
+      assert.equal((await call("/newsletter/admin")).subscribers[0].active,false);
+    });
   },
 );

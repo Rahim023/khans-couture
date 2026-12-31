@@ -16,7 +16,7 @@ export function performanceFor(d, channel) {
   ];
   const known = web.filter((o) => o.profit != null);
   const missingCosts = web.length - known.length;
-  const estimated = known.some((o) => o.estimatedCost != null);
+  const estimated = salesRows.some((o) => o.estimatedCost != null);
   const incomplete =
     (store && d.totals.profit == null) ||
     (missingCosts && !known.length && !lines.length);

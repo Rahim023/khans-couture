@@ -1,3 +1,4 @@
+import {LeaveNewsletter} from "./components/Footer";
 import Member from "./access/Member";
 import { MediaProvider } from "./media/Media";
 import {watchShop} from "./business/shop";
@@ -86,6 +87,7 @@ export default function App() {
           <ScrollToTop />
           <ShoppingNotice />
           <PageRecovery><React.Suspense fallback={<p role="status" className="p-6">Loading…</p>}><Routes>
+            <Route path="/unsubscribe" element={<LeaveNewsletter/>}/>
             <Route element={<Member />}>
               <Route path="/bridal-enquiry" element={<Order key="bridal" bridal />} />
               <Route path="/custom-order" element={<Order key="custom" />} />

@@ -1,3 +1,4 @@
+import { useShop } from "../business/shop";
 import { SiteImage } from "../media/Media";
 import BackButton from "../components/BackButton";
 import React, { useState, useEffect } from "react";
@@ -85,6 +86,8 @@ const titles = {
   ],
 };
 export default function Access({ signup = false }) {
+  const [newsletter,chooseNewsletter]=useState(true);
+  const shop=useShop();
   const start = signup ? "signup" : "login",
     navigate = useNavigate();
   const { state } = useLocation();
@@ -125,10 +128,14 @@ export default function Access({ signup = false }) {
     reveal({});
     if (!["complete", "link"].includes(to)) hold("");
   }
-  function enter({ token, ...user }) {
+  async function enter({ token, ...user }, subscribe=false) {
     if (!token) throw Error();
     localStorage.setItem("user", JSON.stringify(user));
     localStorage.setItem("token", token);
+    if(subscribe) {
+      try{await api.post("/newsletter/subscribe",{consent:true,signup:true},{timeout:10000})}
+      catch{window.alert("Your account is ready. We couldn’t confirm your newsletter subscription. You can try again in the footer.")}
+    }
     window.dispatchEvent(new Event("kc-session"));
     navigate(returnTo || (user.isAdmin || user.role === "admin" ? "/admin" : afterLogin), {
       replace: true,
@@ -154,7 +161,7 @@ export default function Access({ signup = false }) {
       wait(false);
     }
   }
-  async function google(token, extra = {}) {
+  async function google(token, extra = {}, subscribe=false) {
     const { data } = await api.post("/auth/google", {
       credential: token,
       ...extra,
@@ -165,7 +172,7 @@ export default function Access({ signup = false }) {
         email: data.email,
         username: data.username || "",
       });
-    } else enter(data);
+    } else await enter(data,subscribe);
   }
   async function resend() {
     await api.post(
@@ -176,6 +183,7 @@ export default function Access({ signup = false }) {
     notify("If eligible, a new code will arrive shortly.");
   }
   function submit(e) {
+    const subscribe=e.nativeEvent.submitter?.value==="newsletter" && newsletter && (mode==="verify"||mode==="complete");
     e.preventDefault();
     const {
       username,
@@ -207,7 +215,7 @@ export default function Access({ signup = false }) {
       if (mode === "complete")
         return google(credential, {
           profile: { username, phone, country, postalCode },
-        });
+        },subscribe);
       if (mode === "link") return google(credential, { password: pass });
       if (mode === "forgot") {
         await resend();
@@ -245,7 +253,7 @@ export default function Access({ signup = false }) {
         mode === "verify"
           ? await api.post("/auth/verify-email", { email, code })
           : await api.post("/auth/login", { email, password: pass });
-      enter(data);
+      await enter(data,subscribe);
     });
   }
   function field(name, label, type = "text", auto = name) {
@@ -384,12 +392,18 @@ export default function Access({ signup = false }) {
                 Forgot password?
               </button>
             )}
+            {profile && <label style={{display:"flex",alignItems:"center",gap:9,gridColumn:"1/-1"}}>
+              <input type="checkbox" style={{width:17,height:17,accentColor:"#521d28"}} checked={newsletter} onChange={e=>chooseNewsletter(e.target.checked)}/>
+              Subscribe to our newsletter
+            </label>}
+            {newsletter && (mode==="complete" || (signup && mode==="verify")) && <small style={{gridColumn:"1/-1"}}>Optional · New collections, offers and invitations from {shop.name}, {shop.address}. {shop.email} Unsubscribe anytime.</small>}
             {error && <p role="alert">{error}</p>}
             {note && <p role="status">{note}</p>}
             <button className="ka-cta">
-              {busy ? "Please wait…" : cta}
+              {busy ? "Please wait…" : newsletter && (mode==="complete" || (signup && mode==="verify")) ? (mode==="verify" ? "Verify only" : "Create account only") : cta}
               <ArrowRight size={18} />
             </button>
+            {newsletter && (mode==="complete" || (signup && mode==="verify")) && <button type="submit" value="newsletter" className="ka-link" style={{gridColumn:"1/-1",padding:"10px",border:"1px solid #bc9770"}}>{mode==="verify"?"Verify":"Create account"} &amp; subscribe to emails</button>}
           </fieldset>
         </form>
         <div className="ka-switch">

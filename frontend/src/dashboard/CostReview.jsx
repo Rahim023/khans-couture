@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { money, date } from "./Performance";
 
 function Entry({ row, request, refresh }) {
-  const [value, set] = useState(""),
+  const [value, set] = useState(row.estimatedCost == null ? "" : (row.estimatedCost / 100).toFixed(2)),
     [busy, wait] = useState(false),
     [error, warn] = useState("");
   const amount = Math.round(Number(value) * 100);

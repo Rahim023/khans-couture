@@ -34,6 +34,7 @@ export function lastCustomer(ids, prefix) {
   return last;
 }
 const fullTables = [
+  "Notification",
   "Return",
   "Payment",
   "Invoice",
@@ -61,6 +62,9 @@ const collections = [
   "Products",
   "products",
   "signatures",
+  "intakephotos",
+  "productintakes",
+  "invoicelinks",
   "carts",
   "Carts",
   "wishlists",
@@ -69,7 +73,7 @@ const collections = [
   "customorders",
   "CustomOrders",
 ];
-async function plan(p, db, session, names) {
+export async function plan(p, db, session, names) {
   const users = await db
     .collection("users")
     .find(
@@ -132,6 +136,9 @@ async function plan(p, db, session, names) {
       _id: { $in: users.filter((u) => !admins.includes(u)).map((u) => u._id) },
     },
   ]);
+  const counters = await db.collection("sequences").find(
+    { _id: /^product-KC-/ }, { session, projection: { _id: 1 } },
+  ).sort({ _id: 1 }).toArray();
   const counts = {};
   for (const [table, where, args] of sql)
     counts["PG " + table] = (
@@ -153,6 +160,7 @@ async function plan(p, db, session, names) {
     "Supplier purchases reference products. Reset stopped to protect those records.",
   );
   return {
+    productKeys: counters.map(c => c._id),
     counts,
     ids,
     last,
@@ -163,7 +171,7 @@ async function plan(p, db, session, names) {
   };
 }
 
-async function reset(client, p, db, names, preview) {
+export async function reset(client, p, db, names, preview) {
   const session = client.startSession();
   let committing = false;
   try {
@@ -203,6 +211,8 @@ async function reset(client, p, db, names, preview) {
     for (const [key, value] of [
       ["customer", current.last],
       ["order", 0],
+      ["enquiry", 0],
+      ...current.productKeys.map(key => [key, 0]),
     ])
       await db
         .collection("sequences")
@@ -213,15 +223,22 @@ async function reset(client, p, db, names, preview) {
         );
     const after = await plan(p, db, session, names);
     requireSafe(
-      after.ids.length === current.ids.length &&
+      JSON.stringify(after.ids) === JSON.stringify(current.ids) &&
+        JSON.stringify(after.keep) === JSON.stringify(current.keep) &&
         Object.values(after.counts).every((n) => n === 0),
       "Verification failed.",
     );
+    for (const key of ["customer","order","enquiry",...current.productKeys]) {
+      const row = await db.collection("sequences").findOne({ _id: key }, { session });
+      requireSafe(row?.value === (key === "customer" ? current.last : 0), "Counter mismatch.");
+    }
     // No distributed transaction. Leave SQL changes uncommitted until Mongo succeeds.
     committing = true;
     await session.commitTransaction();
     await p.query("COMMIT");
   } catch (error) {
+    if (committing)
+      error.commitUncertain = true;
     if (committing)
       console.error(
         "Commit uncertain. Keep the backend stopped, preview both databases again and reconcile before restarting.",
@@ -291,7 +308,7 @@ export async function main(args) {
       preview.next,
       "Order:",
       (process.env.ORDER_ID_PREFIX || "ORD-1") + "0001",
-      "Invoice: KC-POS-000001",
+      "Enquiry: ENQ-000001 | POS: KC-POS-000001",
     );
     if (!args.length) return console.log("Preview only. No changes.");
     const phrase = "RESET " + db.databaseName + " " + target.db;
