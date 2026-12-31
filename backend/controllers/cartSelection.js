@@ -1,3 +1,4 @@
+import { validAmount, precision, selection } from "../services/units.js";
 import Cart from "../models/Cart.js";
 import Product from "../models/Products.js";
 import Signature from "../models/Signature.js";
@@ -13,7 +14,7 @@ const colour = (x) => text(x.colour || x.color);
 const same = (a, b) =>
   String(a.productId) === String(b.productId) &&
   text(a.size) === text(b.size) &&
-  colour(a) === colour(b);
+  colour(a) === colour(b) && !!a.stitching === !!b.stitching;
 function check(ok, message) {
   if (!ok) throw Object.assign(new Error(message), { cartConflict: true });
 }
@@ -45,7 +46,7 @@ function prepare(lines, picks, products, change) {
       shade = colour(pick || {});
     const qty = pick?.quantity;
     check(
-      id && Number.isSafeInteger(qty) && qty > 0,
+      id && validAmount(qty,"metre") && qty > 0,
       "Invalid item or quantity.",
     );
     const old = lines.find((row) => same(row, pick));
@@ -55,6 +56,7 @@ function prepare(lines, picks, products, change) {
         "Bag changed. Refresh and try again.",
       );
       if (qty < old.quantity) {
+        check(validAmount(qty,old.sellingUnit),"Check quantity.");
         old.quantity = qty;
         continue;
       }
@@ -87,21 +89,20 @@ function prepare(lines, picks, products, change) {
         "Choose an available colour for " + p.title + ".",
       );
     }
-    const quantity = change ? qty : (old?.quantity || 0) + qty;
-    const other = tracked
-      ? 0
-      : lines
-          .filter((i) => i !== old && String(i.productId) === id)
+    const quantity = change ? qty : precision((old?.quantity || 0) + qty);
+    const other = lines
+          .filter((i) => i !== old && String(i.productId) === id && (!tracked || (text(i.size)===size && colour(i)===shade)))
           .reduce((n, i) => n + i.quantity, 0);
     check(
-      Number.isSafeInteger(quantity) &&
-        quantity <= 999 && quantity + other <= Number(tracked ? variant?.stock : p.stock),
+      validAmount(quantity,p.sellingUnit) &&
+        quantity <= 999 && precision(quantity + other) <= Number(tracked ? variant?.stock : p.stock),
       "Not enough stock for " +
         p.title +
         ". Check the quantity already in your bag.",
     );
     const line = {
       productId: id,
+      ...selection(p,pick,check),
       title: p.title,
       img: p.img || p.images?.[0]?.url,
       price: Number(p.price),

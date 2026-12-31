@@ -16,7 +16,7 @@ function options(d) {
   for (const a of d.activity || []) {
     if (a.type === "payment") continue;
     const item = items.find((l) => l.key === a.line);
-    if (item) item.qty -= a.qty;
+    if (item) item.qty = Number((item.qty-a.qty).toFixed(2));
     if (a.replacement) items.push({ ...a.replacement, key: a.key });
   }
   return items.filter((l) => l.qty > 0);
@@ -316,7 +316,7 @@ export default function InvoiceActions({ data: d, request, change }) {
                 >
                   {items.map((l) => (
                     <option key={l.key} value={l.key}>
-                      {l.name} · {l.sku} · {l.qty} eligible
+                      {l.name} · {l.sku} · {l.qty}{l.sellingUnit==="metre"?" m":""} eligible
                     </option>
                   ))}
                 </select>
@@ -326,8 +326,8 @@ export default function InvoiceActions({ data: d, request, change }) {
                 <input
                   required
                   type="number"
-                  step="1"
-                  min="1"
+                  step={selected?.sellingUnit==="metre"?.01:1}
+                  min={selected?.sellingUnit==="metre"?.01:1}
                   max={selected?.qty}
                   value={qty}
                   onChange={(e) => count(e.target.value)}
@@ -371,7 +371,7 @@ export default function InvoiceActions({ data: d, request, change }) {
                     ?.filter(
                       (r) =>
                         r.sku !== selected.sku &&
-                        r.available >= Number(qty) &&
+                        r.available >= Number(qty) && (r.sellingUnit==="metre")===(selected?.sellingUnit==="metre") &&
                         Number(r.price) > 0,
                     )
                     .map((r) => (

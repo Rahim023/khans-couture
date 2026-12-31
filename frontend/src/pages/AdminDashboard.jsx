@@ -370,6 +370,7 @@ export default function AdminDashboard() {
       price: product.price ?? "",
       stock: product.stock ?? "",
       collections: product.collections || [],
+      sellingUnit: product.sellingUnit, unstitchedType: product.unstitchedType,
       status: product.status || "published",
       img: product.img || "",
       description: product.description || "",
@@ -762,7 +763,7 @@ export default function AdminDashboard() {
                         className={inputClass}
                       />
                       <div className="bi"><Details r={productForm} update={v=>setProductForm({...productForm,...v})}/>
-                      {canStock&&<><label>Cost (₹)<input type="number" min="0" step=".01" value={productForm.cost??""} onChange={e=>setProductForm({...productForm,cost:e.target.value})}/></label><Profit price={productForm.price} cost={productForm.cost} set={price=>setProductForm({...productForm,price})}/></>}</div>
+                      {canStock&&<><label>{productForm.sellingUnit==="metre" ? "Cost per metre (₹)" : "Cost (₹)"}<input type="number" min="0" step=".01" value={productForm.cost??""} onChange={e=>setProductForm({...productForm,cost:e.target.value})}/></label><Profit price={productForm.price} cost={productForm.cost} set={price=>setProductForm({...productForm,price})}/></>}</div>
                       <div>
                         <label className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-[#92703d]">
                           Product photo
@@ -815,8 +816,8 @@ export default function AdminDashboard() {
                           min="0"
                           required
                           step="0.01"
-                          aria-label="Price in INR"
-                          placeholder="Price in INR"
+                          aria-label={productForm.sellingUnit==="metre" ? "Price per metre in INR" : "Price in INR"}
+                          placeholder={productForm.sellingUnit==="metre" ? "Price per metre in INR" : "Price in INR"}
                           value={productForm.price}
                           onChange={(e) =>
                             setProductForm({
@@ -858,6 +859,7 @@ export default function AdminDashboard() {
                               <input
                                 type="checkbox"
                                 checked={checked}
+                                disabled={code==="unstitched" && productForm.sellingUnit==="metre"}
                                 onChange={() =>
                                   setProductForm({
                                     ...productForm,
@@ -1192,13 +1194,13 @@ function ProductTable({ products, editProduct, deleteProduct, restoreProduct }) 
                 {product.collections?.join(", ") || product.section}
               </td>
               <td data-label="Price" className="px-5 py-4 font-bold">
-                {money(product.price)}
+                {money(product.price)}{product.sellingUnit==="metre" && " / m"}
               </td>
               <td data-label="Stock" className="px-5 py-4">
                 <span
                   className={`rounded-full px-2.5 py-1 text-xs font-bold ${Number(product.stock) > 0 ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}
                 >
-                  {product.stock || 0}
+                  {product.stock || 0}{product.sellingUnit==="metre" && " m"}
                 </span>
               </td>
               <td data-label="Actions" className="px-5 py-4">

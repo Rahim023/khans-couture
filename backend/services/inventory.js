@@ -1,3 +1,4 @@
+import { validAmount, precision } from "../services/units.js";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 
@@ -38,8 +39,8 @@ function field(value, max) {
   );
   return value.trim();
 }
-const units = (n) => Number.isSafeInteger(n) && n >= 0 && n <= 999999999;
-export function validateMovement(data) {
+const units = (n,unit) => validAmount(n,unit) && n <= 999999999;
+export function validateMovement(data,unit) {
   const type = data.type;
   check(
     ["opening", "purchase", "return", "sale", "damage", "correction"].includes(
@@ -48,9 +49,9 @@ export function validateMovement(data) {
     "Unknown stock movement",
   );
   check(
-    units(data.quantity) &&
+    units(data.quantity,unit) &&
       (type === "opening" || type === "correction" || data.quantity > 0),
-    "Enter a valid whole quantity",
+    "Enter whole pieces or metres with up to two decimals",
   );
   const reason = field(data.reason, 180);
   check(reason, "Give a reason or receipt number");
@@ -72,7 +73,7 @@ export function validateMovement(data) {
       colour: field(data.colour ?? "", 60),
     };
   }
-  check(units(data.expected), "Reload inventory before making changes");
+  check(units(data.expected,unit), "Reload inventory before making changes");
   return {
     type,
     reason,
@@ -82,19 +83,19 @@ export function validateMovement(data) {
     id: field(data.id, 80),
   };
 }
-export function adjustedQuantity(row, op) {
+export function adjustedQuantity(row, op, unit) {
   const before = Number(row.quantity);
   check(
-    units(before) && before === op.expected,
+    units(before,unit) && before === op.expected,
     "Stock changed. Reload before saving.",
     409,
   );
   const next =
     op.type === "correction"
       ? op.quantity
-      : before + (["sale", "damage"].includes(op.type) ? -1 : 1) * op.quantity;
+      : precision(before + (["sale", "damage"].includes(op.type) ? -1 : 1) * op.quantity);
   check(
-    units(next) && next >= Number(row.reserved),
+    units(next,unit) && next >= Number(row.reserved),
     "Not enough unreserved stock or quantity too large",
     409,
   );
@@ -135,7 +136,7 @@ export async function withStock(products, admin = false) {
       ...p,
       inventoryMode: m,
       variants,
-      stock: variants.reduce((n, v) => n + v.stock, 0),
+      stock: precision(variants.reduce((n, v) => n + v.stock, 0)),
       sizes: options("size"),
       colours: options("colour"),
     };
@@ -155,10 +156,7 @@ export async function detail(sourceId) {
 }
 
 export async function openVariant(client, p, op) {
-  check(
-    p.sellingUnit !== "metre",
-    "This inventory panel supports pieces and sets only",
-  );
+  check(units(op.quantity,p.sellingUnit), "Invalid stock quantity");
   const code = String(p.productCode || p._id).trim();
   const ref = await client.query(
     `INSERT INTO "ProductReference"
@@ -216,7 +214,7 @@ export async function openVariant(client, p, op) {
 
 export async function record(product, body, adminId) {
   check(product && !product.isDemo, "Choose a real catalogue product");
-  const op = validateMovement(body);
+  const op = validateMovement(body,product.sellingUnit);
   const client = await database().connect();
   try {
     await client.query("BEGIN");
@@ -229,12 +227,12 @@ export async function record(product, body, adminId) {
         [op.id, String(product._id)],
       );
       check(rows.length, "Unknown stock row", 404);
-      const next = adjustedQuantity(rows[0], op);
+      const next = adjustedQuantity(rows[0], op, product.sellingUnit);
       await client.query(
         'UPDATE "Inventory" SET quantity=$1,"updatedAt"=now() WHERE id=$2',
         [next, op.id],
       );
-      result = { id: op.id, delta: next - Number(rows[0].quantity) };
+      result = { id: op.id, delta: precision(next - Number(rows[0].quantity)) };
     }
     // The primary key makes replay of an already committed request roll back.
     await client.query(

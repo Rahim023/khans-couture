@@ -1,3 +1,4 @@
+import {validQuantity,Stitch,Length} from "../storefront/Cloth";
 import { useMember } from "../access/Member";
 import Reviews, { Score, useRatings } from "../reviews/Reviews";
 import { useStockRefresh } from "../storefront/useStockRefresh";
@@ -28,6 +29,7 @@ export default function ProductPage({ signature = false }) {
   const [mainImage, setMainImage] = useState("");
   const [size, setSize] = useState("");
   const [colour, setColour] = useState("");
+  const [stitching,setStitching]=useState(false);
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
   const [popup, setPopup] = useState(null);
@@ -42,7 +44,7 @@ export default function ProductPage({ signature = false }) {
     loaded.current = null;
     setProduct(null);
     setLoadError("");
-    setQuantity(1);
+    setQuantity(1);setStitching(false);
   }, [route]);
   useEffect(() => {
     const controller = new AbortController();
@@ -85,7 +87,7 @@ export default function ProductPage({ signature = false }) {
 
   const options = getProductOptions(product || {}, colour, size, signature);
   useEffect(() => {
-    setQuantity(q => Math.min(q, Math.max(1, options.stock)));
+    setQuantity(q => Math.min(q, options.stock || 1));
   }, [options.stock]);
 
   if (!product) {
@@ -107,18 +109,18 @@ export default function ProductPage({ signature = false }) {
   const productURL = `${getPublicSiteUrl()}${signature ? `/signature/${encodeURIComponent(slug)}` : `/product/${encodeURIComponent(productId || "")}`}`;
   let user = null;
   try { user = JSON.parse(localStorage.getItem("user") || "null"); } catch { user = null; }
-  const validOptions = available && (!sizeRequired || Boolean(size)) && Number.isInteger(quantity) && quantity >= 1 && quantity <= stock;
+  const validOptions = available && (!sizeRequired || Boolean(size)) && validQuantity(product,quantity) && quantity <= stock;
   const message = validOptions ? buildSingleProductMessage({
-    product, productId, selectedColour: colour, selectedSize: size, quantity, country, productURL, customerName: getCustomerName(user),
+    product, productId, selectedColour: colour, selectedSize: size, quantity, stitching, country, productURL, customerName: getCustomerName(user),
   }) : "";
   const requestMessage = buildOutOfStockRequestMessage({
-    product:variant?.sku?{...product,sku:variant.sku}:product, productId, selectedColour: colour, selectedSize: size, quantity, country, productURL, customerName: getCustomerName(user),
+    product:variant?.sku?{...product,sku:variant.sku}:product, productId, selectedColour: colour, selectedSize: size, quantity, stitching, country, productURL, customerName: getCustomerName(user),
   });
 
   function validate() {
     if (!available) { setPopup({ title: "Currently unavailable", message: "This piece is currently unavailable." }); return false; }
     if (sizeRequired && !size) { setPopup({ title: "Select a size", message: "Please choose a size before continuing." }); return false; }
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > stock) { setPopup({ title: "Check quantity", message: "Please select an available quantity." }); return false; }
+    if (!validQuantity(product,quantity) || quantity > stock) { setPopup({ title: "Check quantity", message: "Please select an available quantity." }); return false; }
     return true;
   }
   async function confirmEnquiry() {
@@ -144,7 +146,7 @@ export default function ProductPage({ signature = false }) {
     try {
       await addToCart({
         productId, title: product.title, price: product.price, img: primaryImage(product),
-        quantity, size, colour, sku: variant?.sku || product.sku || product.skuCode || product.productCode || product.code || "",
+        quantity, stitching, size, colour, sku: variant?.sku || product.sku || product.skuCode || product.productCode || product.code || "",
         slug: signature ? product.slug || slug : "", requiresSize: sizeRequired,
       });
     } finally { setBusy(false); }
@@ -184,8 +186,8 @@ export default function ProductPage({ signature = false }) {
           <p className="at-tag">{product.isDemo ? "Demo piece" : signature ? "Signature collection" : product.category || "Khan's Couture"}</p>
           <h1>{product.title}</h1>
           {!product.isDemo && <a href="#reviews" className="at-under">{ratings?.has(String(productId))?<Score stats={ratings.get(String(productId))}/>:"Customer reviews"}</a>}
-          <p className="kc-product-price">{product.priceFrom && "Starting from "}{currencySymbol}{convertPrice(product.price)}</p>
-          <p aria-live="polite" className={`kc-product-stock ${available ? "" : "unavailable"}`}>{available ? (sizeRequired && !size ? "Choose a size" : stock + " available") : "Out of stock"}</p>
+          <p className="kc-product-price">{product.priceFrom && "Starting from "}{currencySymbol}{convertPrice(product.price)}{product.sellingUnit==="metre" && " / m"}</p>
+          <p aria-live="polite" className={`kc-product-stock ${available ? "" : "unavailable"}`}>{available ? (sizeRequired && !size ? "Choose a size" : stock + (product.sellingUnit==="metre"?" m available":" available")) : "Out of stock"}</p>
           {import.meta.env.DEV && product.inventoryMode === "setup" && <p role="alert">Setup mode uses MongoDB stock. Restart the API in postgres mode to use showroom balances.</p>}
           {product.isDemo && <p className="kc-product-hint">Sample piece only. Ordering is unavailable.</p>}
           {product.description && <p className="kc-product-description">{product.description}</p>}
@@ -199,12 +201,14 @@ export default function ProductPage({ signature = false }) {
             <div className="kc-product-choices" onClickCapture={requireLogin}>{sizes.map((option) => <button type="button" key={option} aria-pressed={size === option} disabled={tracked && !variants.some((item) => (item.colour || "") === colour && item.size === option && Number(item.stock) > 0)} onClick={() => { setSize(option); setQuantity(1); }}>{option}</button>)}</div>
           </div>}
           <div className="kc-product-option">
-            <p>Quantity</p>
+            {product.sellingUnit==="metre" ? <Length value={quantity} change={setQuantity} stock={stock}/> : <><p>Quantity</p>
             <div className="kc-product-quantity" onClickCapture={requireLogin}><button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))}><Minus size={16} /></button><span aria-live="polite">{quantity}</span><button type="button" aria-label="Increase quantity" disabled={!available || (sizeRequired && !size) || quantity >= stock} onClick={() => setQuantity((value) => Math.min(stock, value + 1))}><Plus size={16} /></button></div>
+            </>}
+            <Stitch product={product} checked={stitching} change={setStitching}/>
           </div>
           <div className="kc-product-actions" onClickCapture={requireLogin}>
             {available && <button type="button" className="at-btn" disabled={busy} onClick={add}><ShoppingBag size={18} /> Add to bag</button>}
-            <WhatsAppOrderButton disabled={!!product.isDemo} message={available ? message : requestMessage} label={available ? "Enquire on WhatsApp" : "Request on WhatsApp"} stockRequest={{productId:String(productId),size,colour,quantity,price:Number(product.price),unavailable:!available}}
+            <WhatsAppOrderButton disabled={!!product.isDemo || !validQuantity(product,quantity)} message={available ? message : requestMessage} label={available ? "Enquire on WhatsApp" : "Request on WhatsApp"} stockRequest={{productId:String(productId),size,colour,quantity,stitching,price:Number(product.price),unavailable:!available}}
               onBeforeOpen={available ? confirmEnquiry : undefined} className="at-btn line" />
             <button type="button" className="kc-product-save" aria-pressed={saved} disabled={busy} onClick={toggleWishlist}><Heart size={18} fill={saved ? "currentColor" : "none"} /> {saved ? "Remove from wishlist" : "Save to wishlist"}</button>
           </div>

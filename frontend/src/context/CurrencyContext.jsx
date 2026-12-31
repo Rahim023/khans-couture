@@ -47,10 +47,10 @@ export function CurrencyProvider({ children }) {
   }
 
   function getLineMinorUnits(inrUnitPrice, quantity) {
-    const safeQuantity = Number.isInteger(Number(quantity)) && Number(quantity) > 0
+    const safeQuantity = Number.isFinite(Number(quantity)) && Number(quantity) > 0
       ? Number(quantity)
       : 0;
-    return getConvertedMinorUnits(inrUnitPrice) * safeQuantity;
+    return Math.round(getConvertedMinorUnits(inrUnitPrice) * Math.round(safeQuantity*100)/100);
   }
 
   return (

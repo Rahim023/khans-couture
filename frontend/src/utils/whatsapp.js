@@ -67,7 +67,7 @@ export const buildSingleProductMessage = ({
   productId,
   selectedColour,
   selectedSize,
-  quantity = 1,
+  quantity = 1, stitching=false,
   country = "India",
   productURL,
   customerName,
@@ -97,7 +97,7 @@ export const buildSingleProductMessage = ({
   if (selectedColour) lines.push(`*Colour:* ${selectedColour}`);
   if (selectedSize) lines.push(`*Size:* ${selectedSize}`);
   lines.push(
-    `*Quantity:* ${quantity}`,
+    `*Quantity:* ${quantity}${product?.sellingUnit==="metre"?" m":""}${stitching?" · Stitching requested (quote separately)":""}`,
     `*Unit Price (estimated):* ${formatMinorUnits(unitMinor, country)}`,
     `*Line Subtotal:* ${formatMinorUnits(lineMinor, country)}`
   );
@@ -143,7 +143,8 @@ export const buildCartOrderMessage = ({
     const quantity = Number(item.quantity);
     const unitMinor = inrToMinorUnits(item.price || 0, country);
     const lineMinor = unitMinor * quantity;
-    lines.push(`${quantity} × ${formatMinorUnits(unitMinor, country)} = *${formatMinorUnits(lineMinor, country)}*`);
+    if(item.stitching)lines.push("Stitching requested · quote separately");
+    lines.push(`${quantity}${item.sellingUnit==="metre"?" m":""} × ${formatMinorUnits(unitMinor, country)} = *${formatMinorUnits(lineMinor, country)}*`);
     if (origin && productId) {
       const slug = item.slug
         ? `/signature/${encodeURIComponent(item.slug)}`
@@ -152,9 +153,9 @@ export const buildCartOrderMessage = ({
     }
   });
 
-  const totalItems = validItems.reduce((sum, item) => sum + Number(item.quantity), 0);
+  const totalItems = validItems.reduce((sum, item) => sum + (item.sellingUnit==="metre"?1:Number(item.quantity)), 0);
   const estimatedGrandMinor = validItems.reduce(
-    (sum, item) => sum + inrToMinorUnits(item.price || 0, country) * Number(item.quantity),
+    (sum, item) => sum + Math.round(inrToMinorUnits(item.price || 0, country) * Math.round(Number(item.quantity)*100)/100),
     0
   );
   lines.push(
@@ -177,7 +178,7 @@ export const buildOutOfStockRequestMessage = ({
   productId,
   selectedColour,
   selectedSize,
-  quantity = 1,
+  quantity = 1, stitching=false,
   productURL,
   customerName,
   country = "India",
@@ -200,7 +201,7 @@ export const buildOutOfStockRequestMessage = ({
   if (code) lines.push(`*Product Code:* ${code}`);
   if (selectedColour) lines.push(`*Preferred Colour:* ${selectedColour}`);
   if (selectedSize) lines.push(`*Preferred Size:* ${selectedSize}`);
-  lines.push(`*Quantity:* ${quantity}`);
+  lines.push(`*Quantity:* ${quantity}${product?.sellingUnit==="metre"?" m":""}${stitching?" · Stitching requested (quote separately)":""}`);
   if (productURL) lines.push("", `*Product Link:* ${productURL}`);
   lines.push(
     "",

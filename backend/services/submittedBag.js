@@ -1,24 +1,26 @@
+import { precision } from "../services/units.js";
 import Cart from "../models/Cart.js";
 
 const variant = (i) =>
   JSON.stringify([
     String(i.productId),
     i.size || "",
+    !!i.stitching,
     i.colour || i.color || "",
   ]);
 export function remainder(items, submitted) {
   const remaining = new Map();
   for (const i of submitted)
-    remaining.set(variant(i), (remaining.get(variant(i)) || 0) + i.quantity);
+    remaining.set(variant(i), precision((remaining.get(variant(i)) || 0) + i.quantity));
   return items.flatMap((item) => {
     const key = variant(item),
       wanted = remaining.get(key) || 0;
     if (!wanted) return [item];
     const take = Math.min(item.quantity, wanted);
-    remaining.set(key, wanted - take);
+    remaining.set(key, precision(wanted - take));
     return take === item.quantity
       ? []
-      : [{ ...item, quantity: item.quantity - take }];
+      : [{ ...item, quantity: precision(item.quantity - take) }];
   });
 }
 

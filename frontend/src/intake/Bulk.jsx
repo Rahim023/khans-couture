@@ -14,6 +14,7 @@ import {
 import { Editor, Field, Pick, Thumb } from "./Editor";
 import {
   blank,
+  measured,
   group,
   move,
   labels,
@@ -766,12 +767,11 @@ export default function Bulk({ owner, exit, refresh }) {
             {selected.length} products · {files.length} photos
           </h2>
           <p>
-            {selected.reduce(
-              (n, r) =>
-                n + options(r).reduce((s, v) => s + (v.quantity || 0), 0),
-              0,
-            )}{" "}
-            opening units · {invalid.length} need attention
+            {[false,true].map(byLength => {
+              const rows = selected.filter(r => !!measured(r) === byLength);
+              const total = rows.flatMap(options).reduce((n,v) => n + (v.quantity || 0),0);
+              return rows.length ? Number(total.toFixed(2)) + (byLength ? " m" : " pieces") : "";
+            }).filter(Boolean).join(" · ")} · {invalid.length} need attention
           </p>
           <p>
             Saving uploads the selected photos to Cloudinary and creates stock.
@@ -816,16 +816,16 @@ export default function Bulk({ owner, exit, refresh }) {
                       {[
                         ["title", "Product name"],
                         ["colour", "Colour"],
-                        ["cost", "Cost (₹)"],
-                        ["price", "Price (₹)"],
-                        ["stock", "Stock"],
+                        ["cost", measured(r) ? "Cost / m (₹)" : "Cost (₹)"],
+                        ["price", measured(r) ? "Price / m (₹)" : "Price (₹)"],
+                        ["stock", measured(r) ? "Length (m)" : "Stock"],
                       ].map(([k, v]) =>
                         r.variants && ["colour", "stock"].includes(k) ? (
                           <span key={k}>
                             {k === "colour"
                               ? r.variants.length + " variants"
                               : options(r).reduce((s, v) => s + v.quantity, 0) +
-                                " units"}
+                                (measured(r) ? " m" : " units")}
                           </span>
                         ) : k === "colour" ? (
                           <Choice
@@ -853,7 +853,7 @@ export default function Bulk({ owner, exit, refresh }) {
                         {estimate(r, i)}
                       </span>
                       <span>{r.photos.length} photos</span>
-                      <b>₹{r.price}</b>
+                      <b>₹{r.price}{measured(r) && " / m"}</b>
                       <span>{options(r).length} SKU</span>
                     </>
                   )}
@@ -869,6 +869,7 @@ export default function Bulk({ owner, exit, refresh }) {
                         onClick={() => {
                           const {
                             category,
+                            unstitchedType,
                             fabric,
                             embroidery,
                             hasEmbroidery,
@@ -884,6 +885,7 @@ export default function Bulk({ owner, exit, refresh }) {
                           } = rows[i - 1];
                           update(i, {
                             category,
+                            unstitchedType,
                             fabric,
                             embroidery,
                             hasEmbroidery,

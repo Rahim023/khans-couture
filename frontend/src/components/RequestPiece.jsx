@@ -11,6 +11,7 @@ export default function RequestPiece({
   colour,
   size,
   quantity = 1,
+  stitching=false,
   className = "kc-request",
 }) {
   const { country } = useCurrency();
@@ -27,7 +28,7 @@ export default function RequestPiece({
   const message = buildOutOfStockRequestMessage({
     product: { ...product, sku: variant?.sku || product.sku },
     productId: id,
-    selectedColour: colour,
+    stitching, selectedColour: colour,
     selectedSize: size,
     quantity,
     country,
@@ -35,7 +36,7 @@ export default function RequestPiece({
   });
   return (
     <WhatsAppOrderButton
-      stockRequest={{productId:String(id), size:size || "", colour:colour || "", quantity, price:Number(product.price), unavailable:true}}
+      stockRequest={{productId:String(id), size:size || "", colour:colour || "", quantity, stitching, price:Number(product.price), unavailable:true}}
       label="Request on WhatsApp"
       message={message}
       className={className}

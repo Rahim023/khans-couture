@@ -1,3 +1,4 @@
+import { validAmount,extended } from "../services/units.js";
 import { createHash, randomUUID as uuid } from "node:crypto";
 
 import { walkIn, WALK_ID, phoneKey } from "./customerIdentity.js";
@@ -93,15 +94,14 @@ async function quote(db, s, lookup) {
         !p.isDemo &&
         (!p.status || p.status === "published") &&
         p.salesChannels?.showroom !== false &&
-        row.sellingUnit !== "metre" &&
-        p.sellingUnit !== "metre" &&
+        (row.sellingUnit === "metre") === (p.sellingUnit === "metre") &&
         l.sku === sku &&
         l.option === option &&
         l.name === p.title,
       sku + " changed or is unavailable. Refresh the draft.",
     );
     check(
-      Number.isSafeInteger(l.qty) &&
+      validAmount(l.qty,row.sellingUnit) &&
         l.qty > 0 &&
         l.qty <= Number(row.available),
       sku + " has " + row.available + " available. Check stock.",
@@ -113,7 +113,7 @@ async function quote(db, s, lookup) {
       unit > 0 && unit === money(l.price) && unit === money(p.price),
       "Price changed for " + sku + ". Refresh the draft.",
     );
-    const amount = unit * l.qty;
+    const amount = extended(unit,l.qty);
     check(
       Number.isSafeInteger(amount) && amount >= discount,
       "Check quantity and discount for " + sku + ".",
@@ -125,6 +125,7 @@ async function quote(db, s, lookup) {
       sku,
       option,
       qty: l.qty,
+      ...(row.sellingUnit==="metre"?{sellingUnit:"metre"}:{}),
       unit,
       discount,
       net: amount - discount,

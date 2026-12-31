@@ -75,7 +75,7 @@ export function usePrice() {
           style: "currency",
           currency,
           minimumFractionDigits: 0,
-        }).format(Number(convertPrice(p.price)))
+        }).format(Number(convertPrice(p.price))) + (p.sellingUnit==="metre" ? " / m" : "")
       : "Price on request";
 }
 export function Photo({ src, alt = "", ...props }) {

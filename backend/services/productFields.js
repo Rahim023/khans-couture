@@ -33,7 +33,7 @@ export function fields(body, creating = false) {
     const raw = body[key];
     if (
       !["number", "string"].includes(typeof raw) ||
-      !(key === "stock" ? /^\d{1,9}$/ : /^\d{1,10}(\.\d{1,2})?$/).test(
+      !(key === "stock" ? (body.sellingUnit === "metre" ? /^\d{1,9}(\.\d{1,2})?$/ : /^\d{1,9}$/) : /^\d{1,10}(\.\d{1,2})?$/).test(
         String(raw).trim(),
       )
     )

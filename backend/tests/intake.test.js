@@ -64,3 +64,16 @@ test("Optional garment, embroidery and standard forms", () => {
   assert.equal(e.data.salesChannels.online, false);
   assert.equal(e.data.category, "Garment");
 });
+test("Fabric and dupatta use metres, suits keep whole pieces", () => {
+  for (const unstitchedType of ["fabric", "dupatta"]) {
+    const row = {...example,unstitchedType,variants:[{quantity:2.35}]};
+    const {data,cost} = parseEntry(row);
+    assert.equal(data.stock,2.35);
+    assert.equal(data.sellingUnit,"metre");
+    assert.equal(data.category.toLowerCase(),unstitchedType);
+    assert.equal(cost,4000);
+    assert.throws(()=>parseEntry({...row,variants:[{quantity:.005}]}));
+    assert.throws(()=>parseEntry({...row,variants:[{quantity:2,size:"M"}]}));
+    assert.throws(()=>parseEntry({...row,unstitchedType:"suit"}));
+  }
+});

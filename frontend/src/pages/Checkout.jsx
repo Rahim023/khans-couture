@@ -1,3 +1,4 @@
+import {validQuantity,Stitch,Length,canStitch} from "../storefront/Cloth";
 import RequestPiece from "../components/RequestPiece";
 import Footer from "../components/Footer";
 import {useShop} from "../business/shop";
@@ -29,7 +30,7 @@ export default function Checkout() {
     if(localStorage.getItem("token"))api.get("/auth/profile").then(r=>setAddresses(r.data.addresses||[])).catch(()=>setAddresses([]))
   },[])
   const total = cart.reduce((sum, item) => sum + getLineMinorUnits(item.price, item.quantity), 0);
-  const count = cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  const count = cart.reduce((sum, item) => sum + (item.sellingUnit==="metre"?1:Number(item.quantity || 0)), 0);
   const message = useMemo(() => {
     let user = null;
     try { user = JSON.parse(localStorage.getItem("user") || "null"); } catch { user = null; }
@@ -43,7 +44,7 @@ export default function Checkout() {
 
   async function review() {
     if (!cart.length) { setError("Your bag is empty. Add a piece before contacting us."); return false; }
-    if (cart.some((item) => !Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1)) {
+    if (cart.some((item) => !validQuantity(item,Number(item.quantity)))) {
       setError("Every item must have a valid quantity."); return false;
     }
     const missingSize = cart.find((item) => item.requiresSize && !String(item.size || "").trim());
@@ -54,7 +55,7 @@ export default function Checkout() {
     try {
       await checkBag(cart);
       if(!localStorage.getItem("token")) return false;
-      const items=cart.map(i=>({productId:String(i.productId||i.id||i._id||""),size:i.size||"",colour:i.colour||i.color||"",price:Number(i.price),quantity:Number(i.quantity)}));
+      const items=cart.map(i=>({productId:String(i.productId||i.id||i._id||""),size:i.size||"",colour:i.colour||i.color||"",price:Number(i.price),stitching:!!i.stitching,quantity:Number(i.quantity)}));
       const fingerprint=JSON.stringify({items,note,address});
       if(attempt.current?.fingerprint!==fingerprint)attempt.current={fingerprint,key:crypto.randomUUID()};
       const token=localStorage.getItem("token");
@@ -101,9 +102,10 @@ export default function Checkout() {
                     <div className="kc-bag-image"><Photo src={item.img} alt={item.title} /></div>
                     <div className="kc-bag-details">
                       <h2>{hasDemo([item]) && "Demo · "}{item.title}</h2>
+                      {item.stitching && <p><b>Stitching requested</b> · quoted separately</p>}
                       {item.size && <p>Size: {item.size}</p>}
                       {(item.colour || item.color) && <p>Colour: {item.colour || item.color}</p>}
-                      <p>Quantity: {item.quantity}</p>
+                      <p>Quantity: {item.quantity}{item.sellingUnit==="metre"?" m":""}</p>
                     </div>
                     <strong>{currencySymbol}{formatMinorUnits(getLineMinorUnits(item.price, item.quantity))}</strong>
                   </article>
@@ -119,7 +121,7 @@ export default function Checkout() {
                 <p>Delivery, availability and final pricing will be confirmed by our team. This is an enquiry, not a payment or confirmed order.</p>
                 {hasDemo(cart) && <p role="status">Remove demo pieces before ordering.</p>}
                 {issue?<p role="alert">{issue} <button className="cf-link" onClick={refresh}>Retry</button></p>:!hasDemo(cart)&&!ready&&<p role="status">Checking prices and stock…</p>}
-                {soldOut&&<RequestPiece product={soldOut.product} colour={soldOut.item.colour||soldOut.item.color} size={soldOut.item.size} quantity={soldOut.item.quantity}/>}
+                {soldOut&&<RequestPiece product={soldOut.product} colour={soldOut.item.colour||soldOut.item.color} size={soldOut.item.size} quantity={soldOut.item.quantity} stitching={soldOut.item.stitching}/>}
                 <p>Continuing saves a request in My enquiries before WhatsApp opens.</p>
                 <WhatsAppOrderButton message={message} label="Continue on WhatsApp" onBeforeOpen={review} disabled={hasDemo(cart)||!ready} className="at-btn" />
               </aside>

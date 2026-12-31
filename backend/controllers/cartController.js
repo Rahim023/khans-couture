@@ -36,11 +36,12 @@ export const removeFromCart = async (req, res) => {
     if (!cart) return res.json({ items: [] });
 
     // If size provided, remove only the matching productId+size
-    if (size || selectedColour) {
+    if (size || selectedColour || req.query.stitching !== undefined) {
       cart.items = cart.items.filter(
         (i) =>
           !(
             i.productId === productId &&
+            (req.query.stitching === undefined || !!i.stitching === (req.query.stitching === "true")) &&
             (!size || String(i.size || "") === String(size)) &&
             (!selectedColour || String(i.colour || i.color || "") === selectedColour)
           )

@@ -1,3 +1,4 @@
+import { validAmount, precision } from "../services/units.js";
 import { attributes, clean, settings } from "../services/catalogueSettings.js";
 import crypto from "node:crypto";
 import mongoose from "mongoose";
@@ -86,6 +87,11 @@ export async function receivePhoto(req, res) {
 }
 export function parseEntry(body) {
   const { id, photos, variants, cost } = body;
+  const cloth = Array.isArray(body.collections) && body.collections.includes("unstitched");
+  const kind = cloth ? body.unstitchedType ?? "suit" : null;
+  ensure(!cloth || ["suit","fabric","dupatta"].includes(kind), "Choose a valid unstitched type.");
+  const measured = cloth && kind !== "suit";
+  const unit = measured ? "metre" : "piece";
   ensure(
     typeof id === "string" && /^[a-f0-9-]{36}$/i.test(id),
     "Missing entry ID.",
@@ -107,8 +113,8 @@ export function parseEntry(body) {
       colour = clean("colour", v?.colour),
       quantity = v?.quantity;
     ensure(
-      Number.isInteger(quantity) && quantity >= 0 && quantity <= 999999999,
-      "Enter a whole stock quantity.",
+      validAmount(quantity, unit) && (!measured || !size) && quantity <= 999999999,
+      "Use whole pieces or metres with up to two decimals and no size.",
     );
     const key = JSON.stringify([size, colour]).toLowerCase();
     ensure(!seen.has(key), "Duplicate size and colour.");
@@ -122,15 +128,16 @@ export function parseEntry(body) {
     ),
     "Use consistent sizes and colours.",
   );
-  const stock = options.reduce((n, v) => n + v.quantity, 0);
+  const stock = precision(options.reduce((n, v) => n + v.quantity, 0));
   let data;
   try {
     data = fields(
       {
         title: body.title,
-        category: clean("category", body.category) || "Garment",
+        category: measured ? (kind === "fabric" ? "Fabric" : "Dupatta") : clean("category", body.category) || "Garment",
         description: body.description,
         price: body.price,
+        sellingUnit: unit,
         status: body.status,
         collections: body.collections,
         stock,
@@ -165,7 +172,8 @@ export function parseEntry(body) {
     data: {
       ...data,
       section: sections[key],
-      ...attributes(body),
+      ...(cloth ? {unstitchedType:kind, stitchingType:"unstitched"} : {}),
+      ...attributes(measured ? {...body, category:data.category, bottom:"", dupatta:""} : body),
       sizes: [...new Set(options.map((v) => v.size).filter(Boolean))],
       colours: [...new Set(options.map((v) => v.colour).filter(Boolean))],
     },

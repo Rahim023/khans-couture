@@ -225,6 +225,16 @@ test(
         levels.rows.map((r) => r.qty),
         [2, 1],
       );
+      await query(`UPDATE "ProductReference" SET "sellingUnit"='metre';UPDATE "Inventory" SET quantity=4 WHERE id='i'`);
+      product.sellingUnit="metre";
+      const cloth = await sell({...body,key:randomUUID(),customer:"walk",discount:"",stitching:"",tax:"",
+        lines:[{...body.lines[0],qty:2.35,discount:""}],payments:{Cash:"235",Card:"",UPI:""},total:23500});
+      assert.equal(cloth.lines[0].sellingUnit,"metre");
+      const refund={...ret,key:randomUUID(),version:cloth.version||0,qty:.35};
+      const preview=await invoiceAction(pool,cloth.id,refund,"admin",lookup,true);
+      assert.equal(preview.credit,3500);
+      await invoiceAction(pool,cloth.id,{...refund,token:preview.token},"admin",lookup,false);
+      assert.equal(Number((await query(`SELECT quantity FROM "Inventory" WHERE id='i'`)).rows[0].quantity),2);
     } finally {
       await query("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
       await pool.end();

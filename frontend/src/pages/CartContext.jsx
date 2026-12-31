@@ -144,6 +144,7 @@ export const CartProvider = ({ children }) => {
         title: product.title,
         price: Number(product.price),
         img: product.img,
+        stitching: !!product.stitching,
         quantity: Number(product.quantity) || 1,
         size: product.size,
         colour: product.colour || product.color || "",
@@ -162,7 +163,7 @@ export const CartProvider = ({ children }) => {
   };
 
   // REMOVE
-  const removeFromCart = async (id, size, colour) => {
+  const removeFromCart = async (id, size, colour, stitching=false) => {
     const token = localStorage.getItem("token");
     if (!isValidToken(token)) return false;
 
@@ -174,7 +175,7 @@ export const CartProvider = ({ children }) => {
 
       const res = await axiosInstance.delete(`/cart/${targetId}`, {
         params: {
-          size: size || "",
+          stitching, size: size || "",
           colour: colour || "",
         },
       });
@@ -210,7 +211,7 @@ export const CartProvider = ({ children }) => {
   }
   async function setQuantity(item,quantity) {
     if(!isValidToken(localStorage.getItem("token")))return false;
-    const {data}=await axiosInstance.patch("/cart/quantity",{productId:item.id,size:item.size,colour:item.colour||item.color,previous:item.quantity,quantity});
+    const {data}=await axiosInstance.patch("/cart/quantity",{productId:item.id,size:item.size,colour:item.colour||item.color,stitching:!!item.stitching,previous:item.quantity,quantity});
     setCart(data.items.map(normalizeItem));return true;
   }
   return (

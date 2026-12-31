@@ -1,3 +1,4 @@
+import { extended } from "../services/units.js";
 import { readBusiness } from "./businessSettings.js";
 import { database, mode } from "./inventory.js";
 import { invoicePdf } from "./posPdf.js";
@@ -24,10 +25,10 @@ export async function issueInvoice(
   const lines = items.map((i) => ({
     name: i.title,
     sku: i.sku,
-    option: [i.size, i.colour].filter(Boolean).join(" / "),
+    option: [i.size, i.colour, i.sellingUnit==="metre" && "metres", i.stitching && "Stitching requested"].filter(Boolean).join(" / "),
     qty: i.quantity,
     unit: Math.round(i.price * 100),
-    net: Math.round(i.price * 100) * i.quantity,
+    net: extended(Math.round(i.price * 100),i.quantity),
   }));
   if (lines.reduce((sum, line) => sum + line.net, 0) !== total)
     throw Error("Invoice total mismatch");

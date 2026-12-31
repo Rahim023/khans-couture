@@ -1,3 +1,4 @@
+import { extended, precision } from "./units.js";
 import { movements } from "./businessReport.js";
 import { SaleError } from "./pos.js";
 
@@ -29,16 +30,16 @@ export function saleMetrics(d, costs) {
       cost: line.cost,
     };
     g.net += line.net;
-    g.qty += line.qty;
+    g.qty = precision(g.qty + line.qty);
     groups.set(line.sourceLine, g);
   }
   let profit = 0,
     quantity = 0,
     unknown = false;
   for (const g of groups.values()) {
-    quantity += g.qty;
+    quantity = precision(quantity + g.qty);
     if (g.cost === null && (g.qty || g.net)) unknown = true;
-    else profit += g.net - g.qty * (g.cost || 0);
+    else profit += g.net - extended(g.cost || 0, g.qty);
   }
   return { quantity, profit: unknown ? null : profit };
 }

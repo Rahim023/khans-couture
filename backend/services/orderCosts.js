@@ -1,3 +1,4 @@
+import { extended,validAmount } from "../services/units.js";
 import { database, mode } from "./inventory.js";
 import Order from "../models/orders.js";
 
@@ -12,7 +13,7 @@ export function costLookup(rows) {
     if (!items?.length) return null;
     let total = 0;
     for (const item of items) {
-      if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0)
+      if (!validAmount(item.quantity,item.sellingUnit) || item.quantity <= 0)
         return null;
       const options = products.get(item.productId) || [];
       const candidates = item.sku
@@ -29,7 +30,7 @@ export function costLookup(rows) {
       const [unit] = costs;
       if (costs.size !== 1 || !Number.isSafeInteger(unit) || unit <= 0)
         return null;
-      total += unit * item.quantity;
+      total += extended(unit,item.quantity);
     }
     return Number.isSafeInteger(total) ? total : null;
   };

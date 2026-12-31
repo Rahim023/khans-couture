@@ -1,3 +1,4 @@
+import { validAmount,precision,extended } from "../services/units.js";
 import { createHash, randomUUID } from "node:crypto";
 import {readBusiness} from "./businessSettings.js";
 import { SaleError } from "./pos.js";
@@ -21,6 +22,10 @@ const amount = (v) => {
 // including when items from one line are returned in several visits.
 export function share(total, part, whole) {
   if (!whole) return 0;
+  if (!Number.isInteger(part) || !Number.isInteger(whole)) {
+    part = Math.round(part * 100);
+    whole = Math.round(whole * 100);
+  }
   return Number(
     (2n * BigInt(total) * BigInt(part) + BigInt(whole)) / (2n * BigInt(whole)),
   );
@@ -38,6 +43,7 @@ export function creditLines(d) {
       sku: line.sku,
       name: line.name,
       qty: line.qty,
+      ...(line.sellingUnit==="metre"?{sellingUnit:"metre"}:{}),
       credit,
       key: "item:" + index,
       used: 0,
@@ -47,7 +53,7 @@ export function creditLines(d) {
     if (event.type === "payment") continue;
     const source = items.find((v) => v.key === event.line);
     check(source, "Invoice history needs review.");
-    source.used += event.qty;
+    source.used = precision(source.used + event.qty);
     if (event.replacement)
       items.push({ ...event.replacement, key: event.key, used: 0 });
   }
@@ -80,7 +86,7 @@ async function prepareReturn(db, d, input, event, lookup) {
   const item = creditLines(d).find((i) => i.key === input.line);
   const qty = input.qty;
   check(
-    item && Number.isSafeInteger(qty) && qty > 0 && qty <= item.qty - item.used,
+    item && validAmount(qty,item.sellingUnit) && qty > 0 && qty <= precision(item.qty - item.used),
     "Choose an eligible item and return quantity.",
   );
   check(
@@ -126,7 +132,7 @@ async function prepareReturn(db, d, input, event, lookup) {
         !p.isDemo &&
         (!p.status || p.status === "published") &&
         p.salesChannels?.showroom !== false &&
-        row.sellingUnit !== "metre" &&
+        (row.sellingUnit==="metre") === (item.sellingUnit==="metre") &&
         Number(row.cost) > 0 &&
         Number(row.price) > 0 &&
         Number(row.price) === Number(p.price),
@@ -134,12 +140,13 @@ async function prepareReturn(db, d, input, event, lookup) {
     );
     check(Number(row.available) >= qty, "Not enough replacement stock.");
     const unit = amount(row.price),
-      base = unit * qty;
+      base = extended(unit,qty);
     check(
       Number.isSafeInteger(base) && base <= 999999999999,
       "Replacement amount too large.",
     );
     event.replacement = {
+      ...(row.sellingUnit==="metre"?{sellingUnit:"metre"}:{}),
       sku: row.sku,
       name: p.title,
       option: [row.size, row.colour].filter(Boolean).join(" / "),

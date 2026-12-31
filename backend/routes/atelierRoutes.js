@@ -59,7 +59,7 @@ publicEnquiries.get("/mine", protect, route(async (pool, req) => {
       requestId: o._id, deferred:o.deferred?.map(i=>i.title), neededBy:o.neededBy, parentEnquiry:o.parentEnquiry, reference: o.enquiryId || o.orderId, orderId: confirmed ? o.orderId : undefined, confirmed,
       kind: o.unavailable ? "unavailable" : "available", source: "website", stage,
       created: o.createdAt, history: [{ stage, at: o.updatedAt }], photos: [],
-      garment: o.items.map(i => [i.title, i.colour, i.size, "× " + i.quantity].filter(Boolean).join(" · ")).join(", "),
+      garment: o.items.map(i => [i.title, i.colour, i.size, "× " + i.quantity + (i.sellingUnit==="metre"?" m":""), i.stitching && "Stitching requested"].filter(Boolean).join(" · ")).join(", "),
       productId: o.items[0]?.productId, quote: Math.round(o.totalINR * 100), payments: o.payments || [],
     };
   });

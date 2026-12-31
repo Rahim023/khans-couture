@@ -235,7 +235,7 @@ export default function OrderStatus() {
                         {i.title || i.productId}
                         {o.status==="Delivered" && <div><Link className="cf-link" to={o.custom||!i.productId?"/account#reviews":"/product/"+encodeURIComponent(i.productId)+"#reviews"}>Write a review</Link></div>}
                         <p>
-                          {[i.size, i.colour, "Qty " + i.quantity]
+                          {[i.size, i.colour, o.custom && i.title?.includes(" + ") ? "Combined quote" : "Qty " + i.quantity + (i.sellingUnit==="metre"?" m":""), i.stitching && "Stitching requested"]
                             .filter(Boolean)
                             .join(" · ")}
                         </p>

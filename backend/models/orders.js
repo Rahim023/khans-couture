@@ -45,6 +45,7 @@ const orderSchema = new mongoose.Schema({
       productId: { type: String, required: true },
       title: String,
       price: Number,
+      stitching: Boolean, sellingUnit: String,
       quantity: Number,
       size: String,
       colour: String,

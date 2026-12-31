@@ -17,8 +17,7 @@ export function catalogue(products) {
       (p) =>
         !p.isDemo &&
         (!p.status || p.status === "published") &&
-        p.salesChannels?.showroom !== false &&
-        p.sellingUnit !== "metre",
+        p.salesChannels?.showroom !== false,
     )
     .flatMap((p) =>
       (p.balances || [])
@@ -31,9 +30,10 @@ export function catalogue(products) {
           image: p.img,
           option: [b.size, b.colour].filter(Boolean).join(" / "),
           price: p.price,
+          sellingUnit: p.sellingUnit,
           collections: p.collections || [],
           available:
-            Math.max(0, Math.floor(Number(b.quantity) - Number(b.reserved))) ||
+            Math.max(0, Math.round((Number(b.quantity) - Number(b.reserved))*100)/100) ||
             0,
         })),
     );
@@ -60,15 +60,15 @@ export function bill(sale, rows) {
     )
       throw Error(line.sku + " changed. Remove it and add it again.");
     if (
-      !Number.isSafeInteger(line.qty) ||
-      line.qty < 1 ||
+      !Number.isFinite(line.qty) || (row.sellingUnit==="metre" ? !/^\d+(\.\d{1,2})?$/.test(String(line.qty)) : !Number.isInteger(line.qty)) ||
+      line.qty <= 0 ||
       line.qty > row.available
     )
       throw Error(
         line.sku + " has " + row.available + " available. Adjust the quantity.",
       );
     const unit = paise(row.price),
-      gross = unit * line.qty,
+      gross = Math.round(unit * Math.round(line.qty*100)/100),
       discount = paise(line.discount);
     if (!unit || !Number.isSafeInteger(gross))
       throw Error("Check the price and quantity for " + line.sku + ".");

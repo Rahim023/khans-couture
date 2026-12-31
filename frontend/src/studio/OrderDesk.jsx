@@ -1,3 +1,4 @@
+import {garmentTitle} from "../atelier/MoreGarments";
 import OrderInvoice from "../components/OrderInvoice";
 import React, { useState, useEffect, useRef } from "react";
 import { RefreshCw, ArrowUpRight, X } from "lucide-react";
@@ -38,7 +39,7 @@ function webRow(o) {
     name: o.customer?.name || o.user?.username,
     phone: o.customer?.phone || o.user?.phone,
     code: o.customer?.customerId || o.user?.customerId,
-    item: o.items.map((i) => i.title).join(", "),
+    item: o.items.map((i) => i.title + (i.stitching?" · Stitching requested":"")).join(", "),
     status: o.paymentRecorded
       ? "Payment received"
       : o.status === "Pending" && o.consulting
@@ -58,7 +59,7 @@ function tailorRow(j) {
     name: j.contact,
     phone: j.phone,
     code: j.customerCode,
-    item: j.details.Garment,
+    item: garmentTitle(j.details),
     status: j.work.stage,
     total: j.work.quote,
     paid: j.work.payments.reduce((a, p) => a + p.amount, 0),
@@ -85,7 +86,7 @@ function Manage({ r, postgres, busy, error, close, save }) {
   );
   const selected = o.items.reduce(
     (t, i, k) =>
-      t + (plan[k] === "later" ? 0 : Math.round(i.price * 100) * i.quantity),
+      t + (plan[k] === "later" ? 0 : Math.round(Math.round(i.price * 100) * Math.round(i.quantity*100)/100)),
     0,
   );
   const phone = String(r.phone || "")
@@ -108,7 +109,7 @@ function Manage({ r, postgres, busy, error, close, save }) {
     r.ref +
     "?\n" +
     o.items.map((item,k) => plan[k] === "later" ? "" :
-      [item.title, item.colour, item.size, "× " + item.quantity, plan[k] === "make" ? "Made to order" : ""]
+      [item.title, item.colour, item.size, "× " + item.quantity + (item.sellingUnit==="metre"?" m":""), item.stitching && "Stitching requested (quoted separately)", plan[k] === "make" ? "Made to order" : ""]
         .filter(Boolean).join(" · ")).filter(Boolean).join("\n") +
     "\nSelected total " +
     money(selected) +
@@ -183,7 +184,7 @@ function Manage({ r, postgres, busy, error, close, save }) {
           {o.items.map((i, k) => (
             <article className="od-piece" key={k}>
               <div>
-                {i.title} × {i.quantity}
+                {i.title} × {i.quantity}{i.sellingUnit==="metre"?" m":""}{i.stitching && <strong> · Stitching requested</strong>}
                 <small>
                   {[i.sku || i.productId, i.size, i.colour]
                     .filter(Boolean)
@@ -221,7 +222,7 @@ function Manage({ r, postgres, busy, error, close, save }) {
                   </>
                 )}
               </div>
-              <b>{money(Math.round(i.price * 100) * i.quantity)}</b>
+              <b>{money(Math.round(Math.round(i.price * 100) * Math.round(i.quantity*100)/100))}</b>
             </article>
           ))}
           <p>

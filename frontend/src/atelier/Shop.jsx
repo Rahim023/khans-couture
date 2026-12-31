@@ -1,3 +1,4 @@
+import {validQuantity,Stitch,Length,canStitch} from "../storefront/Cloth";
 import { useMember } from "../access/Member";
 import { SiteImage } from "../media/Media";
 import { notifyShopping } from "../components/ShoppingNotice";
@@ -204,6 +205,8 @@ function Gallery({ p, big = false, open }) {
   );
 }
 function Quick({ p, close, cloth }) {
+  const [stitching,setStitching]=useState(false), [length,setLength]=useState(1);
+  const quantity=p.sellingUnit==="metre"?length:1;
   const { requireLogin } = useMember();
   const format = usePrice(),
     { addToCart } = useCart();
@@ -239,7 +242,7 @@ function Quick({ p, close, cloth }) {
   async function buy() {
     if (!requireLogin()) return;
     if (sizes.length && !size) return notifyShopping("cart",false,null,"Choose a size first.");
-    if (tracked && !(variant?.stock > 0))
+    if (!validQuantity(p,quantity) || (tracked && !(variant?.stock >= quantity)))
       return notifyShopping("cart",false,null,"This combination is unavailable.");
     setBusy(true);
     try {
@@ -248,7 +251,7 @@ function Quick({ p, close, cloth }) {
         title: p.title,
         price: p.price,
         img: primaryImage(p),
-        quantity: 1,
+        quantity, stitching,
         size,
         colour,
         sku: variant?.sku || p.sku || p.productCode || "",
@@ -324,15 +327,16 @@ function Quick({ p, close, cloth }) {
             </div>
           </>
         )}
-        {cloth && <p>Stitching is quoted separately.</p>}
+        {p.sellingUnit==="metre" && <Length value={length} change={setLength} stock={tracked?variant?.stock:p.stock}/>}
+        <Stitch product={p} checked={stitching} change={setStitching}/>
         {inStock && p.price > 0 ? (
           <button className="at-btn" disabled={busy} onClick={buy}>
-            {cloth ? "Buy unstitched" : "Add to bag"}
+            Add to bag
           </button>
         ) : (
-          <RequestPiece product={p} colour={colour} size={size} className="at-btn"/>
+          <RequestPiece product={p} stitching={stitching} quantity={quantity} colour={colour} size={size} className="at-btn"/>
         )}
-        {cloth && inStock && (
+        {canStitch(p) && inStock && (
           <Link className="at-btn line" to={customise}>
             Customise &amp; stitch
           </Link>

@@ -58,7 +58,7 @@ function Piece({ product,ratings }) {
               style: "currency",
               currency,
               minimumFractionDigits: 0,
-            }).format(Number(convertPrice(product.price)))
+            }).format(Number(convertPrice(product.price))) + (product.sellingUnit==="metre" ? " / m" : "")
           : "Price on request"}
       </Link>
       <button

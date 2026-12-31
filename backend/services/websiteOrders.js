@@ -1,3 +1,4 @@
+import { validAmount,precision,extended,selection } from "../services/units.js";
 import { phoneKey } from "./customerIdentity.js";
 import { changeWithStock } from "./websiteStock.js";
 import { StockError } from "./inventory.js";
@@ -51,7 +52,7 @@ export function priceLines(
       size = field(line.size),
       price = Number(p.price);
     check(
-      Number.isSafeInteger(quantity) && quantity > 0 && quantity <= 999,
+      validAmount(quantity,p.sellingUnit) && quantity > 0 && quantity <= 999,
       "Check item quantities.",
     );
     check(
@@ -100,7 +101,7 @@ export function priceLines(
       );
     }
     const key = JSON.stringify([String(p._id), tracked ? variant?.sku : ""]);
-    const count = (sums.get(key) || 0) + quantity;
+    const count = precision((sums.get(key) || 0) + quantity);
     sums.set(key, count);
     check(
       requestOnly || (variant && count <= Number(variant.stock)),
@@ -108,10 +109,11 @@ export function priceLines(
     );
     if (line.sku && !requestOnly)
       check(line.sku === variant.sku, "The selected SKU has changed.");
-    total += Math.round(price * 100) * quantity;
+    total += extended(Math.round(price * 100),quantity);
     check(Number.isSafeInteger(total), "Order amount is too large.");
     return {
       productId: String(p._id),
+      ...selection(p,line,check),
       sku: variant?.sku || "",
       title: p.title,
       price,
@@ -195,7 +197,7 @@ export async function availability(orders) {
         !["draft", "archived"].includes(product.status) &&
         product.salesChannels?.online !== false &&
         remaining >= item.quantity;
-      allocated.set(key, remaining - item.quantity);
+      allocated.set(key, precision(remaining - item.quantity));
     }
     order.unavailable = order.items.some((i) => !i.available);
   }
@@ -449,7 +451,7 @@ export async function manageWebsite(req, res) {
                 items: o.deferred,
                 totalINR:
                   o.deferred.reduce(
-                    (s, i) => s + Math.round(i.price * 100) * i.quantity,
+                    (s, i) => s + extended(Math.round(i.price * 100),i.quantity),
                     0,
                   ) / 100,
               },
@@ -551,7 +553,7 @@ export async function linkedTailoring(userId) {
 }
 export async function tailoringForAccount(db, userId) {
   const { rows } = await db.query(
-    `SELECT e.reference,e.work->'invoice'->>'date' AS issued,e.work->>'orderId' AS "orderId",e.work->'invoice'->>'number' AS "invoiceNumber",e.contact,e.phone,e.details->>'Garment' AS garment,
+    `SELECT e.reference,e.work->'invoice'->>'date' AS issued,e.work->>'orderId' AS "orderId",e.work->'invoice'->>'number' AS "invoiceNumber",e.contact,e.phone,e.work->'invoice'->'lines'->0->>'name' AS garment,
  e.work->>'stage' AS stage,e.work->>'promised' AS promised,e."createdAt" AT TIME ZONE 'UTC' AS created,
  t."agreedPriceInr" AS total,t."advanceInr" AS paid
  FROM "Customer" c JOIN "TailoringOrder" t ON t."customerId"=c.id JOIN "Enquiry" e ON e."tailoringId"=t.id AND e."customerId"=c.id

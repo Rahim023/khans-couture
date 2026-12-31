@@ -160,7 +160,7 @@ export default function SaleDesk({
       lines: s.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)),
     });
   const remove = (id) => update({ lines: s.lines.filter((l) => l.id !== id) });
-  const count = s.lines.reduce((n, l) => n + l.qty, 0);
+  const count = s.lines.reduce((n, l) => n + (l.sellingUnit==="metre" ? 1 : l.qty), 0);
   const found = rows.filter(
     (r) =>
       (!filter || r.collections.includes(filter)) &&
@@ -229,8 +229,8 @@ export default function SaleDesk({
   function add(r) {
     const old = s.lines.find((l) => l.id === r.id);
     if (!usable(r) || (old?.qty || 0) >= r.available) return;
-    if (old) line(r.id, { qty: old.qty + 1 });
-    else update({ lines: [...s.lines, { ...r, qty: 1, discount: "" }] });
+    if (old) line(r.id, { qty: Math.min(r.available, Number((Number(old.qty) + 1).toFixed(2))) });
+    else update({ lines: [...s.lines, { ...r, qty: Math.min(1,r.available), discount: "" }] });
   }
   async function refresh(preview = false) {
     wait(true);
@@ -371,7 +371,7 @@ export default function SaleDesk({
               <div>
                 <b>{l.name}</b>
                 <small>
-                  {l.sku} · {l.option} · {l.qty} × {money(paise(l.price))}
+                  {l.sku} · {l.option} · {l.qty}{l.sellingUnit==="metre"?" m":""} × {money(paise(l.price))}
                 </small>
                 {Number(l.discount) > 0 && (
                   <small>Line discount {money(paise(l.discount))}</small>
@@ -505,11 +505,11 @@ export default function SaleDesk({
                         : !usable(r)
                           ? "Check price"
                           : r.available +
-                            " available" +
+                            (r.sellingUnit==="metre"?" m available":" available") +
                             (qty ? " · " + qty + " in bill" : "")}
                     </small>
                   </div>
-                  <strong>{money(Math.round(Number(r.price) * 100))}</strong>
+                  <strong>{money(Math.round(Number(r.price) * 100))}{r.sellingUnit==="metre" && " / m"}</strong>
                   <Plus size={17} />
                 </button>
               );
@@ -665,7 +665,7 @@ export default function SaleDesk({
                     </small>
                   </div>
                   <strong>
-                    {money(Math.round(Number(l.price) * 100) * l.qty)}
+                    {money(Math.round(Math.round(Number(l.price) * 100) * Math.round(l.qty*100)/100))}
                   </strong>
                   <button
                     aria-label={"Remove " + l.sku}
@@ -679,11 +679,11 @@ export default function SaleDesk({
                     <button
                       disabled={l.qty <= 1}
                       aria-label={"Decrease " + l.sku}
-                      onClick={() => line(l.id, { qty: l.qty - 1 })}
+                      onClick={() => line(l.id, { qty: Number((l.qty - 1).toFixed(2)) })}
                     >
                       <Minus size={15} />
                     </button>
-                    {l.qty}
+                    {l.sellingUnit==="metre" ? <label><input aria-label={"Metres of " + l.sku} style={{width:"5rem"}} type="number" min=".01" step=".01" max={row?.available} value={l.qty ?? ""} onChange={e=>line(l.id,{qty:e.target.value===""?"":Number(e.target.value)})}/> m</label> : l.qty}
                     <button
                       disabled={!row || l.qty >= row.available}
                       aria-label={"Increase " + l.sku}

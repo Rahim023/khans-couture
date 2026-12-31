@@ -47,7 +47,7 @@ export default function Header({ searchItems }) {
   const shop=useShop();
   const { cart } = useCart(),
     { wishlist } = useWishlist();
-  const total = cart.reduce((n, item) => n + Number(item.quantity || 1), 0);
+  const total = cart.reduce((n, item) => n + (item.sellingUnit==="metre"?1:Number(item.quantity || 1)), 0);
   const [panel, setPanel] = useState("");
   const { pathname } = useLocation();
   const ref = useRef(null);

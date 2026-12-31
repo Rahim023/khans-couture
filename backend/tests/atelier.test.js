@@ -131,7 +131,7 @@ test(
       details: {
         "Full name": name,
         "WhatsApp number": phone,
-        Garment: "Lehenga",
+        Garment: "Lehenga", "Item 2":"Blouse",
       },
       kind: "bridal",
       consent: true,
@@ -165,7 +165,8 @@ test(
     assert.match(a.reference, /^ENQ-/);
     await call(path, {...edit, payment:""}, 409, "PATCH");
     assert.equal((await call("/admin/enquiries"))[0].work.orderId, undefined);
-    const issued = await call(path, edit, 200, "PATCH");
+    const issued = await call(path, {...edit,addItems:["Cape"]}, 200, "PATCH");
+    assert.deepEqual((await database().query('SELECT "outfitType" FROM "TailoringOrderItem" ORDER BY 1')).rows.map(x=>x.outfitType),["Blouse","Cape","Lehenga"]);
     assert.match(issued.orderId, /^ORD-/);
     assert.ok(issued.invoiceNumber);
     const { downloadOrderInvoice } = await import("../services/orderInvoice.js");
@@ -325,8 +326,11 @@ test(
       assert.ok(feed.sales.some(([k])=>k.startsWith("t")));
       const existing=(await call("/admin/customers")).find(p=>p.name===body.name);
       const next=await call(path,{...body,key:randomUUID(),customerKey:existing.key,kind:"regular",
-        details:{Garment:"Kurta","Needed by":"2030-02-01"}});
+        details:{Garment:"Kurta","Item 2":"Sharara","Needed by":"2030-02-01"}});
       assert.notEqual(next.orderId,first.orderId);
+      const match=(await call("/admin/enquiries")).find(x=>x.work.orderId===next.orderId);
+      assert.equal(match.work.invoice.lines[0].name,"Kurta + Sharara");
+      assert.equal((await database().query('SELECT id FROM "TailoringOrderItem" WHERE "tailoringId"=$1',[match.tailoringId])).rowCount,2);
       assert.equal((await call("/admin/customers")).filter(p=>p.name===body.name).length,1);
     });
     await t.test("Private bridal and custom references, retry safety and failed upload rollback",async()=>{

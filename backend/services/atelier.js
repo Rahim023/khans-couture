@@ -53,6 +53,18 @@ function cash(v) {
   );
   return Math.round(Number(v) * 100);
 }
+// Keep the original Garment field compatible with existing drafts and enquiries.
+export function garments(details) {
+  const keys = Object.keys(details).filter(k=>/^Item \d+$/.test(k));
+  requireValue(keys.length <= 9,"Choose up to ten items per order.");
+  const items = [details.Garment];
+  for(let i=2; i<=keys.length+1; i++){
+    const name=clean(details["Item "+i],80);
+    requireValue(name,"Enter a garment for each item.");
+    items.push(name);
+  }
+  return items;
+}
 function fields(value) {
   requireValue(
     value &&
@@ -106,6 +118,7 @@ export async function capture(db, body, staff, accountId = null, batch = null, s
     ["regular", "bridal"].includes(kind) && name && d.Garment,
     "Provide name, garment and order type.",
   );
+  garments(d);
   const need = date(d["Needed by"]),
     event = date(d["Wedding date"]),
     fitting = date(d["Preferred fitting date"]);
@@ -203,6 +216,12 @@ export async function updateJob(db, id, b, actor) {
   const w = r.work;
   let stage = b.stage;
   const previous = w.stage, details = r.details;
+  if(b.addItems!==undefined){
+    requireValue(!w.invoice && !r.tailoringId && Array.isArray(b.addItems) && b.addItems.length>0 && b.addItems.length<=9,"Items can only be added before invoicing.");
+    const start=garments(details).length+1;
+    b.addItems.forEach((value,i)=>{details["Item "+(start+i)]=clean(value,80)});
+  }
+  const pieces=garments(details);
   requireValue(stages.includes(stage), "Choose a valid stage.");
   const follow = date(b.followUp),
     promised = date(b.promised),
@@ -291,7 +310,7 @@ export async function updateJob(db, id, b, actor) {
     requireValue(stage !== "cancelled", "A cancelled enquiry cannot be invoiced.");
     const {rows:[buyer]}=await db.query('SELECT "customerId" FROM "Customer" WHERE id=$1',[customer]);
     w.invoice = await issueInvoice(r.reference, { name: r.contact, phone: r.phone,customerId:buyer?.customerId },
-      [{ title: details.Garment, quantity: 1, price: quote / 100 }], quote, w.payments[0], db);
+      [{ title: pieces.join(" + "), quantity: 1, price: quote / 100 }], quote, w.payments[0], db);
     w.orderId = await nextOrderId();
   }
   Object.assign(w, {
@@ -357,13 +376,13 @@ export async function updateJob(db, id, b, actor) {
         ].includes(k),
       ),
     );
-    await db.query(
+    for(const [index,piece] of pieces.entries()) await db.query(
       `INSERT INTO "TailoringOrderItem"(id,"tailoringId","outfitType","fabricPreference","measurementsJson",notes)
     VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO UPDATE SET "measurementsJson"=excluded."measurementsJson"`,
       [
+        index ? job+":"+index : job,
         job,
-        job,
-        details.Garment,
+        piece,
         details.Fabric || details["Fabric preference"] || null,
         { ...measure, confirmed: measurements },
         details["Special instructions"] || null,
@@ -371,14 +390,14 @@ export async function updateJob(db, id, b, actor) {
     );
   }
   await db.query(
-    `UPDATE "Enquiry" SET work=$1,version=version+1,"updatedAt"=now() AT TIME ZONE 'UTC',"customerId"=$2,"tailoringId"=$3,"followUp"=$4,consent=$5 WHERE id=$6`,
+    `UPDATE "Enquiry" SET work=$1,details=$7,version=version+1,"updatedAt"=now() AT TIME ZONE 'UTC',"customerId"=$2,"tailoringId"=$3,"followUp"=$4,consent=$5 WHERE id=$6`,
     [
       w,
       customer,
       job,
       consent && !["cancelled", "delivered"].includes(stage) ? follow : null,
       consent,
-      id,
+      id,details,
     ],
   );
   return { reference: r.reference, orderId: w.orderId, invoiceNumber: w.invoice?.number };
@@ -387,19 +406,19 @@ export async function updateJob(db, id, b, actor) {
 
 // Expose only customer-visible milestones. Staff notes, actors and measurements stay private.
 export async function customerEnquiries(db,userId) {
- const {rows}=await db.query(`SELECT e.reference,e.kind,e.source,e.details->>'Garment' AS garment,
+ const {rows}=await db.query(`SELECT e.reference,e.kind,e.source,e.details AS details,
  substring(e.details->>'Product link' from '/product/([a-zA-Z0-9_-]+)$') AS "productId",
  e."createdAt" AT TIME ZONE 'UTC' AS created, e.work, e."tailoringId" IS NOT NULL AS booked
  FROM "Enquiry" e LEFT JOIN "Customer" c ON e."customerId"=c.id
  WHERE (c."mongoUserId"=$1 OR e.work->>'storefrontAdminId'=$1) AND NOT (e.work ? 'bookingDigest') ORDER BY e."updatedAt" DESC`,[String(userId)]);
- return rows.map(({work:w,booked,...row})=>{
+ return rows.map(({work:w,booked,details,...row})=>{
  const confirmed=booked && !!w.accepted;
  const payments=(w.payments||[]).map(({at,amount,method})=>({at,amount,method}));
  const history=[];
  for(const {stage,at} of w.history||[]){
  if(stage && stage!==history.at(-1)?.stage)history.push({stage,at});
  }
- return {...row,confirmed,orderId:w.orderId,invoiceNumber:w.invoice?.number,stage:w.stage,history,
+ return {...row,garment:details ? garments(details).join(" · ") : row.garment,confirmed,orderId:w.orderId,invoiceNumber:w.invoice?.number,stage:w.stage,history,
  photos:(w.photos||[]).map(({group,at})=>({group,at})),
  quote:confirmed||w.stage==="quotation_sent"?w.quote:null,
  promised:confirmed?w.promised:null,fitting:confirmed?w.fitting:null,

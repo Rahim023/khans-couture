@@ -229,6 +229,7 @@ export function Visibility({ value, set, bulk = false }) {
   );
 }
 export function Details({ r, update, bulk = false }) {
+  const metres = r.collections?.includes("unstitched") && ["fabric","dupatta"].includes(r.unstitchedType);
   const choice = (kind, key = kind, name) => (
     <Choice
       name={name}
@@ -242,16 +243,16 @@ export function Details({ r, update, bulk = false }) {
   return (
     <>
       <div className="bi-fields">
-        {choice("category")}
-        {choice("fabric", "fabric", "Fabric / top")}
+        {!metres && choice("category")}
+        {choice("fabric", "fabric", metres?"Material":"Fabric / top")}
       </div>
-      <details open={!!(r.bottom || r.dupatta) || undefined}>
+      {!metres && <details open={!!(r.bottom || r.dupatta) || undefined}>
         <summary>Different fabrics for each piece</summary>
         <div className="bi-fields">
           {choice("fabric", "bottom", "Bottom")}
           {choice("fabric", "dupatta", "Dupatta")}
         </div>
-      </details>
+      </details>}
       <label>
         Embroidered?
         <select

@@ -29,7 +29,7 @@ export default function Stock({
           ? cfg?.thresholds.kurti
           : cfg?.thresholds[p.collections?.[0]]) ??
         0;
-      const available = b.quantity - b.reserved;
+      const available = Number((b.quantity - b.reserved).toFixed(2));
       const status = !b.id
         ? "Missing SKU"
         : available <= 0
@@ -71,7 +71,8 @@ export default function Stock({
       <div className="kc-totals">
         {Object.entries({
           "Catalogue products": real.length,
-          "On hand": sum((r) => r.b.quantity),
+          "On hand": sum(({p,b}) => p.sellingUnit==="metre" ? 0 : b.quantity) + " pcs" +
+            (rows.some(({p}) => p.sellingUnit==="metre") ? " · " + Number(sum(({p,b}) => p.sellingUnit==="metre" ? b.quantity : 0).toFixed(2)) + " m" : ""),
           "Low stock": rows.filter((r) => r.status === "Low stock").length,
           "Sold out": rows.filter((r) => r.status === "Sold out").length,
           "Inventory cost": money(cost),
@@ -163,7 +164,7 @@ export default function Stock({
             <div>
               <b>{b.id ? available : "—"} available</b>
               <small>
-                {b.quantity ?? "—"} on hand · {b.reserved ?? 0} reserved
+                {b.quantity ?? "—"}{p.sellingUnit==="metre"?" m":""} on hand · {b.reserved ?? 0} reserved
               </small>
             </div>
             <span data-status={status}>{status}</span>

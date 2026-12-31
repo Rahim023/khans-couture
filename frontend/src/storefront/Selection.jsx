@@ -1,3 +1,4 @@
+import {validQuantity,Stitch} from "./Cloth";
 import RequestPiece from "../components/RequestPiece";
 import {notifyShopping} from "../components/ShoppingNotice";
 import React, { useEffect, useState } from "react";
@@ -74,6 +75,7 @@ function init(item, p) {
     p,
     colour,
     size: sizes.includes(item.size) ? item.size : "",
+    stitching: !!item.stitching,
     quantity: Number(item.quantity) || 1,
     include: available(p),
   };
@@ -93,7 +95,7 @@ export async function checkBag(cart, signal) {
         itemId(i),
         ...(p.inventoryMode === "postgres" ? [shade, size] : []),
       ]);
-      const amount = (totals.get(key) || 0) + Number(i.quantity);
+      const amount = Number(((totals.get(key) || 0) + Number(i.quantity)).toFixed(2));
       totals.set(key, amount);
       if (!available(p) || stock <= 0)
         throw Object.assign(Error(i.title + " is out of stock for this selection. Remove it or choose another option."),{soldOut:{item:i,product:p}});
@@ -157,11 +159,10 @@ export function Selection({ items, close, move }) {
     try {
       const selection = rows
         .filter((r) => r.include)
-        .map(({ item, p, colour, size, quantity }) => {
+        .map(({ item, p, colour, size, quantity, stitching }) => {
           const { stock, variant, requiresSize } = options(p, colour, size);
           if (
-            !Number.isSafeInteger(quantity) ||
-            quantity < 1 ||
+            !validQuantity(p,quantity) ||
             quantity > stock
           )
             throw Error(
@@ -174,7 +175,7 @@ export function Selection({ items, close, move }) {
             price: p.price,
             size,
             colour,
-            quantity,
+            quantity, stitching:!!stitching,
             requiresSize,
             stock,
             tracked: p.inventoryMode === "postgres",
@@ -293,18 +294,19 @@ export function Selection({ items, close, move }) {
                           </label>
                         )}
                         <label>
-                          Quantity
+                          {p.sellingUnit==="metre"?"Length (m)":"Quantity"}
                           <input
                             type="number"
                             required
-                            min="1"
+                            min={p.sellingUnit==="metre" ? 0.01 : 1} step={p.sellingUnit==="metre" ? 0.01 : 1}
                             max={stock || undefined}
-                            value={quantity || ""}
+                            value={quantity ?? ""}
                             onChange={(e) =>
-                              change(i, { quantity: Number(e.target.value) })
+                              change(i, { quantity: e.target.value === "" ? "" : Number(e.target.value) })
                             }
                           />
                         </label>
+                        <Stitch product={p} checked={rows[i].stitching} change={stitching=>change(i,{stitching})}/>
                       </div>
                     )
                   )}

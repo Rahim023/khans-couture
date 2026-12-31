@@ -1,3 +1,4 @@
+import MoreGarments, {extraGarments,garmentTitle} from "../atelier/MoreGarments";
 import ReferenceGallery from "../atelier/ReferenceGallery";
 import { DirectoryRow, RecordActions } from "./DirectoryRow";
 import CustomerCard, { masked, phoneId } from "./CustomerCard";
@@ -114,6 +115,7 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
   const candidates = r
     ? people.filter((p) => number(p.phone) === number(r.phone))
     : [];
+  const [additions,setAdditions]=useState({});
   const [search, query] = useState("");
   const chosen = people.find((p) => p.key === v.customerKey);
   const previous = jobs.filter(
@@ -145,6 +147,7 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
       });
     if (r) {
       const changes = { ...v };
+      if(!w.invoice && extraGarments(additions).length)changes.addItems=extraGarments(additions);
       delete changes.history;
       delete changes.payments;
       return save("/enquiries/" + r.id, changes, "PATCH");
@@ -286,6 +289,7 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
               <div className="st-pair">
                 {f("Order type", "kind", { options: ["regular", "bridal"] })}
                 {f("Garment", "Garment", { required: true })}
+                <MoreGarments values={v} set={set}/>
                 {f("Needed by", "Needed by", {
                   ...day,
                   required: true,
@@ -357,6 +361,7 @@ export function Editor({ open, item, people, jobs, save, close, busy, error }) {
                   </div>
                 ))}
               </dl>
+              {!w.invoice && extraGarments(r.details).length<9 && <MoreGarments values={additions} set={setAdditions} offset={extraGarments(r.details).length}/>}
               {!r.customerId && (
                 <label>
                   Confirm customer identity before linking
@@ -702,7 +707,7 @@ export default function Studio({ page, request, initial, go }) {
             r.contact,
             r.phone,
             r.customerCode,
-            r.details.Garment,
+            garmentTitle(r.details),
             r.work.assigned,
             r.details["Product code"],
           ].join(" ")
@@ -948,7 +953,7 @@ export default function Studio({ page, request, initial, go }) {
                     {r.work.invoice && <small>{r.work.invoice.number}</small>}
                     <mark className={r.kind}>{label(r.kind)}</mark>
                     <small>
-                      {r.details.Garment} · {r.source}
+                      {garmentTitle(r.details)} · {r.source}
                       {!!r.work.photos?.length && (
                         <small>
                           {r.work.photos.length} reference photo

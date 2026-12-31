@@ -1,3 +1,4 @@
+import { precision } from "../services/units.js";
 import { randomUUID } from "node:crypto";
 import { nextOrderId } from "./idService.js";
 import Order from "../models/orders.js";
@@ -50,7 +51,7 @@ async function quantities(client, order, task) {
           "Check the selected SKU in Inventory before confirming.",
           409,
         );
-      result.set(row.id, (result.get(row.id) || 0) + line.quantity);
+      result.set(row.id, precision((result.get(row.id) || 0) + line.quantity));
     }
   }
   return [...result].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));

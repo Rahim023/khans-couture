@@ -1,3 +1,4 @@
+import { precision,extended } from "../services/units.js";
 import {costLookup} from "./orderCosts.js";
 import Product from "../models/Products.js";
 import Order from "../models/orders.js";
@@ -79,12 +80,12 @@ export function movements(d, costs) {
   for (const a of d.activity || []) {
     if (a.type === "payment") continue;
     const item = items.get(a.line);
-    if (!item || item.used + a.qty > item.qty) throw Error("Unmatched return");
+    if (!item || precision(item.used + a.qty) > item.qty) throw Error("Unmatched return");
     const day = ist(a.date),
       credit =
         share(item.net, item.used + a.qty, item.qty) -
         share(item.net, item.used, item.qty);
-    item.used += a.qty;
+    item.used = precision(item.used + a.qty);
     events.push({
       sourceLine: item.sourceLine,
       sku: item.sku,
@@ -101,7 +102,7 @@ export function movements(d, costs) {
         a.key,
         a.replacement,
         a.date,
-        a.replacement.unit * a.replacement.qty,
+        extended(a.replacement.unit,a.replacement.qty),
         a.costSnapshotPaise,
       );
   }
@@ -202,7 +203,7 @@ export function summarize(
         collection: "Other",
         ...bySku.get(l.sku),
         ...l,
-        profit: l.cost === null ? null : l.net - l.qty * l.cost,
+        profit: l.cost === null ? null : l.net - extended(l.cost,l.qty),
       });
     }
     for (const group of unknownLines.values()) {
@@ -378,7 +379,7 @@ export async function report(pool, range) {
   const dates = { $gte: new Date(since), $lt: new Date(Date.parse(range.end + "T00:00:00+05:30") + DAY) };
   const [confirmed, products, orders] = await Promise.all([
     Order.find({$or:[{status:{$nin:["Pending","Cancelled"]}},{paymentRecorded:true}]})
-      .select("orderId enquiryId paymentRecorded createdAt confirmedAt madeToOrder totalINR status paidPaise payments.amount payments.method payments.at revision items.productId items.sku items.title items.quantity items.size items.colour +merchandiseCostPaise")
+      .select("orderId enquiryId paymentRecorded createdAt confirmedAt madeToOrder totalINR status paidPaise payments.amount payments.method payments.at revision items.productId items.sellingUnit items.sku items.title items.quantity items.size items.colour +merchandiseCostPaise")
       .lean(),
     Product.find({ _id: { $in: stocks.map((s) => s.sourceId) } })
       .select("collections status img images isDemo")

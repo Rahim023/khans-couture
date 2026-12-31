@@ -1,3 +1,4 @@
+import MoreGarments, {extraGarments} from "./MoreGarments";
 import { SiteImage } from "../media/Media";
 import React, { useState, useEffect } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -471,6 +472,7 @@ function Flow({ bridal, q, feedback, report, finish }) {
   function advance(e) {
     e.preventDefault();
     if (review) return;
+    if(step===0 && extraGarments(values).some(x=>!x.trim())) return tell("Enter a garment or remove the blank item.");
     if (step === 0 && !validateWhatsAppNumber(values["WhatsApp number"]))
       return tell("Please enter a valid WhatsApp number with country code.");
     if(bridalDetails && values["Preferred fitting date"] && values["Preferred fitting date"]>values["Needed by"])
@@ -621,6 +623,7 @@ function Flow({ bridal, q, feedback, report, finish }) {
                       "text",
                       bridal ? "Bridal lehenga" : "Embroidered suit",
                     )}
+                    <MoreGarments values={values} set={set}/>
                     {field("Occasion", null, false, "text", "Wedding guest")}
                     {field("Budget", null, false, "number")}
                     {field("Currency", ["CAD", "USD", "INR"])}

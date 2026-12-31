@@ -220,12 +220,13 @@ export default function InventoryPanel({ initialProduct, products, mode, onChang
                       ? "Opening count"
                       : action === "correction"
                         ? "Corrected total on hand"
-                        : "Number of units"}
+                        : chosen?.sellingUnit==="metre" ? "Length (m)" : "Number of units"}
                     <input
                       className={input}
                       type="number"
                       name="quantity"
-                      min={selected && action !== "correction" ? 1 : 0}
+                      step={chosen?.sellingUnit==="metre" ? .01 : 1}
+                      min={selected && action !== "correction" ? (chosen?.sellingUnit==="metre"?.01:1) : 0}
                       max="999999999"
                       required
                     />

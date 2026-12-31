@@ -57,9 +57,10 @@ export function move(rows, from, index, to, pos) {
   next[to].photos.splice(pos ?? next[to].photos.length, 0, pic);
   return next.filter((r) => r.photos.length);
 }
+export const measured = r => r.collections?.includes("unstitched") && ["fabric","dupatta"].includes(r.unstitchedType);
 export const options = (r) =>
   (r.variants || [r]).map((v) => ({
-    size: v.size.trim(),
+    size: measured(r) ? "" : v.size.trim(),
     colour: v.colour.trim(),
     quantity: v.stock === "" ? null : Number(v.stock),
   }));
@@ -94,7 +95,7 @@ export function issue(r) {
   )
     return "Same photo selected twice. Check this group.";
   if (
-    vs.some((v) => !Number.isInteger(v.quantity) || v.quantity < 0) ||
+    vs.some((v) => !Number.isFinite(v.quantity) || (measured(r) ? !/^\d+(\.\d{1,2})?$/.test(String(v.quantity)) : !Number.isInteger(v.quantity)) || v.quantity < 0) ||
     vs.reduce((a, v) => a + v.quantity, 0) > 999999999
   )
     return "Check opening stock.";
@@ -173,6 +174,7 @@ export async function send(row, status, progress) {
       hasEmbroidery: row.hasEmbroidery,
       techniques: row.techniques,
       variants: options(row),
+      unstitchedType: row.collections.includes("unstitched") ? row.unstitchedType || "suit" : undefined,
     },
     { timeout: 60000 },
   );

@@ -60,6 +60,7 @@ const productSchema = new mongoose.Schema({
   style: String,
   stitchingType: { type: String, enum: ["stitched", "unstitched", "semi-stitched", "not-applicable"] },
   fulfillmentType: { type: String, enum: ["in-stock", "made-to-order", "both"] },
+  unstitchedType: {type:String, enum:["suit","fabric","dupatta"]},
   sellingUnit: { type: String, enum: ["piece", "set", "metre"] },
   pricingType: { type: String, enum: ["fixed", "starting-from", "quotation"] },
   salesChannels: {

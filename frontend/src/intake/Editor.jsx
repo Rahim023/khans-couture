@@ -54,6 +54,8 @@ export function Field({ name, value, set, type = "text", hint }) {
   );
 }
 export function Editor({ row: r, update }) {
+  const cloth = r.collections.includes("unstitched");
+  const metres = cloth && ["fabric","dupatta"].includes(r.unstitchedType);
   const field = (key, name, type) => (
     <Field
       name={name}
@@ -90,16 +92,6 @@ export function Editor({ row: r, update }) {
       </Pick>
       <p>Tap a photo to set the cover. Up to 40 per product.</p>
       {field("title", "Product name")}
-      <div className="bi-fields">
-        {field("cost", "Cost (₹)", "number")}
-        {field("price", "Selling price (₹)", "number")}
-      </div>
-      <Profit
-        cost={r.cost}
-        price={r.price}
-        set={(price) => update({ price })}
-      />
-      <Details r={r} update={update} />
       <b>Collections</b>
       <div className="bi-fields">
         {Object.entries(labels).map(([k, v]) => (
@@ -119,6 +111,23 @@ export function Editor({ row: r, update }) {
           </label>
         ))}
       </div>
+      {cloth && <label>Unstitched type
+        <select value={r.unstitchedType || "suit"} onChange={e=>update({unstitchedType:e.target.value})}>
+          <option value="suit">Unstitched suit</option>
+          <option value="fabric">Fabric · per metre</option>
+          <option value="dupatta">Dupatta · per metre</option>
+        </select>
+      </label>}
+      <div className="bi-fields">
+        {field("cost", metres?"Cost per metre (₹)":"Cost (₹)", "number")}
+        {field("price", metres?"Selling price per metre (₹)":"Selling price (₹)", "number")}
+      </div>
+      <Profit
+        cost={r.cost}
+        price={r.price}
+        set={(price) => update({ price })}
+      />
+      <Details r={r} update={update} />
       <label>
         Description
         <textarea
@@ -152,9 +161,7 @@ export function Editor({ row: r, update }) {
             .filter(
               (k) =>
                 k !== "size" ||
-                r.variants ||
-                !r.collections.includes("unstitched") ||
-                v.size,
+                (!metres && (r.variants || !cloth || v.size)),
             )
             .map((k) =>
               k !== "stock" ? (
@@ -177,7 +184,7 @@ export function Editor({ row: r, update }) {
               ) : (
                 <Field
                   key={k}
-                  name={{ colour: "Colour", size: "Size", stock: "Stock" }[k]}
+                  name={{ colour: "Colour", size: "Size", stock: metres?"Length (m)":"Stock" }[k]}
                   type={k === "stock" ? "number" : "text"}
                   value={v[k]}
                   set={(val) =>

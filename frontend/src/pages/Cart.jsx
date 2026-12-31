@@ -21,7 +21,7 @@ export default function Cart() {
   const [error, setError] = useState("");
   const { ready, issue, refresh,soldOut } = useBagAvailability(cart);
   const total = cart.reduce((sum, item) => sum + getLineMinorUnits(item.price, item.quantity), 0);
-  const count = cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  const count = cart.reduce((sum, item) => sum + (item.sellingUnit==="metre"?1:Number(item.quantity || 0)), 0);
 
   async function changeQuantity(item, delta) {
     setBusy(true);
@@ -30,12 +30,12 @@ export default function Cart() {
         const lines=cart.filter(x=>x.id===item.id).map(x=>x===item?{...x,quantity:x.quantity+delta}:x);
         await checkBag(lines);
       }
-      if (!await setQuantity(item,Number(item.quantity)+delta)) setError("Could not update your bag.");
+      if (!await setQuantity(item,Number((Number(item.quantity)+delta).toFixed(2)))) setError("Could not update your bag.");
     } catch(err) { setError(err.response?.data?.message||err.message||"Could not update your bag. Please try again."); }
     finally { setBusy(false); }
   }
   async function remove(item) {
-    if (!await removeFromCart(item.id, item.size, item.colour || item.color)) {
+    if (!await removeFromCart(item.id, item.size, item.colour || item.color,item.stitching)) {
       setError("Could not remove this piece. Please try again.");
     }
   }
@@ -72,15 +72,22 @@ export default function Cart() {
                     <Link to={item.slug ? `/signature/${encodeURIComponent(item.slug)}` : `/product/${encodeURIComponent(item.id)}`} className="kc-bag-image"><Photo src={item.img} alt={item.title} /></Link>
                     <div className="kc-bag-details">
                       <h2>{hasDemo([item]) && "Demo · "}{item.title}</h2>
+                      {item.stitching && <p><b>Stitching requested</b> · quoted separately</p>}
                       {item.size && <p>Size: {item.size}</p>}
                       {(item.colour || item.color) && <p>Colour: {item.colour || item.color}</p>}
-                      <p>{currencySymbol}{convertPrice(item.price)} each</p>
-                      {soldOut?.item===item&&<RequestPiece product={soldOut.product} size={item.size} colour={item.colour||item.color} quantity={item.quantity}/>}
-                      <div className="kc-quantity">
+                      <p>{currencySymbol}{convertPrice(item.price)} {item.sellingUnit==="metre"?"/ m":"each"}</p>
+                      {soldOut?.item===item&&<RequestPiece product={soldOut.product} size={item.size} colour={item.colour||item.color} quantity={item.quantity} stitching={item.stitching}/>}
+                      {item.sellingUnit==="metre" ? <label className="kc-length">Length (m)
+                        <input key={item.quantity} type="number" step=".01" min=".01" max="999" required disabled={busy} defaultValue={item.quantity}
+                          onBlur={e=>{const input=e.target, next=Number(input.value), valid=input.validity.valid;input.value=item.quantity;
+                            if (!valid) return setError("Enter a length from 0.01 to 999 m with up to two decimal places.");
+                            if(next!==item.quantity)changeQuantity(item,next-item.quantity)}}
+                          onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur()}}/>
+                      </label> : <div className="kc-quantity">
                         <button type="button" aria-label={`Decrease quantity of ${item.title}`} disabled={busy || item.quantity <= 1} onClick={() => changeQuantity(item, -1)}><Minus size={15} /></button>
                         <span>Qty {item.quantity}</span>
                         <button type="button" aria-label={`Increase quantity of ${item.title}`} disabled={busy} onClick={() => changeQuantity(item, 1)}><Plus size={15} /></button>
-                      </div>
+                      </div>}
                     </div>
                     <div className="kc-bag-end"><strong>{currencySymbol}{formatMinorUnits(getLineMinorUnits(item.price, item.quantity))}</strong><button type="button" disabled={busy} aria-label={`Remove ${item.title} from bag`} onClick={() => remove(item)}><Trash2 size={17} /> Remove</button></div>
                   </article>

@@ -139,7 +139,7 @@ export function invoicePdf(d) {
     room(h, true);
     txt(l.name, left + 8, y + 12, 205, 13, serif);
     txt(meta, left + 8, y + name + 16, 205, 9, normal, "#725e53");
-    txt(l.qty, 264, y + 15, 46, 10, normal, ink, "center");
+    txt(l.sellingUnit==="metre"?l.qty+" m":l.qty, 264, y + 15, 46, 10, normal, ink, "center");
     txt(money(l.unit), 310, y + 15, 106, 10, normal, ink, "right");
     txt(money(l.net), 423, y + 15, 120, 10, bold, ink, "right");
     y += h;
