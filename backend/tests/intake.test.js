@@ -77,3 +77,14 @@ test("Fabric and dupatta use metres, suits keep whole pieces", () => {
     assert.throws(()=>parseEntry({...row,unstitchedType:"suit"}));
   }
 });
+
+test("A zero-price draft can open a zero-balance SKU; publication still requires a price", () => {
+  const draft = { ...example, price: 0, cost: null, variants: [{ quantity: 0, colour: "Wine" }] };
+  const entry = parseEntry(draft);
+  assert.equal(entry.data.price, 0);
+  assert.equal(entry.data.stock, 0);
+  assert.equal(entry.cost, null);
+  assert.throws(() => parseEntry({ ...draft, status: "published" }));
+  assert.throws(() => parseEntry({ ...draft, status: "archived" }));
+  assert.throws(() => parseEntry({ ...draft, variants: [{ quantity: 1, colour: "Wine" }] }));
+});

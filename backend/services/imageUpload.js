@@ -54,3 +54,18 @@ export const uploadImageDetails = async (files = [], folder = "khans_couture/cus
 
 export const uploadImages = async (files,folder) =>
   (await uploadImageDetails(files,folder)).map(image=>image.url);
+
+// Import only assets already uploaded to the configured product library.
+export async function verifyExistingProductImages(images) {
+  configureCloudinary();
+  if (!hasCloudinaryConfig()) throw new Error("Cloudinary is not configured.");
+  return Promise.all(images.map(async (image) => {
+    const asset = await cloudinary.v2.api.resource(image.publicId, {
+      resource_type: "image",
+      type: "upload",
+    });
+    if (asset.public_id !== image.publicId || asset.secure_url !== image.url)
+      throw new Error("Cloudinary image URL does not match the current asset.");
+    return image;
+  }));
+}

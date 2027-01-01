@@ -13,6 +13,7 @@ import SaleDesk from "../pos/SaleDesk";
 import { emptySale } from "../pos/sale.mjs";
 import {Settings2, ReceiptText, Inbox} from "lucide-react";
 import Bulk from "../intake/Bulk";
+import JsonImport from "../intake/JsonImport";
 import { Single } from "../intake/Editor";
 import { CloudUpload } from "lucide-react";
 import InventoryPanel from "../components/InventoryPanel";
@@ -149,7 +150,7 @@ export default function AdminDashboard() {
         : new URLSearchParams(query).get("tab");
   const tab = [
     "products",
-    "upload","settings","business","reviews","newsletter","reset",
+    "upload","json-import","settings","business","reviews","newsletter","reset",
     "inventory", "pos", "sales","invoices",
     "users",
     "custom",
@@ -491,6 +492,7 @@ export default function AdminDashboard() {
     ["custom", "Custom orders", Scissors],
     ["products", "Products", Package],
     ["upload", "Bulk upload", CloudUpload],
+    ["json-import", "JSON import", FileSpreadsheet],
     ["inventory", "Inventory", Store],
     ["users", "Customers", Users],
     ["reviews","Reviews",ReviewIcon],
@@ -725,6 +727,7 @@ export default function AdminDashboard() {
               {tab === "upload" && (canStock ?
                 <Bulk owner={user?._id || user?.id || user?.email} exit={()=>setTab("products")} refresh={refreshCatalogue} />
                 : <p>Enable setup or postgres inventory before bulk upload.</p>)}
+              {tab === "json-import" && (canStock ? <JsonImport refresh={refreshCatalogue} /> : <p>Enable setup or postgres inventory before importing products.</p>)}
               {tab === "products" && (
                 <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
                   {!editingProduct && canStock ? <Single refresh={refreshCatalogue}/> : <motion.form
@@ -910,7 +913,7 @@ export default function AdminDashboard() {
                     </div>
                   </motion.form>}
                   <section className="min-w-0 rounded-[22px] border border-[#dfd5c4] bg-white shadow-[0_14px_40px_rgba(71,7,7,.05)]">
-                    {canStock && <button className="bi-btn" style={{margin:16}} onClick={()=>setTab("upload")}><CloudUpload size={18}/> Bulk upload</button>}
+                    {canStock && <div className="flex flex-wrap gap-2 p-4"><button className="bi-btn" onClick={()=>setTab("upload")}><CloudUpload size={18}/> Bulk upload</button><button className="bi-btn" onClick={()=>setTab("json-import")}><FileSpreadsheet size={18}/> JSON import</button></div>}
                     <div className="flex flex-wrap gap-2 px-5 pt-5" role="group" aria-label="Product lists">
                       {[false,true].map(archived => (
                         <button key={String(archived)} type="button"

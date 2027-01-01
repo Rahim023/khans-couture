@@ -114,6 +114,7 @@ export const updateAdminProduct=async(req,res)=>{
   if(current?.isDemo)return res.status(409).json({message:"Preview products are read-only. Create a real product separately."});
   if(!current)return res.status(404).json({message:"Product not found"});
   if(current.sellingUnit==="metre" && updates.collections && !updates.collections.includes("unstitched")) throw Error("Keep metre stock in the unstitched collection.");
+  if(current.status==="draft" && updates.status==="published" && Number(updates.price ?? current.price)<=0)throw Error("Set a positive selling price before publishing.");
   if(current.status==="archived")return res.status(409).json({message:"Restore this product before editing it."});
   if(mode()!=="mongo"&&["productCode","sellingUnit","fulfillmentType","pricingType"].some(k=>k in updates&&updates[k]!==current[k]))throw Error("Reference fields are locked during inventory management");
   if(updates.trending!==undefined)updates["merchandising.isFeatured"]=updates.trending;

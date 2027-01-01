@@ -11,7 +11,8 @@ import {
 } from "../services/inventory.js";
 import { fields } from "../services/productFields.js";
 import { nextSequence } from "../services/idService.js";
-import { uploadImageDetails } from "../services/imageUpload.js";
+import { uploadImageDetails, verifyExistingProductImages } from "../services/imageUpload.js";
+import { parseJsonProduct } from "../services/jsonProductImport.js";
 
 // Keep upload receipts and recovery data out of all public product queries.
 const Receipt = mongoose.model(
@@ -151,7 +152,7 @@ export function parseEntry(body) {
   ensure(
     key &&
       ["draft", "published", "archived"].includes(data.status) &&
-      data.price > 0,
+      (data.price > 0 || (data.status === "draft" && stock === 0)),
     "Check collection, status and selling price.",
   );
   ensure(
@@ -181,20 +182,29 @@ export function parseEntry(body) {
 }
 async function prepare(entry, owner, client) {
   const { data, photos, options, cost, id } = entry;
-  const keys = photos.map((v) => owner + ":" + v);
-  const records = await Receipt.find({ _id: { $in: keys } }).lean();
-  const images = keys.map((k, i) => {
-    const photo = records.find((v) => v._id === k);
-    ensure(photo, "A photo has not been uploaded.");
-    return {
-      url: photo.url,
-      publicId: photo.publicId,
-      isPrimary: i === 0,
-      displayOrder: i,
-      type: i ? "other" : "front",
-      alt: data.title,
-    };
-  });
+  let images;
+  if (entry.importedImages) {
+    try {
+      images = await verifyExistingProductImages(entry.importedImages);
+    } catch {
+      throw new StockError("Could not verify the Cloudinary product images. Check that the uploaded URLs are current.");
+    }
+  } else {
+    const keys = photos.map((v) => owner + ":" + v);
+    const records = await Receipt.find({ _id: { $in: keys } }).lean();
+    images = keys.map((k, i) => {
+      const photo = records.find((v) => v._id === k);
+      ensure(photo, "A photo has not been uploaded.");
+      return {
+        url: photo.url,
+        publicId: photo.publicId,
+        isPrimary: i === 0,
+        displayOrder: i,
+        type: i ? "other" : "front",
+        alt: data.title,
+      };
+    });
+  }
   const { prefixes } = await settings();
   const prefix = "KC-" + prefixes[data.collections[0]] + "-";
   let code;
@@ -224,7 +234,7 @@ async function prepare(entry, owner, client) {
   };
   await new Product(product).validate();
   return Job.create({
-    _id: owner + ":" + id,
+    _id: entry.importedImages ? "json:" + id : owner + ":" + id,
     signature: digest(JSON.stringify(entry)),
     productId: product._id,
     product,
@@ -233,13 +243,30 @@ async function prepare(entry, owner, client) {
   });
 }
 export async function saveEntry(req, res) {
+  return saveParsedEntry(req, res, () => parseEntry(req.body || {}));
+}
+export async function saveJsonEntry(req, res) {
+  return saveParsedEntry(req, res, async () => {
+    let parsed;
+    try {
+      parsed = parseJsonProduct(req.body?.product, process.env.CLOUDINARY_CLOUD_NAME);
+    } catch (e) {
+      throw new StockError(e.message);
+    }
+    const entry = parseEntry(parsed.body);
+    if (parsed.sourceId && await Product.exists({ _id: parsed.sourceId }))
+      throw new StockError("This product already exists in the catalogue. Manage its inventory rather than importing it again.", 409);
+    return { ...entry, data: { ...entry.data, ...parsed.extra }, importedImages: parsed.images };
+  });
+}
+async function saveParsedEntry(req, res, parse) {
   let client,
     transaction = false;
   try {
     ensure(mode() !== "mongo", "Enable setup or postgres inventory first.");
-    const entry = parseEntry(req.body || {}),
+    const entry = await parse(),
       owner = String(req.user._id),
-      key = owner + ":" + entry.id;
+      key = entry.importedImages ? "json:" + entry.id : owner + ":" + entry.id;
     client = await database().connect();
     await client.query("BEGIN");
     transaction = true;
