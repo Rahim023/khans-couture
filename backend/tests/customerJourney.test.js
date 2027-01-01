@@ -800,7 +800,13 @@ test(
       const enq=await call("/orders/requests",{key:randomUUID(),items:[sewn],consume:true});
       assert.equal(enq.totalINR,235);
       assert.deepEqual((await call("/cart")).items.map(i=>i.quantity),[.65]);
-      assert.match((await call("/enquiries/mine")).find(i=>i.reference===enq.reference).garment,/2.35 m.*Stitching/);
+      const enquiry=(await call("/enquiries/mine")).find(i=>i.reference===enq.reference);
+      assert.match(enquiry.garment,/2.35 m.*Stitching/);
+      const [piece]=enquiry.pieces;
+      assert.equal(piece.quantity,2.35);
+      assert.equal(piece.sellingUnit,"metre");
+      assert.equal(piece.stitching,true);
+      assert.ok(Object.keys(piece).every(key=>["title","colour","size","quantity","sellingUnit","stitching"].includes(key)));
       token=adminToken;
       const order=(await call("/admin/orders")).find(r=>r.enquiryId===enq.reference);
       assert.equal(order.items[0].stitching,true);

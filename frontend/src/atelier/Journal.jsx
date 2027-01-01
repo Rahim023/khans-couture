@@ -208,42 +208,48 @@ function Details({ row: r, close, refresh }) {
     }
   }
   const paid = r.payments.reduce((n, x) => n + x.amount, 0);
+  const pieces = r.pieces?.length ? r.pieces : [{title:r.garment}];
+  const settled = r.confirmed || r.stage === "payment_received";
   return (
     <Overlay title="Enquiry details" close={close}>
-      <small>
-        {kindName(r.kind)} · {r.reference}
-      </small>
-      <h2>{r.garment}</h2>
-      <span className={"aj-badge " + r.stage}>{label(r.stage)}</span>
+      <header className="aj-receipt-head">
+        <small>{kindName(r.kind)} · {r.reference}</small>
+        <h2>Enquiry details</h2>
+        <div>
+          <span className={"aj-badge " + r.stage}>{label(r.stage)}</span>
+          <span>Submitted {date(r.created)}</span>
+        </div>
+      </header>
+      <div className="aj-pieces">
+        {pieces.map((piece,i) => (
+          <div className="aj-piece" key={i}>
+            <div>
+              <h3>{piece.title}</h3>
+              {(piece.colour || piece.size) && <p>{[piece.colour,piece.size].filter(Boolean).join(" · ")}</p>}
+              {piece.stitching && <span><Scissors size={14}/> Stitching requested</span>}
+            </div>
+            {piece.quantity != null && <b>{piece.sellingUnit==="metre" ? piece.quantity+" m" : "Qty "+piece.quantity}</b>}
+          </div>
+        ))}
+        {r.quote != null && (
+          <dl>
+            <div><dt>{settled ? "Total" : "Quote"}</dt><dd>{money(r.quote)}</dd></div>
+            {settled && <>
+              <div><dt>Received</dt><dd>{money(paid)}</dd></div>
+              <div><dt>Balance</dt><dd>{r.stage === "cancelled" ? "—" : money(r.quote - paid)}</dd></div>
+            </>}
+          </dl>
+        )}
+      </div>
       {r.fitting && <p>Fitting · {date(r.fitting)}</p>}
       {r.promised && <p>Delivery · {date(r.promised)}</p>}
-      {r.quote != null && (
-        <dl>
-          <div>
-            <dt>{r.confirmed ? "Total" : "Quote"}</dt>
-            <dd>{money(r.quote)}</dd>
-          </div>
-          {r.confirmed && (
-            <>
-              <div>
-                <dt>Received</dt>
-                <dd>{money(paid)}</dd>
-              </div>
-              <div>
-                <dt>Balance</dt>
-                <dd>{r.stage === "cancelled" ? "—" : money(r.quote - paid)}</dd>
-              </div>
-            </>
-          )}
-        </dl>
-      )}
       <ReferenceGallery reference={r.reference} photos={r.photos}/>
       <h3>Status history</h3>
       <ol>
         {r.history.map(({ at, stage }, i) => (
           <li key={i}>
-            {label(stage)}
-            <p>{date(at)}</p>
+            <span>{stage==="new_enquiry" ? "Enquiry submitted" : label(stage)}</span>
+            <time dateTime={at}>{date(at)}</time>
           </li>
         ))}
       </ol>
@@ -261,7 +267,7 @@ function Details({ row: r, close, refresh }) {
           </div>
         ))
       ) : (
-        <p>No payments recorded.</p>
+        <p className="aj-empty-payment">No payments recorded.</p>
       )}
       {r.requestId && !r.payments.length && !r.confirmed && r.stage !== "cancelled" && (
         <details>

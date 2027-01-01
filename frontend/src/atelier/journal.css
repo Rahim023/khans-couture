@@ -590,3 +590,86 @@ body:has(.aj-dialog[open]) {
 .aj-badge {
   overflow-wrap: anywhere;
 }
+
+.aj-dialog:not(.aj-confirm) {
+  width:min(100%,525px);
+  background:#fffcf8;
+}
+.aj-dialog:not(.aj-confirm) > div {
+  padding:0 clamp(18px,5vw,34px) 38px;
+}
+.aj-dialog:not(.aj-confirm) .aj-close {
+  top:20px;
+  right:16px;
+  border:1px solid #eadfd3;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  background:white;
+}
+.aj-receipt-head {padding:28px 0 22px}
+.aj-receipt-head small {display:block;padding-right:46px;line-height:1.65}
+.aj-dialog .aj-receipt-head h2 {font-size:clamp(30px,6vw,36px);margin:10px 0 14px}
+.aj-receipt-head > div {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+  color:#77645a;
+  font-size:12px;
+}
+.aj-pieces {
+  border-radius:15px;
+  background:white;
+  border:1px solid #eadfd3;
+  overflow:hidden;
+  margin-bottom:18px;
+}
+.aj-piece {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:start;
+  gap:14px;
+  padding:20px;
+}
+.aj-piece + .aj-piece {border-top:1px solid #eee3d7}
+.aj-dialog .aj-piece h3 {font-size:23px;line-height:1.18;margin:0;text-wrap:pretty}
+.aj-dialog .aj-piece p {margin:7px 0 0;color:#735d50;font-size:13px}
+.aj-piece span {display:flex;align-items:center;gap:6px;font-size:12px;margin-top:8px}
+.aj-piece b {padding:5px 10px;background:#f9f5ef;font-size:12px;font-weight:600;border-radius:6px}
+.aj-dialog .aj-pieces dl {
+  margin:0;
+  padding:14px 20px;
+  display:grid;
+  gap:6px;
+  border-radius:0;
+  background:#f7f1e8;
+}
+.aj-pieces dl div,.aj-dialog:not(.aj-confirm) ol li {
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.aj-pieces dl div:first-child dd {font-size:17px}
+.aj-pieces dl dt {font-size:14px}
+.aj-dialog:not(.aj-confirm) > div > h3 {
+  font-size:23px;
+  border-top:1px solid #eadfd3;
+  padding-top:20px;
+  margin:22px 0 16px;
+}
+.aj-dialog:not(.aj-confirm) ol li {font-size:13px;row-gap:3px;padding-left:17px}
+.aj-dialog li time {font-size:12px;color:#756459;font-weight:400}
+.aj-dialog .aj-empty-payment {color:#756459;font-size:13px;margin:0}
+.aj-dialog details {margin-top:24px}
+.aj-dialog details summary {cursor:pointer;font-weight:600}
+.aj-dialog details input {width:100%;padding:12px;border:1px solid #dac8b9;border-radius:8px;background:white}
+.aj-dialog details form {margin-top:14px}
+@media (max-width:400px) {
+  .aj-dialog .aj-piece h3 {font-size:21px}
+  .aj-piece {padding:16px;gap:8px}
+  .aj-dialog .aj-pieces dl {padding:12px 16px}
+}

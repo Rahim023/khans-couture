@@ -418,7 +418,8 @@ export async function customerEnquiries(db,userId) {
  for(const {stage,at} of w.history||[]){
  if(stage && stage!==history.at(-1)?.stage)history.push({stage,at});
  }
- return {...row,garment:details ? garments(details).join(" · ") : row.garment,confirmed,orderId:w.orderId,invoiceNumber:w.invoice?.number,stage:w.stage,history,
+ const names = details ? garments(details) : [row.garment];
+ return {...row,garment:names.join(" · "),pieces:names.map(title=>({title})),confirmed,orderId:w.orderId,invoiceNumber:w.invoice?.number,stage:w.stage,history,
  photos:(w.photos||[]).map(({group,at})=>({group,at})),
  quote:confirmed||w.stage==="quotation_sent"?w.quote:null,
  promised:confirmed?w.promised:null,fitting:confirmed?w.fitting:null,

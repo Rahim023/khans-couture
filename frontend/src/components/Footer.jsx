@@ -3,7 +3,7 @@ import {FaInstagram,FaWhatsapp,FaFacebookF} from "react-icons/fa";
 import {useShop} from "../business/shop";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import { MapPin, ArrowUpRight } from "lucide-react";
+import { MapPin, ArrowUpRight, Clock3, Phone, Mail } from "lucide-react";
 import { api } from "../services/api";
 import { collections } from "../storefront/brand";
 import { validateWhatsAppNumber } from "../utils/whatsapp";
@@ -21,10 +21,10 @@ function Newsletter() {
     } catch(error) { setStatus(error.response?.data?.message || "Please try again later."); }
     finally {setBusy(false)}
   }
-  return <form onSubmit={e=>e.preventDefault()}>
+  return <form className="kc-subscribe" onSubmit={e=>e.preventDefault()}>
     <Link to="/">{shop.name.toUpperCase()}</Link>
     <p>New collections, invitations and offers by email. Unsubscribe anytime.</p>
-    {!token ? <Link to="/login" state={state}>Sign in to subscribe or unsubscribe</Link> :
+    {!token ? <Link to="/login" className="kc-subscribe-link" state={state}>Sign in to subscribe or unsubscribe</Link> :
     <p>{[true,false].map(join=><button key={String(join)} type="button" disabled={busy} style={{width:"auto",background:"transparent",color:"inherit",padding:"8px 15px 8px 0",textDecoration:"underline"}} onClick={()=>change(join)}>{join?"Subscribe":"Unsubscribe"}</button>)}</p>}
     <p role="status">{status}</p>
   </form>;
@@ -73,13 +73,20 @@ export default function Footer() {
           <a href="/#craftsmanship">Craftsmanship</a>
           <Link to="/contact">Visit the showroom</Link>
         </div>
-        <div>
+        <div className="kc-contact-block">
           <h2>Contact</h2>
-          <Link to="/contact">{shop.address}</Link>
-          {shop.mapsUrl && <a className="kc-location" href={shop.mapsUrl} target="_blank" rel="noopener noreferrer"><MapPin size={16}/>Visit our store<ArrowUpRight size={15}/></a>}
-          {shop.hours&&<p>{shop.hours}</p>}
-          {token && shop.phone&&<a href={"tel:"+shop.phone.replace(/[^+0-9]/g,"")}>{shop.phone}</a>}
-          {token && shop.email&&<a href={"mailto:"+shop.email}>{shop.email}</a>}
+          <address>
+            <div>
+              <MapPin aria-hidden size={16}/>
+              <span>
+                <Link to="/contact">{shop.address}</Link>
+                {shop.mapsUrl && <a className="kc-location" href={shop.mapsUrl} target="_blank" rel="noopener noreferrer">Visit our store <ArrowUpRight aria-hidden size={15}/></a>}
+              </span>
+            </div>
+            {shop.hours && <div><Clock3 aria-hidden size={16}/><span>{shop.hours}</span></div>}
+            {token && shop.phone && <a href={"tel:"+shop.phone.replace(/[^+0-9]/g,"")}><Phone aria-hidden size={16}/><span>{shop.phone}</span></a>}
+            {token && shop.email && <a href={"mailto:"+shop.email}><Mail aria-hidden size={16}/><span>{shop.email}</span></a>}
+          </address>
         </div>
       </div>
       <div>

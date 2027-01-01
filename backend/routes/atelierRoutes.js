@@ -50,15 +50,23 @@ publicEnquiries.get("/mine", protect, route(async (pool, req) => {
     customerEnquiries(pool, req.user._id),
     Order.find({ user: req.user._id, hiddenByCustomer: { $ne: true },
       $or: [{ enquiryId: { $exists: true } }, {status: "Pending"}] })
-      .select("enquiryId orderId invoiceNumber unavailable consulting paymentRecorded neededBy parentEnquiry deferred.title status items totalINR payments.amount payments.method payments.at createdAt updatedAt").lean(),
+      .select("enquiryId orderId invoiceNumber unavailable consulting paymentRecorded neededBy parentEnquiry deferred.title status items totalINR payments.amount payments.method payments.at createdAt updatedAt cancelledAt deliveredAt confirmedAt").lean(),
   ]);
   const stock = web.map(o => {
     const confirmed = !!o.orderId && o.status !== "Pending" && o.status !== "Cancelled";
     const stage = o.status === "Pending" ? (o.paymentRecorded ? "payment_received" : o.consulting ? "consultation" : "new_enquiry") : o.status.toLowerCase();
+    const history = [{stage:"new_enquiry",at:o.createdAt}];
+    if (o.confirmedAt && confirmed && stage !== "ordered") history.push({stage:"ordered",at:o.confirmedAt});
+    const milestone = {cancelled:o.cancelledAt, delivered:o.deliveredAt, ordered:o.confirmedAt};
+    if (stage !== "new_enquiry") history.push({stage,at:milestone[stage] || o.updatedAt});
     return {
       requestId: o._id, deferred:o.deferred?.map(i=>i.title), neededBy:o.neededBy, parentEnquiry:o.parentEnquiry, reference: o.enquiryId || o.orderId, orderId: confirmed ? o.orderId : undefined, confirmed,
       kind: o.unavailable ? "unavailable" : "available", source: "website", stage,
-      created: o.createdAt, history: [{ stage, at: o.updatedAt }], photos: [],
+      created: o.createdAt,
+      history,
+      photos: [],
+      pieces: o.items.map(({title,colour,size,quantity,sellingUnit,stitching}) =>
+        ({title,colour,size,quantity,sellingUnit,stitching})),
       garment: o.items.map(i => [i.title, i.colour, i.size, "× " + i.quantity + (i.sellingUnit==="metre"?" m":""), i.stitching && "Stitching requested"].filter(Boolean).join(" · ")).join(", "),
       productId: o.items[0]?.productId, quote: Math.round(o.totalINR * 100), payments: o.payments || [],
     };
