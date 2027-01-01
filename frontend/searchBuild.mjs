@@ -14,7 +14,8 @@ export async function publishSearch(dir) {
       return "<"+tag+" data-kc-search "+attributes+">"+(body ? body+"</script>" : "");
     }).join("\n");
     const links=Object.keys(pages).map(url=>'<a href="'+url+'">'+escape(pages[url][0])+'</a>').join(" · ");
-    const html=shell.replace(/<title>.*?<\/title>/,"<title>"+escape(data.title)+"</title>\n"+head)
+    const verification = path === "/" ? '<meta name="google-site-verification" content="AUT9_GVXmjpabrrCIBwi31TsXkTIC31_D4lwUm-vBZs" />' : "";
+    const html=shell.replace(/<title>.*?<\/title>/,"<title>"+escape(data.title)+"</title>\n"+head+verification)
       .replace('<div id="root"></div>', '<div id="root"><noscript><h1>'+escape(label)+'</h1><p>'+escape(description)+'</p><nav>'+links+'</nav></noscript></div>');
     await save((path==="/"?"index":path.slice(1))+".html",html);
   }
