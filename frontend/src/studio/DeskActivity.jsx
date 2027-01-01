@@ -1,3 +1,4 @@
+import { highlights } from "./metrics.mjs";
 import React, { useState, useEffect, useRef } from "react";
 import { api } from "../services/api";
 import "./desk.css";
@@ -18,6 +19,7 @@ function useFeed(key, tab, fetchRows, event) {
         const counts = {};
         let refresh = false;
         for (const [section, rows] of Object.entries(data)) {
+          if (section === "summary") continue;
           const id = key + "." + section;
           const current = Object.fromEntries(rows.map(([k, , v]) => [k, v]));
           const last = previous.current[id];
@@ -88,7 +90,7 @@ export function useMemberUpdates(tab) {
 const dates = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" });
 const day = (ms) => dates.format(ms);
 export function Trend({ feed, tab }) {
-  const rows = feed.data[tab];
+  const rows = feed.data.summary?.[tab] || feed.data[tab];
   if (!rows)
     return feed.offline &&
       ["custom", "enquiries", "orders", "users", "sales", "invoices"].includes(
@@ -105,17 +107,15 @@ export function Trend({ feed, tab }) {
     if (counts.has(d)) counts.set(d, counts.get(d) + 1);
   }
   const peak = Math.max(1, ...counts.values());
-  const total = [...counts.values()].reduce((a, b) => a + b, 0);
+  const stats = highlights(tab, rows);
   return (
     <section className="kc-trend" aria-label="Activity over seven days">
-      <div>
-        <small>Records</small>
-        <strong>{rows.length}</strong>
-      </div>
-      <div>
-        <small>New · 7 days</small>
-        <strong>{total}</strong>
-      </div>
+      {stats.map(([label, value]) => (
+        <div key={label}>
+          <small>{label}</small>
+          <strong>{value}</strong>
+        </div>
+      ))}
       <figure aria-label="Daily count in India">
         {week.map((d) => (
           <div key={d} title={d + " · " + counts.get(d)}>

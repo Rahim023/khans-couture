@@ -1,3 +1,4 @@
+import {ask} from "../components/Confirm";
 import React, { useState, useEffect } from "react";
 import { api } from "../services/api";
 import "./operations.css";
@@ -116,11 +117,11 @@ export function Newsletters() {
     );
   async function send() {
     if (
-      !window.confirm(
+      !(await ask(
         "Send this promotion to " +
           selected.length +
-          " subscribers now? This cannot be undone.",
-      )
+          " subscribers now? This cannot be undone.", "Send promotion", "Send newsletter?"
+      ))
     )
       return;
     const { data } = await api.post("/newsletter/send", {
@@ -145,11 +146,11 @@ export function Newsletters() {
                 key={d.key}
                 aria-pressed={draft.template === d.key}
                 style={{ borderTop: "4px solid " + d.color }}
-                onClick={() => {
+                onClick={async () => {
                   if (
                     d.key !== draft.template &&
-                    window.confirm(
-                      "Load this design and replace the current draft?",
+                    await ask(
+                      "This will replace your current draft.", "Load design", "Change design?"
                     )
                   )
                     choose(d);
@@ -255,7 +256,7 @@ export function Newsletters() {
                   <button
                     onClick={() =>
                       action(async () => {
-                        if (!window.confirm("Unsubscribe " + s.email + "?"))
+                        if (!(await ask("Unsubscribe " + s.email + "?", "Unsubscribe", "Remove subscriber?")))
                           return;
                         await api.post("/newsletter/remove", { id: s._id });
                         await load();

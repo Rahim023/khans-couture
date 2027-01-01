@@ -1,0 +1,317 @@
+body:has(dialog.couture-dialog[open]) {
+  overflow: hidden;
+}
+dialog.couture-dialog {
+  margin: auto;
+  color: #421621;
+  background: #fffdfa;
+  border: 1px solid #ece0d2;
+  border-radius: 20px;
+  font:
+    14px/1.55 Manrope,
+    sans-serif;
+  max-width: 96vw;
+  max-height: 94dvh;
+  box-shadow: 0 20px 85px #26081338;
+  padding: 0;
+}
+dialog.couture-dialog::backdrop {
+  background: #24111788;
+  backdrop-filter: blur(4px);
+}
+dialog.couture-dialog header,
+dialog.couture-dialog footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 18px 24px;
+}
+dialog.couture-dialog footer {
+  justify-content: flex-end;
+  border-top: 1px solid #e9dfd0;
+  flex-wrap: wrap;
+}
+dialog.couture-dialog small {
+  letter-spacing: 0.18em;
+  color: #886138;
+  font-size: 10px;
+  font-weight: 700;
+}
+dialog.couture-dialog h2 {
+  font:
+    normal clamp(20px, 4vw, 28px)/1.25 Georgia,
+    serif;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+dialog.couture-dialog :is(button, footer a),
+body button.kc-view-bill,
+.kc-rank button {
+  border: 1px solid #e4d6c6;
+  padding: 10px 15px;
+  background: white;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #511928;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+dialog.couture-dialog header button {
+  padding: 10px;
+}
+dialog.couture-dialog .kc-affirm,
+.kc-rank button[aria-pressed="true"] {
+  background: #531a29;
+  color: #fff;
+}
+dialog.couture-dialog p {
+  margin: 0;
+  padding: 12px 24px;
+  color: #674e46;
+}
+dialog.couture-dialog p a {
+  text-decoration: underline;
+}
+dialog.kc-question {
+  width: min(430px, 92vw);
+}
+dialog.kc-question h2 {
+  padding: 0 24px;
+}
+dialog.kc-question p {
+  padding-bottom: 24px;
+}
+dialog.kc-proof[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(790px, 96vw);
+}
+.kc-paper {
+  background: #eae5dc;
+  min-height: 120px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px;
+}
+.kc-paper canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: white;
+  box-shadow: 0 2px 6px #3a201621;
+  margin: 0 auto 12px;
+}
+.kc-rank {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.kc-rank button {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.kc-office .ko-view .kc-studio .kd-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  align-items: end;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+.kc-office .ko-view .kc-studio .kd-filters > * {
+  min-width: 0;
+  grid-column: auto;
+}
+.kc-office .ko-view .kc-studio .kd-filters label {
+  display: grid;
+  gap: 5px;
+  color: #77593b;
+  font-size: 12px;
+}
+.kc-office .ko-view .kc-ledger > input[type="search"] {
+  width: 100%;
+  border-radius: 10px;
+  background: #fff;
+  height: 44px;
+  margin: 0;
+}
+.kc-office .ko-view .kc-ledger > p[role="status"] {
+  margin: 12px 0;
+  font-size: 13px;
+}
+.kc-office .ko-view > .kc-trend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 21px clamp(16px, 2vw, 32px);
+  border-radius: 16px;
+}
+.kc-office .kc-trend > div {
+  flex: 1 0 auto;
+}
+.kc-office .kc-trend > div strong {
+  font-size: clamp(23px, 2vw, 31px);
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.kc-office .kc-trend figure {
+  flex: 1 1 170px;
+  max-width: 280px;
+  margin: 0;
+}
+.kc-office .ko-reviews .kr.kr-admin {
+  padding: clamp(16px, 2.5vw, 34px);
+  background: #fff;
+  border: 1px solid #eadfd4;
+  border-radius: 16px;
+}
+.kc-office .ko-reviews .kr-admin .kr-head h2 {
+  font:
+    normal clamp(24px, 3vw, 34px) Georgia,
+    serif;
+}
+.kc-office .ko-reviews .kr-admin .kr-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px;
+  background: #f9f5ee;
+  width: fit-content;
+  border-radius: 13px;
+}
+.kc-office .ko-reviews .kr-actions button {
+  border: 0;
+  border-radius: 9px;
+  min-height: 40px;
+  padding: 9px 16px;
+}
+.kc-office .ko-reviews .kr-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+}
+.kc-office .ko-reviews .kr-tools :is(select, input[type="search"]) {
+  width: 100%;
+  height: 46px;
+}
+.kc-office .ko-reviews .kr-tools label {
+  gap: 8px;
+}
+.kc-office .desk-empty {
+  padding: 38px 16px;
+  text-align: center;
+  border: 1px dashed #e3d4bf;
+  border-radius: 12px;
+  color: #795f51;
+  background: #fcf9f4;
+  margin-top: 14px;
+}
+.kc-office .kc-order-sheet .kc-buyer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px 0 12px;
+  border-bottom: 1px solid #eee2d4;
+}
+.kc-buyer > div {
+  min-width: 0;
+}
+.kc-office .kc-buyer p,
+.kc-office .kc-buyer h4 {
+  margin: 0;
+}
+.kc-office .ko-view .kc-order-sheet .od-piece {
+  padding: 16px 0;
+  gap: 10px;
+  display: flex;
+  align-items: flex-start;
+  border-bottom: 1px solid #ece3d8;
+}
+.kc-order-sheet .od-piece > div {
+  min-width: 0;
+  flex: 1;
+}
+.kc-order-sheet .od-piece > b {
+  white-space: nowrap;
+}
+.kc-accounting {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 12px;
+  background: #f8f4ed;
+  padding: 15px;
+  gap: 12px;
+  margin: 16px 0;
+  font-variant-numeric: tabular-nums;
+}
+.kc-accounting b {
+  display: block;
+  font-size: 15px;
+  color: #4a1925;
+}
+@media (max-width: 740px) {
+  .kc-office .ko-view > .kc-trend {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px;
+  }
+  .kc-office .kc-trend figure {
+    grid-column: 1/-1;
+    width: 100%;
+    max-width: none;
+  }
+  .kc-office .kc-trend > div:nth-last-child(2):nth-child(odd) {
+    grid-column: 1/-1;
+  }
+  .kc-office .ko-view .kc-studio .kd-filters,
+  .kc-office .ko-reviews .kr-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kc-office .ko-reviews .kr-tools input[type="search"],
+  .kc-office .ko-reviews .kr-tools span {
+    grid-column: 1/-1;
+  }
+  .kc-office .ko-reviews .kr-admin .kr-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: 100%;
+    gap: 2px;
+  }
+  .kc-office .ko-reviews .kr-actions button {
+    font-size: 12px;
+    padding: 6px 3px;
+  }
+  .kc-accounting {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .kc-accounting > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  dialog.kc-proof footer {
+    gap: 6px;
+    padding: 10px 12px;
+  }
+  dialog.kc-proof footer > * {
+    width: 100%;
+  }
+  .kc-paper {
+    padding: 6px;
+  }
+  dialog.couture-dialog header {
+    padding: 14px 16px;
+  }
+}

@@ -108,11 +108,14 @@ export default function Register({ sales = false, ...props }) {
             )}
             <select aria-label="Type" {...field("kind")}>
               <option value="">All types</option>
-              {["POS", ...(sales ? [] : ["Stock"]), "Custom", "Bridal"].map(
-                (k) => (
-                  <option key={k}>{k}</option>
-                ),
-              )}
+              {[
+                "POS",
+                ...(sales ? [] : ["Stock", "On demand", "Mixed"]),
+                "Custom",
+                "Bridal",
+              ].map((k) => (
+                <option key={k}>{k}</option>
+              ))}
             </select>
             <select aria-label="Payment status" {...field("status")}>
               <option value="">All statuses</option>
@@ -142,7 +145,13 @@ export default function Register({ sales = false, ...props }) {
           {filters.from && filters.to && filters.from > filters.to ? (
             <p role="alert">Check the date range.</p>
           ) : (
-            <p role="status">{error || list.length + " matching records"}</p>
+            <p role="status">
+              {error ||
+                list.length +
+                  (list.length === 1
+                    ? " matching record"
+                    : " matching records")}
+            </p>
           )}
           <div className="st-scroll">
             <table>
@@ -173,19 +182,23 @@ export default function Register({ sales = false, ...props }) {
                     <td data-label="Due">{money(r.due)}</td>
                     <td data-label="Actions">
                       {r.saleId ? (
-                        <button
-                          onClick={() => {
-                            if (sales) view("pos:" + r.saleId);
-                            else props.go("sales", { id: r.saleId });
-                          }}
-                        >
-                          Open POS invoice
-                        </button>
+                        <>
+                          <OrderInvoice sale={r} recipient={r.phone} />
+                          <button
+                            onClick={() => {
+                              if (sales) view("pos:" + r.saleId);
+                              else props.go("sales", { id: r.saleId });
+                            }}
+                          >
+                            Manage sale
+                          </button>
+                        </>
                       ) : (
                         <OrderInvoice
                           order={{
                             orderId: r.orderId,
                             invoiceNumber: r.number,
+                            status: r.status,
                           }}
                           recipient={r.phone}
                         />
@@ -196,6 +209,12 @@ export default function Register({ sales = false, ...props }) {
               </tbody>
             </table>
           </div>
+          {!list.length && !error && (
+            <div className="desk-empty">
+              No matching {sales ? "sales" : "invoices"}. Try another filter or
+              date range.
+            </div>
+          )}
           {(page > 0 || list.length > 20) && (
             <footer>
               <button disabled={!page} onClick={() => move(page - 20)}>

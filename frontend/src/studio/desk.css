@@ -392,7 +392,7 @@ body .aj .aj-records {
   .kc-office .ko-view .kc-studio .kd-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .kc-office .ko-view .kc-studio .kd-filters > *:last-child:nth-child(odd) {
+  .kc-office .ko-view .kc-studio .kd-filters > :last-child:nth-child(odd):where(:not(label)) {
     grid-column: 1/-1;
   }
   .kc-office

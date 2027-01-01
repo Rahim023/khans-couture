@@ -1,3 +1,4 @@
+import {ask} from "../components/Confirm";
 import { useShop } from "../business/shop";
 import { SiteImage } from "../media/Media";
 import BackButton from "../components/BackButton";
@@ -134,7 +135,7 @@ export default function Access({ signup = false }) {
     localStorage.setItem("token", token);
     if(subscribe) {
       try{await api.post("/newsletter/subscribe",{consent:true,signup:true},{timeout:10000})}
-      catch{window.alert("Your account is ready. We couldn’t confirm your newsletter subscription. You can try again in the footer.")}
+      catch{await ask("Your account is ready. We couldn’t confirm your newsletter subscription. You can try again in the footer.","Continue","Account created",true)}
     }
     window.dispatchEvent(new Event("kc-session"));
     navigate(returnTo || (user.isAdmin || user.role === "admin" ? "/admin" : afterLogin), {

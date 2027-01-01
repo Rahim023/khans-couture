@@ -76,7 +76,7 @@ export const buildSingleProductMessage = ({
   const unitMinor = inrToMinorUnits(product?.price, country);
   const lineMinor = unitMinor * Math.max(0, Number(quantity) || 0);
   const lines = [
-    "*Assalamu Alaikum, Khan's Couture!*",
+    "Hello Khan’s Couture team,",
     "",
     "*🛍️ NEW ORDER ENQUIRY*",
     "",
@@ -122,7 +122,7 @@ export const buildCartOrderMessage = ({
 
   const countryInfo = getCountryAndCurrency(country);
   const lines = [
-    "*Assalamu Alaikum, Khan's Couture!*",
+    "Hello Khan’s Couture team,",
     "",
     "*🛍️ NEW ORDER ENQUIRY*",
   ];
@@ -185,7 +185,7 @@ export const buildOutOfStockRequestMessage = ({
 }) => {
   const countryInfo = getCountryAndCurrency(country);
   const lines = [
-    "*Assalamu Alaikum, Khan's Couture!*",
+    "Hello Khan’s Couture team,",
     "",
     "*📦 SPECIAL ORDER REQUEST*",
     "",

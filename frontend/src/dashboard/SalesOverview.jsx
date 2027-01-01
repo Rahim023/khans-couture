@@ -277,7 +277,8 @@ export default function SalesOverview({ d, channel, show }) {
   const [heat, mode] = useState(false),
     [drill, open] = useState(null);
   const days = useMemo(() => series(d, channel), [d, channel]);
-  const top = useMemo(() => leaders(d, channel, drill), [d, channel, drill]);
+  const [least,sortLeast]=useState(false);
+  const top = useMemo(() => leaders(d, channel, drill,least), [d, channel, drill,least]);
   const sources = channel === "Both" ? channels : [channel];
   const points = drill ? days.find((b) => b.label === drill).hours : days;
   return (
@@ -321,7 +322,7 @@ export default function SalesOverview({ d, channel, show }) {
         />
       </article>
       <article>
-        <h2>Best-selling pieces</h2>
+        <h2>Product sales</h2><div className="kc-rank">{["Best selling","Least selling"].map((label,i)=><button key={label} aria-pressed={least===!!i} onClick={()=>sortLeast(!!i)}>{label}</button>)}</div>
         <p>
           {drill
             ? day(drill)
@@ -331,14 +332,14 @@ export default function SalesOverview({ d, channel, show }) {
         {top.map((g, i) => (
           <button
             key={g.id}
-            className="ks-piece"
+            className="ks-piece" disabled={!g.rows.length}
             onClick={() => show(g.name, g.rows)}
           >
             <em>0{i + 1}</em>
             <span>
               {g.name}
               <span className="ks-track">
-                <i style={{ width: (100 * g.qty) / top[0].qty + "%" }} />
+                <i style={{ width: (100 * g.qty) / Math.max(1,...top.map(x=>x.qty)) + "%" }} />
               </span>
             </span>
             <b>{g.qty}</b>

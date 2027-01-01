@@ -67,7 +67,7 @@ export default function Account() {
     );
   }
 
-  const customerId = user.customerId || "Pending";
+  const customerId = user.adminId || user.customerId || "Pending";
   return (
     <>
       <Header />
@@ -76,8 +76,8 @@ export default function Account() {
           <section className="kc-pass">
             <small>My account</small>
             <h1>Welcome, <em>{user.username || "Guest"}</em></h1>
-            <div>Member ID · {customerId}</div>
-            {user.customerId && <details>
+            <div>{user.adminId?"Admin ID":"Member ID"} · {customerId}</div>
+            {!user.adminId && user.customerId && <details>
               <summary><QrCode size={17}/>Show membership QR</summary>
               <QRCodeSVG value={String(customerId)} size={116} marginSize={4} bgColor="#ffffff" fgColor="#470707" level="M" />
               <p>Contains only your customer ID for showroom lookup.</p>

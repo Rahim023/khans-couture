@@ -409,7 +409,7 @@ export default function Reviews({
       ) : !data ? (
         <p role="status">Loading reviews…</p>
       ) : !data.total && editor ? null : !data.total ? (
-        <p>
+        <p className={admin?"desk-empty":undefined}>
           {admin
             ? "No " + status + " reviews."
             : mine
@@ -439,7 +439,7 @@ export default function Reviews({
               </div>
               {r.photo && <img loading="lazy" className="kr-photo" src={r.photo} alt={"Customer photo · "+r.title}/>}
               <h3>{r.author || "Customer"}</h3>
-              {admin && r.productId && <small>{r.productId} · </small>}
+              {admin && r.productId && <Link to={"/product/"+encodeURIComponent(r.productId)}>View product ↗ </Link>}
               <span className="kr-piece">{r.title} · </span>
               <time>
                 {new Date(r.createdAt).toLocaleDateString("en-GB", {

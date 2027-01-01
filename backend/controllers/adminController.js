@@ -1,3 +1,4 @@
+import {adminNumber} from "../services/idService.js";
 import {availability} from "../services/websiteOrders.js";
 import {snapshotCost} from "../services/orderCosts.js";
 import { saveContact, contactError } from "../services/webContact.js";
@@ -61,15 +62,16 @@ export const getAdminCustomOrders = async (req, res) => {
 };
 
 export const getAdminUsers = async (req, res) => {
-  const users = await User.find().select("username email phone customerId role emailVerified createdAt country postalCode").sort({ createdAt: -1 }).lean();
+  const users = await User.find().select("username email phone customerId adminId role emailVerified createdAt country postalCode").sort({ createdAt: -1 }).lean();
   res.json(users);
 };
 
 export const updateAdminUserRole = async (req, res) => {
   const role = cleanText(req.body.role);
   if (!["customer", "admin"].includes(role)) return res.status(400).json({ message: "Invalid role" });
-  const user = await User.findByIdAndUpdate(req.params.id, { role }, { new: true }).select("username email phone customerId role emailVerified createdAt country postalCode");
+  const user = await User.findByIdAndUpdate(req.params.id, { role }, { new: true }).select("username email phone customerId adminId role emailVerified createdAt country postalCode");
   if (!user) return res.status(404).json({ message: "User not found" });
+  if(role==="admin")user.adminId=await adminNumber(user);
   res.json(user);
 };
 

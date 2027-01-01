@@ -27,7 +27,7 @@ export function series(d, channel) {
   }
   return [...days.values()];
 }
-export function leaders(d, channel, day) {
+export function leaders(d, channel, day, least = false) {
   const groups = new Map();
   function add(row) {
     if (day && row.day !== day) return;
@@ -35,7 +35,7 @@ export function leaders(d, channel, day) {
     if (!groups.has(id))
       groups.set(id, { id, name: row.name || id, qty: 0, rows: [] });
     const group = groups.get(id);
-    group.qty += row.qty;
+    group.qty = Math.round((group.qty + row.qty) * 100) / 100;
     group.rows.push(row);
   }
   if (channel !== "Website") d.lines.forEach(add);
@@ -50,8 +50,27 @@ export function leaders(d, channel, day) {
           kind: "Website",
         });
     }
+  if (least)
+    for (const item of d.stock || []) {
+      if (
+        !item.product ||
+        groups.has(item.product) ||
+        (channel === "Website" && item.online === false) ||
+        (channel === "Showroom" && item.showroom === false)
+      )
+        continue;
+      groups.set(item.product, {
+        id: item.product,
+        name: item.name,
+        qty: 0,
+        rows: [],
+      });
+    }
   return [...groups.values()]
-    .filter((g) => g.qty > 0)
-    .sort((a, b) => b.qty - a.qty)
+    .filter((g) => (least ? g.qty >= 0 : g.qty > 0))
+    .sort(
+      (a, b) =>
+        (least ? a.qty - b.qty : b.qty - a.qty) || a.name.localeCompare(b.name),
+    )
     .slice(0, 5);
 }

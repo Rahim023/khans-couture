@@ -1,3 +1,4 @@
+import {adminNumber} from "../services/idService.js";
 import {validPostal} from "../services/contactValidation.js";
 import { phoneKey } from "../services/customerIdentity.js";
 import { saveContact, contactError } from "../services/webContact.js";
@@ -14,7 +15,8 @@ const addressKeys = [
 ];
 const clean = (value) => (typeof value === "string" ? value.trim() : "");
 const valid = (v) => v.length > 0 && v.length <= 150;
-const profile = (user) => ({
+const profile = async (user) => ({
+  adminId: await adminNumber(user),
   ...Object.fromEntries(fields.map((k) => [k, user[k]])),
   email: user.email,
   contactNumber: user.phone ? "+" + phoneKey(user.phone,user.country) : "",
@@ -24,7 +26,7 @@ const profile = (user) => ({
 export async function getProfile(req, res) {
   try {
     const u = await User.findById(req.user.id).select("+addresses");
-    return u ? res.json(profile(u)) : res.sendStatus(404);
+    return u ? res.json(await profile(u)) : res.sendStatus(404);
   } catch {
     return res.status(500).json({ message: "Could not load account." });
   }
@@ -65,7 +67,7 @@ export async function editProfile(req, res) {
       { new: true, runValidators: true },
     ).select("+addresses"));
     if (!user) return res.sendStatus(404);
-    return res.json(profile(user));
+    return res.json(await profile(user));
   } catch (error) {
     if (contactError(res,error)) return;
     return res.status(500).json({ message: "Unable to save your changes." });

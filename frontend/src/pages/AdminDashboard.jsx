@@ -512,7 +512,7 @@ export default function AdminDashboard() {
     match(p.title, p.category, p.productCode, p.sku, p._id),
   );
   const filteredUsers = users.filter((u) =>
-    match(u.username, u.phone, u.email, u.customerId),
+    match(u.username, u.phone, u.email, u.customerId,u.adminId),
   );
   const filteredCustom = customOrders.filter((o) =>
     match(o.orderId, o.fullName, o.email, o.phone, o.outfitType),
@@ -594,7 +594,7 @@ export default function AdminDashboard() {
         <div className="ko-identity">
           <span>{(user?.email || "A")[0].toUpperCase()}</span>
           <div>
-            Administrator<small>{user?.email}</small>
+            {users.find(u=>u.email===user.email)?.adminId||user.adminId||"Administrator"}<small>{user?.email}</small>
           </div>
           <button onClick={logout} aria-label="Sign out" title="Sign out">
             <LogOut size={17} />
@@ -1723,7 +1723,7 @@ function UserTable({ users, updateRole }) {
                 data-label="Customer ID"
                 className="px-5 py-4 font-bold text-[#92703d]"
               >
-                {user.customerId || "—"}
+                {user.role==="admin"&&user.adminId || user.customerId || "—"}
               </td>
               <td data-label="Customer" className="px-5 py-4 font-bold">
                 {user.username}

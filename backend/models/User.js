@@ -17,6 +17,7 @@ const userSchema = new mongoose.Schema({
   postalCode: { type: String, required: true },
   country: { type: String, required: true },
   role: { type: String, enum: ["customer", "admin"], default: "customer" },
+  adminId: {type:String,unique:true,sparse:true},
   customerId: { type: String, unique: true, sparse: true },
   emailVerified: { type: Boolean, default: true },
   emailVerificationCode: { type: String, default: null },

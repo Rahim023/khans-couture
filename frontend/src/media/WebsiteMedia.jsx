@@ -1,3 +1,4 @@
+import {ask} from "../components/Confirm";
 import React, { useState, useEffect, useRef } from "react";
 import {
   ImagePlus,
@@ -183,8 +184,8 @@ export default function WebsiteMedia() {
     tell("");
     fail("");
   }
-  function close() {
-    if (!busy && (!dirty || confirm("Discard unsaved edits?"))) edit("");
+  async function close() {
+    if (!busy && (!dirty || await ask("Any changes since the last save will be lost.", "Discard edits", "Discard changes?"))) edit("");
   }
   function choose(a) {
     const next = [...items];
@@ -303,9 +304,9 @@ export default function WebsiteMedia() {
                         )}
                         {!a.original && (
                           <button
-                            onClick={() =>
-                              confirm(
-                                "Permanently delete this archived upload from Cloudinary? Previous versions using it cannot be restored.",
+                            onClick={async () =>
+                              await ask(
+                                "Permanently delete this archived upload from Cloudinary? Previous versions using it cannot be restored.", "Delete forever", "Delete this image?",
                               ) && request("delete", { id: a.id })
                             }
                           >

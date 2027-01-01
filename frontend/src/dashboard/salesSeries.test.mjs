@@ -43,3 +43,66 @@ test("Best sellers combine net showroom units with deliveries by date and produc
   assert.equal(leaders(report, "Website")[0].rows[0].tab, "orders");
   assert.deepEqual(leaders(report, "Both", "2026-12-26"), []);
 });
+
+import { matchesSupply, highlights } from "../studio/metrics.mjs";
+test("Least selling includes zero sales only on eligible channels", () => {
+  const d = {
+    lines: [
+      { product: "B", qty: 2 },
+      { product: "B", qty: -1 },
+    ],
+    web: [],
+    stock: [
+      { product: "B", name: "Suit" },
+      { product: "A", name: "Sari", online: false },
+    ],
+  };
+  assert.deepEqual(
+    leaders(d, "Showroom", null, true).map((g) => g.qty),
+    [0, 1],
+  );
+  assert.deepEqual(
+    leaders(d, "Website", null, true).map((g) => g.id),
+    ["B"],
+  );
+  assert.deepEqual(
+    leaders(d, "Both").map((g) => g.qty),
+    [1],
+  );
+});
+test("Mixed orders retain their linked later request without restoring the item", () => {
+  const row = {
+    web: {
+      orderId: "ORD",
+      items: [{ fulfilment: "make" }, { fulfilment: "stock" }],
+    },
+    later: true,
+  };
+  for (const choice of ["make", "stock", "later"])
+    assert.ok(matchesSupply(row, choice));
+  assert.equal(
+    matchesSupply(
+      { web: { items: [{ available: false }], consultationPlan: ["stock"] } },
+      "stock",
+    ),
+    false,
+  );
+});
+test("24-hour count excludes the boundary and cancelled sales do not add revenue", () => {
+  const now = 1e9;
+  const stats = Object.fromEntries(
+    highlights(
+      "enquiries",
+      [
+        [null, now - 86400000, null, "sale", 10000],
+        [null, now, null, "cancelled", 5000],
+        [null, now - 1, null, "processed", null],
+      ],
+      now,
+    ),
+  );
+  assert.equal(stats["New · 24 hours"], 2);
+  assert.equal(stats.Processed, 2);
+  assert.equal(stats.Cancelled, 1);
+  assert.equal(stats["Sales · 1"], "₹100");
+});

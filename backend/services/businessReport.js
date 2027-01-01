@@ -151,6 +151,7 @@ export function summarize(
       stock.push({
         sku: r.sku,
         name: r.title,
+        online:p?.salesChannels?.online!==false,showroom:p?.salesChannels?.showroom!==false,
         product: r.sourceId,
         qty,
         available,
@@ -394,7 +395,7 @@ export async function report(pool, range) {
       .select("orderId enquiryId paymentRecorded createdAt confirmedAt madeToOrder totalINR status paidPaise payments.amount payments.method payments.at revision items.productId items.sellingUnit items.sku items.title items.quantity items.size items.colour +merchandiseCostPaise")
       .lean(),
     Product.find({ _id: { $in: stocks.map((s) => s.sourceId) } })
-      .select("collections status img images isDemo")
+      .select("collections status img images isDemo salesChannels")
       .lean(),
     Order.find({
       status: "Delivered",

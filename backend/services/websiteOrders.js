@@ -15,7 +15,7 @@ import {
 import { withStock, mode, database } from "./inventory.js";
 import { previewItem } from "./demoCatalogue.js";
 import { issueInvoice } from "./orderInvoice.js";
-import { nextEnquiryId, nextOrderId } from "./idService.js";
+import { adminNumber, nextEnquiryId, nextOrderId } from "./idService.js";
 
 class OrderIssue extends Error {}
 function check(ok, message) {
@@ -272,7 +272,7 @@ export async function checkout(req, res) {
         name: u.username,
         phone: "+" + phoneKey(u.phone, u.country),
         email: u.email,
-        customerId: u.customerId,
+        customerId: (await adminNumber(u)) || u.customerId,
         userId: u.id,
       },
       deliveryText: field(address, 1500),

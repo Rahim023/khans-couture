@@ -1,3 +1,4 @@
+import {adminNumber} from "../services/idService.js";
 import {validPassword,validPostal} from "../services/contactValidation.js";
 import { saveContact, contactError } from "../services/webContact.js";
 import jwt from "jsonwebtoken";
@@ -202,6 +203,7 @@ export const login = async (req, res) => {
         email: user.email,
         role: user.role || "customer",
         isAdmin,
+        adminId: isAdmin ? await adminNumber(user) : null,
         token: generateToken(user._id,user.sessionVersion)
       });
     } else {

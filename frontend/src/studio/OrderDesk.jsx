@@ -1,3 +1,4 @@
+import {matchesSupply} from "./metrics.mjs";
 import {garmentTitle} from "../atelier/MoreGarments";
 import OrderInvoice from "../components/OrderInvoice";
 import React, { useState, useEffect, useRef } from "react";
@@ -139,7 +140,7 @@ function Manage({ r, postgres, busy, error, close, save }) {
   return (
     <dialog
       ref={ref}
-      aria-label="Manage website order"
+      className="kc-order-sheet" aria-label="Manage website order"
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) close();
@@ -158,13 +159,14 @@ function Manage({ r, postgres, busy, error, close, save }) {
           </button>
         </header>
         <div className="st-body">
-          <OrderInvoice order={o} recipient={r.phone} />
+          <div className="kc-buyer"><div>
           <h4>
             {r.name} · {r.code}
           </h4>
           <p>
             {r.phone} · {o.customer?.email}
           </p>
+          </div><OrderInvoice order={o} recipient={r.phone} /></div>
           <p>
             {o.deliveryText ||
               (a &&
@@ -186,7 +188,7 @@ function Manage({ r, postgres, busy, error, close, save }) {
               <div>
                 {i.title} × {i.quantity}{i.sellingUnit==="metre"?" m":""}{i.stitching && <strong> · Stitching requested</strong>}
                 <small>
-                  {[i.sku || i.productId, i.size, i.colour]
+                  {[i.sku && i.sku!==i.productId ? i.sku : "", i.size, i.colour]
                     .filter(Boolean)
                     .join(" · ")}
                 </small>
@@ -225,10 +227,8 @@ function Manage({ r, postgres, busy, error, close, save }) {
               <b>{money(Math.round(Math.round(i.price * 100) * Math.round(i.quantity*100)/100))}</b>
             </article>
           ))}
-          <p>
-            Total {money(r.total)} · Received {money(r.paid)} · Balance{" "}
-            {money(balance(r))}
-          </p>
+          <div className="kc-accounting">{[["Total",r.total],["Received",r.paid],["Balance",balance(r)]].map(([key,n])=><div key={key}><small>{key}</small><b>{money(n)}</b></div>)}</div>
+          {r.later && <small>Kept for later · {r.later}</small>}
           {r.paid == null && (
             <p>Payment history unavailable for this older order.</p>
           )}
@@ -417,6 +417,7 @@ export default function OrderDesk({
     [error, fail] = useState(""),
     [query, search] = useState(initial?.number || ""),
     [filter, choose] = useState("All"),
+    [supply, setSupply] = useState(""),
     [stage, setStage] = useState(""),
     [page, move] = useState(0);
   const serial = useRef(0);
@@ -441,6 +442,7 @@ export default function OrderDesk({
             return prev;
           return webRow(live);
         });
+      const linked = new Map(web.filter(o=>o.parentEnquiry).map(o=>[o.parentEnquiry,o.enquiryId]));
       setJobs(all);
       setPeople(customers);
       setRows(
@@ -451,7 +453,7 @@ export default function OrderDesk({
                 ? o.status === "Pending" || !o.orderId
                 : !!o.orderId && !!o.invoiceNumber && o.status !== "Pending",
             )
-            .map(webRow),
+            .map(o=>({...webRow(o),later:linked.get(o.enquiryId)})),
           ...all
             .filter(
               (j) =>
@@ -569,7 +571,7 @@ export default function OrderDesk({
   const q = query.trim().toLowerCase();
   const list = rows.filter(
     (r) =>
-      filters[filter](r) &&
+      filters[filter](r) && (!supply || matchesSupply(r,supply)) &&
       (!stage || stage === r.status) &&
       [
         r.ref,
@@ -647,6 +649,12 @@ export default function OrderDesk({
               {k} · {rows.filter(fn).length}
             </option>
           ))}
+        </select>
+        <select aria-label="Fulfilment" value={supply} onChange={e=>{setSupply(e.target.value);move(0)}}>
+          <option value="">All fulfilment</option>
+          <option value="stock">Available stock</option>
+          <option value="make">On demand</option>
+          <option value="later">Keep for later</option>
         </select>
         <select
           aria-label="Filter by stage"

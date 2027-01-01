@@ -537,8 +537,10 @@ test(
     await call("/reviews", { ...review, rating: 0 }, 400);
     await call("/reviews", review, 201);
     assert.equal((await call("/reviews?productId=qa-noor")).total, 0);
+    assert.equal((await call("/auth/profile")).adminId, null);
     const adminToken = (await call("/auth/login", admin)).token;
     token = adminToken;
+    assert.equal((await call("/auth/profile")).adminId, "KC-ADM-1");
     const row = (
       await call("/reviews/admin?status=pending&search=Noor&rating=5")
     ).items[0];
@@ -898,6 +900,7 @@ test(
       const after=await call(path+"preview",{});
       assert.ok(Object.values(after.counts).every(v=>v===0));
       assert.equal(after.admins,2);
+      assert.equal((await call("/auth/profile")).adminId, "KC-ADM-1");
       assert.equal(after.next,"KC-10003");
       assert.equal((await database().query(`SELECT nextval('"KcPosInvoice"') n`)).rows[0].n,"1");
       assert.ok(await mongoose.connection.db.collection("websiteMedia").findOne({title:"Keep"}));
