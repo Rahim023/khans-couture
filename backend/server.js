@@ -1,3 +1,4 @@
+import { productSitemap } from "./services/productSitemap.js";
 import {deliver} from "./services/newsletter.js";
 import {maintenance,runStockRecovery} from "./services/adminReset.js";
 // ⚠️ CRITICAL: Load environment variables FIRST, before any other imports
@@ -71,6 +72,7 @@ app.use("/api/shop", shopRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/wishlist", wishlistRoutes); 
 app.use("/api/collections", collectionRoutes);
+app.get("/api/product-sitemap.xml", productSitemap);
 app.use("/api/products", productRoutes);
 app.use("/api/signatures", SignatureRoutes);
 app.use("/api/discover", discoverRoutes);

@@ -3,8 +3,13 @@
   publish = "dist"
 
 [[redirects]]
+  from = "/product-sitemap.xml"
+  to = "https://khans-couture-api-v2.onrender.com/api/product-sitemap.xml"
+  status = 200
+
+[[redirects]]
   from = "/*"
-  to = "/index.html"
+  to = "/app-shell.html"
   status = 200
 
 [[headers]]

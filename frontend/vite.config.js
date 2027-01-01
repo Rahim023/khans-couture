@@ -1,9 +1,18 @@
+import { publishSearch } from "./searchBuild.mjs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [
     react(),
+    {
+      name: "kc-search-pages",
+      apply: "build",
+      enforce: "post",
+      async writeBundle({ dir }) {
+        await publishSearch(dir);
+      },
+    },
     {
       name: "kc-public-config",
       apply: "build",

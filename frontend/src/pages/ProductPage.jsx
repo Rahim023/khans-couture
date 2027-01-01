@@ -1,3 +1,4 @@
+import { applyHead } from "../search.mjs";
 import {validQuantity,Stitch,Length} from "../storefront/Cloth";
 import { useMember } from "../access/Member";
 import Reviews, { Score, useRatings } from "../reviews/Reviews";
@@ -66,6 +67,7 @@ export default function ProductPage({ signature = false }) {
         if (controller.signal.aborted) return;
         const data = response.data;
         const { colours } = getProductOptions(data, "", "", signature);
+        applyHead(window.location.pathname, data, primaryImage(data));
         setProduct(data);
         setLoadError("");
         if (loaded.current !== route) {
@@ -76,6 +78,7 @@ export default function ProductPage({ signature = false }) {
         }
       } catch (error) {
         if (controller.signal.aborted) return;
+        if (error.response?.status === 404) applyHead(window.location.pathname, null, null, true);
         setProduct(null);
         loaded.current = null;
         setLoadError("Could not confirm availability. Refresh to try again.");

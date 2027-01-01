@@ -1,3 +1,4 @@
+import { applyHead } from "./search.mjs";
 import {LeaveNewsletter} from "./components/Footer";
 import Member from "./access/Member";
 import { MediaProvider } from "./media/Media";
@@ -52,6 +53,7 @@ function PageRecovery({ children }) {
 
 function ScrollToTop() {
   const { pathname, search, hash, key } = useLocation();
+  React.useLayoutEffect(() => applyHead(pathname), [pathname]);
 
   useEffect(() => {
     // The catalogue restores the grid after its async product request.
