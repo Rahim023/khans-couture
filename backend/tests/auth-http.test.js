@@ -27,7 +27,18 @@ test("HTTP signup, customer login and admin authorization", async (t) => {
       lean: async () => [...users.values()].filter(u => String(u._id) !== String(filter._id?.$ne)),
     }),
   }));
-  t.mock.method(Sequence, "findByIdAndUpdate", async () => ({ value: users.size + 1 }));
+  let adminSequence = 0;
+  t.mock.method(Sequence, "findByIdAndUpdate", async (key) => ({
+    value: key === "admin" ? ++adminSequence : users.size + 1,
+  }));
+  t.mock.method(User, "findOneAndUpdate", (filter, update) => ({
+    select: async () => {
+      const account = [...users.values()].find(u => u._id.equals(filter._id));
+      if (!account || account.adminId != null || filter.adminId !== null) return null;
+      account.adminId = update.$set.adminId;
+      return { adminId: account.adminId };
+    },
+  }));
   t.mock.method(User, "findOne", async ({ email }) => users.get(email) || null);
   t.mock.method(User, "findById", (id) => ({
     select: async () => [...users.values()].find((user) => String(user._id) === String(id)) || null,
@@ -116,6 +127,7 @@ test("HTTP signup, customer login and admin authorization", async (t) => {
   const login = await loginResponse.json();
   assert.equal(loginResponse.status, 200);
   assert.equal(login.isAdmin, false);
+  assert.equal(login.adminId, null);
   assert.ok(login.token);
   assert.equal((await post("/auth/login", { email: signupData.email, password: "wrong" })).status, 401);
   assert.equal((await post("/auth/register", signupData)).status, 400);
@@ -131,11 +143,16 @@ test("HTTP signup, customer login and admin authorization", async (t) => {
   const adminLogin = await adminResponse.json();
   assert.equal(adminResponse.status, 200);
   assert.equal(adminLogin.isAdmin, true);
+  assert.equal(adminLogin.adminId, "KC-ADM-1");
+  const again = await post("/auth/login", { email: admin.email, password: "AdminPassword123" });
+  assert.equal(again.status, 200);
+  assert.equal((await again.json()).adminId, adminLogin.adminId);
   assert.equal((await accessAdmin(adminLogin.token)).status, 200);
   const allowlistedResponse = await post("/auth/login", { email: allowlistedAdmin.email, password: "AdminPassword123" });
   const allowlistedLogin = await allowlistedResponse.json();
   assert.equal(allowlistedResponse.status, 200);
   assert.equal(allowlistedLogin.isAdmin, true);
+  assert.equal(allowlistedLogin.adminId, "KC-ADM-2");
   assert.equal((await accessAdmin(allowlistedLogin.token)).status, 200);
   assert.equal((await accessAdmin("invalid")).status, 401);
 });
