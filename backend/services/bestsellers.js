@@ -42,7 +42,7 @@ async function load() {
     },
     { $unwind: "$items" },
     { $group: { _id: "$items.productId", units: { $sum: "$items.quantity" } } },
-  ]);
+  ]).option({ maxTimeMS: 5000 });
   let receipts = [],
     variants = [];
   if (mode() === "postgres") {
@@ -67,18 +67,20 @@ async function load() {
     "salesChannels.online": { $ne: false },
   })
     .select("_id")
+    .maxTimeMS(5000)
     .lean();
   const allowed = new Set(products.map((p) => String(p._id)));
   cached = ids.filter((id) => allowed.has(id)).slice(0, 12);
   last = Date.now();
 }
+export async function rankedPieces() {
+  if (Date.now() - last > 300000)
+    await (pending ??= load().finally(() => { pending = null; }));
+  return cached || [];
+}
 export async function bestsellers(req, res) {
   try {
-    if (Date.now() - last > 300000)
-      await (pending ??= load().finally(() => {
-        pending = null;
-      }));
-    res.set("Cache-Control", "public, max-age=60").json(cached);
+    res.set("Cache-Control", "public, max-age=60").json(await rankedPieces());
   } catch {
     res.sendStatus(503);
   }

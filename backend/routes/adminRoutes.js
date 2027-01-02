@@ -1,3 +1,4 @@
+import { invalidatePublicReads } from "../services/publicReadCache.js";
 import {resetRoutes} from "../services/adminReset.js";
 import {recordOrderCost} from "../services/orderCosts.js";
 import { restoreProduct } from "../services/productArchive.js";
@@ -41,6 +42,14 @@ const productUpload = multer({
 });
 
 router.use(protect, requireAdmin);
+router.use((req, res, next) => {
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    res.once("finish", () => {
+      if (res.statusCode >= 200 && res.statusCode < 300) invalidatePublicReads();
+    });
+  }
+  next();
+});
 resetRoutes(router);
 router.route("/business-settings").get(adminBusiness).put(adminBusiness);
 router.get("/business-report",businessReport);

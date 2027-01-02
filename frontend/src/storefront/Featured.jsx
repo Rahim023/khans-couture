@@ -1,3 +1,4 @@
+import { responsiveImage, retryOriginal } from "../media/images.mjs";
 import { useMember } from "../access/Member";
 import { Score } from "../reviews/Reviews";
 import React, { useState, useEffect, useRef } from "react";
@@ -7,8 +8,7 @@ import { useCurrency } from "../context/CurrencyContext";
 import { useWishlist } from "../pages/WishlistContext";
 import { catalogue, primaryImage } from "./catalogue";
 
-import { api } from "../services/api";
-import { useShop } from "../business/shop";
+import { publicApi } from "../services/api";
 import { featuredEdits } from "./edits.mjs";
 function Piece({ product,ratings }) {
   const { currency, convertPrice } = useCurrency();
@@ -43,9 +43,10 @@ function Piece({ product,ratings }) {
           {src && !broken ? (
             <img
               loading="lazy"
-              src={src}
+              decoding="async"
+              {...responsiveImage(src)}
               alt=""
-              onError={() => setBroken(true)}
+              onError={(e) => { if (!retryOriginal(e.currentTarget, src)) setBroken(true); }}
             />
           ) : (
             <ImageOff aria-label="Image unavailable" />
@@ -74,42 +75,46 @@ function Piece({ product,ratings }) {
   );
 }
 export function useCatalogue() {
-  const [items, setItems] = useState(null);
+  const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [version, refresh] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     setFailed(false);
-    catalogue(controller.signal)
-      .then((rows) => {
-        if (!controller.signal.aborted)
-          setItems(
-            rows.filter(
-              (p) =>
-                p._id &&
-                !["draft", "archived"].includes(p.status) &&
-                p.salesChannels?.online !== false,
-            ),
-          );
+    publicApi.get("/products/home", { signal: controller.signal })
+      .then(({ data }) => {
+        if (!data?.edits || !Number.isFinite(data.available)) throw Error("Invalid featured catalogue");
+        return data;
+      })
+      .catch(async error => {
+        if (controller.signal.aborted) throw error;
+        // Compatibility during independent frontend/backend rollouts, and
+        // back to paginated reads for very large catalogues.
+        if (![404, 409].includes(error.response?.status)) throw error;
+        const items = await catalogue(controller.signal);
+        const ranked = await publicApi.get("/bestsellers", { signal: controller.signal })
+          .then(r => r.data).catch(() => []);
+        const settings = await publicApi.get("/business-settings", { signal: controller.signal })
+          .then(r => r.data).catch(() => ({}));
+        return {
+          edits: featuredEdits(items, settings, ranked),
+          available: items.filter(p => !p.isDemo && Number(p.stock) > 0).length,
+        };
+      })
+      .then(value => {
+        if (!controller.signal.aborted) setData(value);
       })
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
   }, [version]);
-  return { items, failed, retry: () => refresh((v) => v + 1) };
+  return { data, failed, retry: () => refresh((v) => v + 1) };
 }
-export default function Featured({ items, failed, retry, ratings }) {
+export default function Featured({ data, failed, retry, ratings }) {
   const [active, setActive] = useState("New arrivals");
   const rail = useRef(null);
-  const [ranked,setRanked] = useState([]);
-  const shop=useShop();
-  useEffect(()=>{
-    const c=new AbortController();
-    api.get("/bestsellers",{signal:c.signal}).then(({data})=>{if(Array.isArray(data))setRanked(data)}).catch(()=>{});
-    return ()=>c.abort();
-  },[]);
-  const edits=featuredEdits(items,shop,ranked);
+  const edits = data?.edits || { "New arrivals": [] };
   const current=edits[active]?active:"New arrivals";
   const rows=edits[current];
   return (
@@ -139,7 +144,7 @@ export default function Featured({ items, failed, retry, ratings }) {
         <div className="kc-unavailable" role="status">
           {failed ? (
             <button onClick={retry}>Couldn’t load pieces. Try again →</button>
-          ) : items ? (
+          ) : data ? (
             "Our collection is being refreshed."
           ) : (
             "Loading pieces…"

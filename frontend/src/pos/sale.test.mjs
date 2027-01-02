@@ -13,16 +13,18 @@ const rows = catalogue([p]);
 function sample() {
   return { ...emptySale(), lines: [{ ...rows[0], qty: 2, discount: "1" }] };
 }
-test("showroom filters exclude demos, drafts, archived, online-only and metre stock", () => {
+test("showroom filters exclude demos, drafts, archived and online-only; retain metre stock", () => {
   const products = [
     { isDemo: true },
     { status: "draft" },
     { status: "archived" },
     { salesChannels: { showroom: false } },
-    { sellingUnit: "metre" },
   ];
   assert.equal(catalogue(products.map((v) => ({ ...p, ...v }))).length, 0);
   assert.equal(rows[0].available, 2);
+  const fabric = catalogue([{ ...p, sellingUnit: "metre" }]);
+  assert.equal(fabric[0].sellingUnit, "metre");
+  assert.equal(fabric[0].available, 2);
 });
 test("sale rejects reserved stock, missing lines and price changes", () => {
   const s = sample();

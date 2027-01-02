@@ -12,7 +12,7 @@ import PopupModal from "../components/PopupModal";
 import WhatsAppOrderButton from "../components/WhatsAppOrderButton";
 import { Photo } from "../atelier/Common";
 import { useCurrency } from "../context/CurrencyContext";
-import { api } from "../services/api";
+import { publicApi } from "../services/api";
 import { primaryImage } from "../storefront/catalogue";
 import { asList, getProductOptions } from "../storefront/productOptions";
 import { buildSingleProductMessage, buildOutOfStockRequestMessage, getPublicSiteUrl, getCustomerName } from "../utils/whatsapp";
@@ -53,13 +53,13 @@ export default function ProductPage({ signature = false }) {
       try {
         let response;
         if (signature) {
-          response = await api.get(`/signatures/slug/${encodeURIComponent(slug)}`, config);
+          response = await publicApi.get(`/signatures/slug/${encodeURIComponent(slug)}`, config);
         } else {
           try {
-            response = await api.get(`/products/${encodeURIComponent(id)}`, config);
+            response = await publicApi.get(`/products/${encodeURIComponent(id)}`, config);
           } catch (error) {
             if (error.response?.status !== 404) throw error;
-            response = await api.get(`/signatures/${encodeURIComponent(id)}`, config);
+            response = await publicApi.get(`/signatures/${encodeURIComponent(id)}`, config);
           }
         }
         if (!response.data || typeof response.data !== "object") throw new Error("Invalid product response");
@@ -128,7 +128,7 @@ export default function ProductPage({ signature = false }) {
     if (!validate()) return false;
     if (!tracked) return true;
     try {
-      const { data } = await api.get("/products/" + encodeURIComponent(productId));
+      const { data } = await publicApi.get("/products/" + encodeURIComponent(productId));
       const latest = getProductOptions(data, colour, size);
       if (!latest.tracked || latest.stock < quantity || Number(data.price) !== Number(product.price)) {
         setProduct(data);
@@ -178,9 +178,9 @@ export default function ProductPage({ signature = false }) {
       <nav className="kc-product-breadcrumb" aria-label="Breadcrumb"><Link to="/">Home</Link><span>/</span><Link to="/products">Collections</Link><span>/</span><span>{product.title}</span></nav>
       <div className="kc-product-layout">
         <section className="kc-product-gallery" aria-label="Product images">
-          <div className="kc-product-main-image"><Photo src={mainImage} alt={product.title} /></div>
+          <div className="kc-product-main-image"><Photo src={mainImage} alt={product.title} imageKind="detail" loading="eager" fetchpriority="high" /></div>
           {images.length > 1 && <div className="kc-product-thumbnails">
-            {images.map((image, index) => <button type="button" key={image} aria-label={`View image ${index + 1} of ${product.title}`} aria-pressed={mainImage === image} onClick={() => setMainImage(image)}><Photo src={image} alt="" /></button>)}
+            {images.map((image, index) => <button type="button" key={image} aria-label={`View image ${index + 1} of ${product.title}`} aria-pressed={mainImage === image} onClick={() => setMainImage(image)}><Photo src={image} alt="" imageKind="thumb" /></button>)}
           </div>}
         </section>
         <section className="kc-product-info">

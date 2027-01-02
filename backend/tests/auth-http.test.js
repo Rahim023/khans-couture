@@ -166,9 +166,7 @@ test("the user model hashes passwords before saving", async () => {
     postalCode: "12345",
     country: "USA",
   });
-  await new Promise((resolve, reject) => {
-    User.schema.s.hooks.execPre("save", user, [], (error) => error ? reject(error) : resolve());
-  });
+  await User.schema.s.hooks.execPre("save", user, []);
   assert.notEqual(user.password, "CustomerPassword123");
   assert.equal(await user.matchPassword("CustomerPassword123"), true);
   assert.equal(await user.matchPassword("wrong"), false);

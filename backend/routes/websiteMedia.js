@@ -1,3 +1,4 @@
+import { settingsCache } from "../services/publicReadCache.js";
 import express from "express";
 import multer from "multer";
 import cloudinary from "cloudinary";
@@ -38,9 +39,15 @@ const run = (fn) => async (req, res, next) => {
 };
 router.get(
   "/",
-  run(async () => published(await readMedia())),
+  run(() => settingsCache.get("website-media", async () => published(await readMedia()))),
 );
 router.use(protect, requireAdmin);
+router.use((req, res, next) => {
+  if (req.method !== "GET") res.once("finish", () => {
+    if (res.statusCode >= 200 && res.statusCode < 300) settingsCache.clear();
+  });
+  next();
+});
 router.get(
   "/library",
   run(() => readMedia()),

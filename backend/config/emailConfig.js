@@ -34,6 +34,12 @@ export const createEmailTransporter = () => {
     port: Number(process.env.EMAIL_PORT),
     secure: process.env.EMAIL_SECURE === "true", // true for 465, false for other ports
     requireTLS: process.env.NODE_ENV === "production" && process.env.EMAIL_SECURE !== "true",
+    // Disallow mail content from reading arbitrary files or remote URLs.
+    disableFileAccess: true,
+    disableUrlAccess: true,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 30000,
     auth: {
       user: process.env.EMAIL_USER.trim(),
       pass: process.env.EMAIL_PASS.trim(),

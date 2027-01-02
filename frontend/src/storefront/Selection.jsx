@@ -4,7 +4,7 @@ import {notifyShopping} from "../components/ShoppingNotice";
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Dialog, Photo, usePrice } from "../atelier/Common";
-import { api } from "../services/api";
+import { publicApi } from "../services/api";
 import { primaryImage } from "./catalogue";
 import { useCart } from "../pages/CartContext";
 import "./customerFlow.css";
@@ -12,11 +12,11 @@ export const itemId = (i) => String(i.productId || i.id || i._id || "");
 export async function liveProduct(item, signal) {
   const id = encodeURIComponent(itemId(item));
   try {
-    return (await api.get("/products/" + id, { signal })).data;
+    return (await publicApi.get("/products/" + id, { signal })).data;
   } catch (e) {
     if (e.response?.status !== 404) throw e;
     return {
-      ...(await api.get("/signatures/" + id, { signal })).data,
+      ...(await publicApi.get("/signatures/" + id, { signal })).data,
       signature: true,
     };
   }

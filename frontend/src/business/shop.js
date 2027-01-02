@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { api } from "../services/api";
-import { logo, instagram } from "../storefront/brand";
+import { publicApi } from "../services/api.js";
+import { logo, instagram } from "../storefront/brand.js";
 export const defaults = {
   name: "Khan’s Couture",
   logo,
@@ -13,14 +13,14 @@ export const defaults = {
   email: "",
   phone: "",
   facebook: "",
-  whatsapp: String(import.meta.env.VITE_WHATSAPP_NUMBER || "").replace(
+  whatsapp: String(import.meta.env?.VITE_WHATSAPP_NUMBER || "").replace(
     /\D/g,
     "",
   ),
   terms: "",
   returns: "",
-  cad: 1 / Number(import.meta.env.VITE_CAD_PER_INR || 1 / 62),
-  usd: 1 / Number(import.meta.env.VITE_USD_PER_INR || 1 / 83),
+  cad: 1 / Number(import.meta.env?.VITE_CAD_PER_INR || 1 / 62),
+  usd: 1 / Number(import.meta.env?.VITE_USD_PER_INR || 1 / 83),
   methods: ["Cash", "UPI", "Card"],
 };
 let shop = defaults,
@@ -51,7 +51,7 @@ export function watchShop() {
   function load() {
     if (request || Date.now() - last < 30000) return;
     const start = version;
-    request = api
+    request = publicApi
       .get("/business-settings", { timeout: 8000 })
       .then(({ data }) => {
         if (start === version && data && typeof data === "object")

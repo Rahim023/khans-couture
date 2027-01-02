@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { api } from "../services/api";
+import { api, publicApi } from "../services/api";
 
 const path = "/assets/announcement";
 function useAnnouncement() {
@@ -7,7 +7,7 @@ function useAnnouncement() {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
-    api
+    publicApi
       .get(path, { signal: controller.signal })
       .then(({ data }) => {
         if (typeof data?.text !== "string" || typeof data.visible !== "boolean")

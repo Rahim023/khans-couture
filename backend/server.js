@@ -200,8 +200,10 @@ const connectAndStart = async () => {
       throw new Error("JWT_SECRET is not configured");
     }
     await mongoose.connect(process.env.MONGO_URL, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
+      maxPoolSize: 20,
+      serverSelectionTimeoutMS: 8000,
+      connectTimeoutMS: 8000,
+      waitQueueTimeoutMS: 5000,
     });
 
     console.log("✅ MongoDB Connected");

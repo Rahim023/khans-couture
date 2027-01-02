@@ -2,6 +2,8 @@ import { publishSearch } from "./searchBuild.mjs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+let apiOrigin;
+
 export default defineConfig({
   plugins: [
     react(),
@@ -47,6 +49,10 @@ export default defineConfig({
           throw new Error(
             "Use an HTTPS API URL without credentials or query parameters.",
           );
+        apiOrigin = url.origin;
+      },
+      transformIndexHtml() {
+        return apiOrigin ? [{ tag: "link", attrs: { rel: "preconnect", href: apiOrigin, crossorigin: "" }, injectTo: "head-prepend" }] : [];
       },
     },
   ],

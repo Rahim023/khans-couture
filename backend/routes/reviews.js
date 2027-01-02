@@ -1,5 +1,7 @@
+import { createReadCache } from "../services/publicReadCache.js";
 import {reviewPhoto} from "../services/reviewPhoto.js";
 import express from "express";
+import compression from "compression";
 import { rateLimit } from "express-rate-limit";
 import Review from "../models/Review.js";
 import Product from "../models/Products.js";
@@ -10,6 +12,7 @@ import { mode, database } from "../services/inventory.js";
 import { protect, requireAdmin } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
+const publicReviews = createReadCache({ ttlMs: 10000, maxEntries: 8, maxPending: 6 });
 const fields =
   "author photo productId title rating body verified status reply revision createdAt updatedAt";
 const validId = (id) => typeof id === "string" && id.length <= 150;
@@ -37,23 +40,24 @@ const run = (fn) => async (req, res) => {
 async function list(req, res, filter, publicList = false) {
   const page = Math.min(10000, Math.max(1, parseInt(req.query.page, 10) || 1));
   const limit = publicList ? 6 : 15;
-  const [items, total] = await Promise.all([
-    Review.find(filter)
-      .select(
-        publicList ? "author photo title rating body verified reply createdAt" : fields,
-      )
-      .sort({ updatedAt: -1, _id: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean(),
-    Review.countDocuments(filter),
-  ]);
-  res.json({ items, total, page, pages: Math.ceil(total / limit) });
+  const load = async () => {
+    const [items, total] = await Promise.all([
+      Review.find(filter)
+        .select(publicList ? "author photo title rating body verified reply createdAt" : fields)
+        .sort({ updatedAt: -1, _id: -1 })
+        .skip((page - 1) * limit).limit(limit).maxTimeMS(5000).lean(),
+      Review.countDocuments(filter).maxTimeMS(5000),
+    ]);
+    return { items, total, page, pages: Math.ceil(total / limit) };
+  };
+  res.json(publicList ? await publicReviews.get(JSON.stringify([filter, page]), load) : await load());
 }
+const compressPublic = compression({ threshold: 1024, level: 4 });
 router.get(
   "/summary",
+  compressPublic,
   run(async (req, res) => {
-    const rows = await Review.aggregate([
+    const rows = await publicReviews.get("summary", () => Review.aggregate([
       { $match: { status: "published" } },
       {
         $group: {
@@ -63,12 +67,13 @@ router.get(
           verified: { $sum: { $cond: ["$verified", 1, 0] } },
         },
       },
-    ]);
+    ]).option({ maxTimeMS: 5000 }));
     res.json(rows);
   }),
 );
 router.get(
   "/",
+  compressPublic,
   run(async (req, res) => {
     const filter = { status: "published" };
     if (req.query.productId !== undefined) {
@@ -79,6 +84,12 @@ router.get(
   }),
 );
 router.use(protect);
+router.use((req, res, next) => {
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) res.once("finish", () => {
+    if (res.statusCode >= 200 && res.statusCode < 300) publicReviews.clear();
+  });
+  next();
+});
 router.get(
   "/mine",
   run((req, res) => {

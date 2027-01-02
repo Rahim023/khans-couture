@@ -1,7 +1,7 @@
 import { Hero, SiteImage, usePlacement } from "../media/Media";
 import Reviews, { useRatings } from "../reviews/Reviews";
 import {useShop} from "../business/shop";
-import { api } from "../services/api";
+import { publicApi } from "../services/api";
 import { Shirt, UsersRound, Star, Truck } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
@@ -97,17 +97,17 @@ export default function Home() {
   const [customers, setCustomers] = useState(null);
   useEffect(() => {
     const c = new AbortController();
-    const refresh = () => api.get("/customer-count", { signal: c.signal })
+    const refresh = () => publicApi.get("/customer-count", { signal: c.signal })
       .then(({data}) => setCustomers(typeof data?.label === "string" ? data.label : null)).catch(() => {});
     refresh();
     window.addEventListener("focus",refresh);
     return () => { c.abort(); window.removeEventListener("focus",refresh); };
   }, []);
   const products = useCatalogue();
-  const available = products.items?.filter((p) => !p.isDemo && Number(p.stock) > 0).length;
+  const available = products.data?.available;
   return (
     <>
-      <Header searchItems={products.failed ? undefined : products.items} />
+      <Header />
       <main className="kc-home">
         <section className="kc-campaign">
           <Hero />

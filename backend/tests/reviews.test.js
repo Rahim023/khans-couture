@@ -61,13 +61,14 @@ test("review moderation, verification, privacy and ownership", async (t) => {
       limit() {
         return this;
       },
+      maxTimeMS() { return this; },
       lean: async () =>
         match(q)
           ? [Object.fromEntries(f.split(" ").map((k) => [k, row[k]]))]
           : [],
     }),
   }));
-  t.mock.method(Review, "countDocuments", async (q) => (match(q) ? 1 : 0));
+  t.mock.method(Review, "countDocuments", (q) => ({ maxTimeMS: async () => (match(q) ? 1 : 0) }));
   t.mock.method(Review, "findOneAndUpdate", (q, p) => ({
     select: async () => {
       if (!match(q)) return null;

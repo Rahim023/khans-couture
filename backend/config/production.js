@@ -48,6 +48,7 @@ export function configureAccess(app, env) {
   });
   app.use(
     cors({
+      maxAge: 600,
       origin(origin, callback) {
         if (!origin || !allowed.length || allowed.includes(origin))
           return callback(null, true);

@@ -3,8 +3,9 @@ import ReactDOM from "react-dom/client";
 import Recovery from "./components/Recovery";
 import App from "./App";
 import "./index.css";
-import "slick-carousel/slick/slick.css";
-import "slick-carousel/slick/slick-theme.css";
+
+// Apply non-blocking font styles without inline JavaScript (CSP-compatible).
+for (const link of document.querySelectorAll("link[data-kc-font]")) link.media = "all";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

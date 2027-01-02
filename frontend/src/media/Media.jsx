@@ -1,5 +1,6 @@
+import { responsiveImage, retryOriginal } from "./images.mjs";
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { api } from "../services/api";
+import { publicApi } from "../services/api";
 const Context = createContext({});
 const backgrounds = ["journal", "review", "pass", "ceremony", "swatches"];
 function validMedia(data) {
@@ -13,7 +14,7 @@ export function MediaProvider({ children }) {
     let revision = 0;
     function refresh() {
       const request = ++revision;
-      api
+      publicApi
         .get("/website-media", { timeout: 8000 })
         .then(({ data }) => {
           if (request === revision && data && typeof data === "object")
@@ -67,10 +68,16 @@ export function SiteImage({ slot, src, alt = "", entry, style, ...props }) {
   const image = entry || list?.[0];
   if (list && !image) return null;
   const fallback = image?.local || src;
+  const original = image?.url || src;
+  const isHero = slot === "hero" || slot === "heroMobile";
+  const isLogo = slot === "logo" || slot === "mark";
+  const delivery = isLogo ? { src: original } : responsiveImage(original, isHero ? "hero" : "editorial");
   return (
     <img
+      loading={isHero || isLogo ? "eager" : "lazy"}
+      decoding="async"
       {...props}
-      src={image?.url || src}
+      {...delivery}
       alt={image?.alt ?? (image && !image.local ? "" : alt)}
       style={{
         ...style,
@@ -80,6 +87,7 @@ export function SiteImage({ slot, src, alt = "", entry, style, ...props }) {
       }}
       onError={(e) => {
         const el = e.currentTarget;
+        if (retryOriginal(el, original)) return;
         if (fallback && el.getAttribute("src") !== fallback) el.src = fallback;
         else if (props.onError) props.onError(e);
       }}

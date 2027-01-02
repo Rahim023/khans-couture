@@ -115,4 +115,10 @@ const productSchema = new mongoose.Schema({
   discoverSection: { type: Boolean, default: false },
 }, { timestamps: true }); // createdAt & updatedAt
 
+// Match browse sorting and collection lookups without expensive blocking sorts.
+productSchema.index({ createdAt: -1, _id: -1 });
+productSchema.index({ collections: 1, createdAt: -1, _id: -1 });
+productSchema.index({ price: 1, _id: 1 });
+productSchema.index({ "merchandising.isFeatured": -1, trending: -1, _id: 1 });
+
 export default mongoose.model("Product", productSchema, "Products");

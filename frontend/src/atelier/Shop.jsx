@@ -1,3 +1,4 @@
+import { catalogue } from "../storefront/catalogue";
 import {validQuantity,Stitch,Length,canStitch} from "../storefront/Cloth";
 import { useMember } from "../access/Member";
 import { SiteImage } from "../media/Media";
@@ -23,7 +24,7 @@ import {
   Eye,
 } from "lucide-react";
 import Header from "../components/Header";
-import { api } from "../services/api";
+import { publicApi } from "../services/api";
 import { primaryImage } from "../storefront/catalogue";
 import { useWishlist } from "../pages/WishlistContext";
 import { useCart } from "../pages/CartContext";
@@ -126,7 +127,7 @@ function Gallery({ p, big = false, open }) {
           if (!big && matchMedia("(hover:hover)").matches) set(0);
         }}
       >
-        <Photo src={urls[idx]} alt={p.title} loading={big ? "eager" : "lazy"} />
+        <Photo src={urls[idx]} alt={p.title} imageKind={big ? "detail" : "card"} loading={big ? "eager" : "lazy"} />
       </button>
       {big &&
         urls.length > 1 &&
@@ -358,23 +359,12 @@ function Catalogue({ collection }) {
       signal = ac.signal;
     fail("");
     async function load() {
-      let result = [];
-      for (let page = 1; !signal.aborted; page++) {
-        const { data } = await api.get("/products", {
-          params: {
-            collection: collection === "all" ? undefined : collection,
-            sort: "featured",
-            limit: 100,
-            page,
-          },
-          signal,
-        });
-        result.push(...(Array.isArray(data) ? data : data.products));
-        if (!data.products?.length || !(page < data.pagination?.pages)) break;
-      }
+      const result = [...await catalogue(signal, {
+        collection, sort: "featured", refresh: version > 0 || refresh > 0,
+      })];
       if (collection === "luxury-pret") {
         try {
-          const { data } = await api.get("/signatures", { signal });
+          const { data } = await publicApi.get("/signatures", { signal });
           result.push(...(Array.isArray(data) ? data : data.products || []));
         } catch {
           if (!signal.aborted)

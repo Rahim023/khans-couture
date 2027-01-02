@@ -2,48 +2,45 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import { catalogue } from "../storefront/catalogue";
+import { publicApi } from "../services/api";
 
-export default function SearchModal({ onClose, catalogueItems }) {
+export default function SearchModal({ onClose }) {
   const ref = useRef(null);
   const [query, setQuery] = useState("");
-  const [items, setItems] = useState([]);
-  const [status, setStatus] = useState("Loading…");
+  const [result, setResult] = useState({ query: "", items: [], status: "" });
+  const needle = query.trim();
+  useEffect(() => { ref.current?.focus(); }, []);
   useEffect(() => {
-    ref.current?.focus();
-    // The homepage already loads the full public list. Null means still loading.
-    if (catalogueItems !== undefined) {
-      setItems(catalogueItems || []);
-      setStatus(catalogueItems ? "" : "Loading…");
-      return;
-    }
+    if (!needle) return;
     const controller = new AbortController();
-    async function load() {
+    const timer = setTimeout(async () => {
       try {
-        const all = await catalogue(controller.signal);
-        if (!controller.signal.aborted) {
-          setItems(all);
-          setStatus("");
-        }
-      } catch {
+        const { data } = await publicApi.get("/products/search", {
+          params: { q: needle }, signal: controller.signal,
+        });
         if (!controller.signal.aborted)
-          setStatus("Unable to load products. Try again later.");
+          setResult({ query: needle, items: Array.isArray(data) ? data : [], status: "" });
+      } catch (error) {
+        // A previous backend release may not yet have the search endpoint.
+        if (error.response?.status === 404 && !controller.signal.aborted) {
+          try {
+            const items = (await catalogue(controller.signal)).filter(p =>
+              [p.title, p.name, p.category, p.productCode].some(value =>
+                String(value ?? "").toLowerCase().includes(needle.toLowerCase())
+              )
+            ).slice(0, 8);
+            if (!controller.signal.aborted) setResult({ query: needle, items, status: "" });
+            return;
+          } catch {}
+        }
+        if (!controller.signal.aborted)
+          setResult({ query: needle, items: [], status: "Unable to search. Try again." });
       }
-    }
-    load();
-    return () => {
-      controller.abort();
-    };
-  }, [catalogueItems]);
-  const needle = query.trim().toLowerCase();
-  const matches = needle
-    ? items.filter((p) =>
-        [p.title, p.name, p.category, p.productCode].some((s) =>
-          String(s ?? "")
-            .toLowerCase()
-            .includes(needle),
-        ),
-      )
-    : [];
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [needle]);
+  const matches = needle && result.query === needle ? result.items : [];
+  const status = needle ? (result.query === needle ? result.status : "Searching…") : "";
   return (
     <div className="kc-search" role="search" aria-label="Search products">
       <div className="kc-search-field">
@@ -51,6 +48,7 @@ export default function SearchModal({ onClose, catalogueItems }) {
       <input
         ref={ref}
         type="search"
+        maxLength={80}
         placeholder="Search by name, category or code"
         aria-label="Search products"
         value={query}

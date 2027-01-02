@@ -1,4 +1,4 @@
-import {currentShop} from "../business/shop";
+import {currentShop} from "../business/shop.js";
 export const validateWhatsAppNumber = (number) =>
   /^\d{7,15}$/.test(String(number || "").replace(/\D/g, ""));
 

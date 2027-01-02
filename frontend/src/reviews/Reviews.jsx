@@ -8,7 +8,7 @@ import {
   RefreshCw,
   PenLine,
 } from "lucide-react";
-import { api } from "../services/api";
+import { api, publicApi } from "../services/api";
 import {preparePhoto} from "./photo";
 import PeekRating from "./PeekRating";
 import "./reviews.css";
@@ -22,7 +22,7 @@ export function useRatings() {
   useEffect(() => {
     const c = new AbortController();
     function read() {
-      api
+      publicApi
         .get("/reviews/summary", { signal: c.signal })
         .then(({ data }) => {
           const stats = new Map(data.map((row) => [row._id, row]));
@@ -261,7 +261,7 @@ export default function Reviews({
     const c = new AbortController();
     set(null);
     fail(false);
-    api
+    (admin || mine ? api : publicApi)
       .get(admin ? "/reviews/admin" : mine ? "/reviews/mine" : "/reviews", {
         params: {
           page,

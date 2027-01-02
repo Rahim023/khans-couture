@@ -1,3 +1,4 @@
+import { settingsCache } from "./publicReadCache.js";
 import { randomUUID } from "node:crypto";
 import { database, mode } from "./inventory.js";
 const methods = ["Cash", "UPI", "Card"];
@@ -117,7 +118,7 @@ export async function publicBusiness(req, res) {
   res.set("Cache-Control", "no-store");
   try {
     const { values } =
-      mode() === "mongo" ? { values: {} } : await readBusiness(database());
+      mode() === "mongo" ? { values: {} } : await settingsCache.get("business", () => readBusiness(database()));
     const { terms, ...shop } = values;
     return res.json(shop);
   } catch {
