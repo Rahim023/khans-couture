@@ -75,7 +75,7 @@
 .kc-ledger {
   margin: 16px 0;
 }
-.kc-ledger > div {
+.kc-ledger:not(.kc-studio) > div {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -89,11 +89,11 @@
   color: #795f50;
   font-size: 11px;
 }
-.kc-ledger > div > span {
+.kc-ledger:not(.kc-studio) > div > span {
   flex: 1;
   min-width: 130px;
 }
-.kc-ledger > div > b {
+.kc-ledger:not(.kc-studio) > div > b {
   margin-left: auto;
 }
 .kc-invoices [role="alert"] {

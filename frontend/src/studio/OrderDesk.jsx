@@ -1,8 +1,8 @@
-import {matchesSupply} from "./metrics.mjs";
+import {matchesSupply,enquiryState,orderKind} from "./metrics.mjs";
 import {garmentTitle} from "../atelier/MoreGarments";
 import OrderInvoice from "../components/OrderInvoice";
 import React, { useState, useEffect, useRef } from "react";
-import { RefreshCw, ArrowUpRight, X } from "lucide-react";
+import { RefreshCw, ArrowUpRight, X, Plus } from "lucide-react";
 import { Editor } from "./Studio";
 import "./orders.css";
 const format = new Intl.NumberFormat("en-IN", {
@@ -36,7 +36,7 @@ function webRow(o) {
   return {
     key: o._id,
     ref: o.orderId || o.enquiryId || o._id,
-    source: o.source || "Website",
+    source: title(o.source || "Website"),
     name: o.customer?.name || o.user?.username,
     phone: o.customer?.phone || o.user?.phone,
     code: o.customer?.customerId || o.user?.customerId,
@@ -407,6 +407,7 @@ export default function OrderDesk({
   postgres,
   onSaved,
   onOrders,
+  go,
 }) {
   const [rows, setRows] = useState([]),
     [jobs, setJobs] = useState([]),
@@ -416,11 +417,14 @@ export default function OrderDesk({
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [query, search] = useState(initial?.number || ""),
-    [filter, choose] = useState("All"),
+    [filter, choose] = useState(enquiries ? (initial?.number || initial?.id ? "All" : "Pending") : "All"),
+    [channel,setChannel]=useState(""),
     [supply, setSupply] = useState(""),
+    [payment,setPayment]=useState(""),
     [stage, setStage] = useState(""),
     [page, move] = useState(0);
   const serial = useRef(0);
+  const pending=useRef(initial);
   async function load(refresh = false) {
     const n = ++serial.current;
     wait(true);
@@ -430,8 +434,8 @@ export default function OrderDesk({
     try {
       const [web, all, customers] = await Promise.all([
         get("/orders"),
-        postgres && !enquiries ? get("/atelier/enquiries") : [],
-        postgres && !enquiries ? get("/atelier/customers") : [],
+        postgres ? get("/atelier/enquiries") : [],
+        postgres ? get("/atelier/customers") : [],
       ]);
       if (n !== serial.current) return;
       onOrders?.(web);
@@ -445,26 +449,30 @@ export default function OrderDesk({
       const linked = new Map(web.filter(o=>o.parentEnquiry).map(o=>[o.parentEnquiry,o.enquiryId]));
       setJobs(all);
       setPeople(customers);
-      setRows(
-        [
+      const nextRows = [
           ...web
             .filter((o) =>
               enquiries
-                ? o.status === "Pending" || !o.orderId
+                ? !!o.enquiryId || o.status === "Pending" || !o.orderId
                 : !!o.orderId && !!o.invoiceNumber && o.status !== "Pending",
             )
             .map(o=>({...webRow(o),later:linked.get(o.enquiryId)})),
           ...all
             .filter(
               (j) =>
-                j.source === "website" &&
-                j.work.orderId &&
-                j.work.invoice &&
-                j.work.accepted,
+                enquiries || (j.work.orderId && j.work.invoice && j.work.accepted),
             )
             .map(tailorRow),
-        ].sort((a, b) => new Date(b.created) - new Date(a.created)),
-      );
+        ].sort((a, b) => new Date(b.created) - new Date(a.created));
+      setRows(nextRows);
+      if(pending.current){
+        const target=pending.current;pending.current=null;
+        if(target.create && !enquiries && postgres)select({create:true});
+        else if(target.id || target.reference){
+          const row=nextRows.find(r=>r.key===target.id || r.job?.reference===target.reference);
+          if(row)select(row);
+        }
+      }
       if (refresh !== true) move(0);
     } catch (e) {
       if (n === serial.current) fail(e.message);
@@ -510,13 +518,13 @@ export default function OrderDesk({
     fail("");
     select(null);
   }
-  async function save(path, body, method) {
+  async function save(path, body, method = "POST") {
     if (busy) return;
     wait(true);
     fail("");
     try {
       const result = await request(
-        (method === "PATCH" ? "/atelier" : "") + path,
+        (method === "PATCH" || path === "/showroom-orders" ? "/atelier" : "") + path,
         {
           method,
           headers: { "Content-Type": "application/json" },
@@ -536,6 +544,7 @@ export default function OrderDesk({
         localStorage.setItem("kc-report-change", String(Date.now()));
       } catch {}
       await load();
+      window.dispatchEvent(new Event("kc-refresh-feed"));
       onSaved?.();
     } catch (e) {
       fail(e.message);
@@ -544,35 +553,13 @@ export default function OrderDesk({
     }
   }
   const filters = enquiries
-    ? {
-        All: () => true,
-        "Available stock": (r) => !cancelled(r) && !r.web.paymentRecorded && !r.web.unavailable,
-        "Unavailable stock": (r) =>
-          !cancelled(r) && !r.web.paymentRecorded &&
-          r.web.unavailable &&
-          !r.web.items.some((i) => i.available),
-        "Mixed stock": (r) =>
-          !cancelled(r) && r.web.unavailable && r.web.items.some((i) => i.available),
-        "Awaiting invoice": (r) => !!r.web.paymentRecorded,
-        Pending: (r) => r.status === "Pending" && !r.web.consulting,
-        Consulting: (r) => r.status === "Consulting",
-        Cancelled: cancelled,
-      }
-    : {
-        All: () => true,
-
-        Stock: (r) => !!r.web,
-        Bridal: (r) => r.job?.kind === "bridal",
-        Custom: (r) => r.job?.kind === "regular",
-        Outstanding: (r) => balance(r) > 0,
-        Delivered: delivered,
-        Cancelled: cancelled,
-      };
+    ? {All:()=>true,Pending:r=>enquiryState(r)==="Pending",Processed:r=>enquiryState(r)==="Processed",Cancelled:r=>enquiryState(r)==="Cancelled"}
+    : {All:()=>true,Available:r=>orderKind(r)==="Available","Made on demand":r=>["Made on demand","Mixed"].includes(orderKind(r)),Bridal:r=>orderKind(r)==="Bridal",Custom:r=>orderKind(r)==="Custom"};
   const q = query.trim().toLowerCase();
   const list = rows.filter(
     (r) =>
-      filters[filter](r) && (!supply || matchesSupply(r,supply)) &&
-      (!stage || stage === r.status) &&
+      filters[filter](r) && (!channel || r.source.toLowerCase()===channel) && (!supply || matchesSupply(r,supply)) &&
+      (!stage || stage === r.status) && (!payment || (payment==="due" ? balance(r)>0 : payment==="paid" ? balance(r)===0 : balance(r)==null)) &&
       [
         r.ref,
         r.web?.invoiceNumber,
@@ -590,7 +577,7 @@ export default function OrderDesk({
         .toLowerCase()
         .includes(q),
   );
-  const active = list.filter((r) => !cancelled(r) && r.status !== "Pending");
+  const active = list.filter((r) => !cancelled(r) && enquiryState(r)==="Processed");
   const sum = (fn) => active.reduce((s, r) => s + (fn(r) || 0), 0);
   const heads = [
     enquiries ? "Enquiry" : "Order",
@@ -608,11 +595,12 @@ export default function OrderDesk({
       <header>
         <div>
           <small>KHAN’S COUTURE · FULFILMENT</small>
-          <h3>{enquiries ? "Website enquiries" : "Orders"}</h3>
+          <h3>{enquiries ? "Enquiries" : "All orders"}</h3>
         </div>
-        <button disabled={busy} onClick={load}>
-          <RefreshCw size={15} /> Refresh
-        </button>
+        <div className="od-header-actions">
+          <button disabled={busy} onClick={load}><RefreshCw size={15} /> Refresh</button>
+          {!enquiries && postgres && <button className="st-main" disabled={busy} onClick={()=>{fail("");select({create:true});}}><Plus size={16}/> New showroom order</button>}
+        </div>
       </header>
       {!enquiries && (
         <>
@@ -630,12 +618,14 @@ export default function OrderDesk({
             ))}
           </div>
           <small>
-            Totals exclude pending and cancelled orders. A dash means no payment
-            record is available or no balance applies.
+            Totals include booked orders matching the filters (excluding cancelled orders). Completed POS counter sales belong in Sales and Invoices. Unknown payments are excluded from known amounts.
           </small>
         </>
       )}
       <div className="kd-filters">
+        <select aria-label="Channel" value={channel} onChange={e=>{setChannel(e.target.value);move(0)}}>
+          <option value="">All channels</option><option value="showroom">Showroom</option><option value="website">Website</option>
+        </select>
         <select
           aria-label="Filter records"
           value={filter}
@@ -650,12 +640,12 @@ export default function OrderDesk({
             </option>
           ))}
         </select>
-        <select aria-label="Fulfilment" value={supply} onChange={e=>{setSupply(e.target.value);move(0)}}>
+        {enquiries ? <select aria-label="Fulfilment" value={supply} onChange={e=>{setSupply(e.target.value);move(0)}}>
           <option value="">All fulfilment</option>
           <option value="stock">Available stock</option>
           <option value="make">On demand</option>
           <option value="later">Keep for later</option>
-        </select>
+        </select> : <select aria-label="Payment status" value={payment} onChange={e=>{setPayment(e.target.value);move(0)}}><option value="">All payment statuses</option><option value="due">Outstanding</option><option value="paid">Paid</option><option value="unknown">No known balance</option></select>}
         <select
           aria-label="Filter by stage"
           value={stage}
@@ -699,7 +689,7 @@ export default function OrderDesk({
             {list.slice(page, page + 20).map((r) => (
               <tr key={r.key}>
                 <td data-label={heads[0]}>
-                  <strong>{r.ref}</strong>
+                  <strong>{enquiries ? r.web?.enquiryId || r.job?.reference || r.ref : r.ref}</strong>
                   <small>
                     {r.web?.invoiceNumber || r.job?.work.invoice?.number}
                   </small>
@@ -717,29 +707,14 @@ export default function OrderDesk({
                 <td data-label={heads[2]}>
                   {r.source}
                   <small>
-                    {r.job
-                      ? r.job.kind === "bridal"
-                        ? "Bridal"
-                        : "Custom"
-                      : r.web.paymentRecorded
-                        ? "Awaiting invoice"
-                        : r.web.madeToOrder
-                          ? "On demand"
-                          : r.status === "Cancelled"
-                            ? "Closed"
-                            : r.web.unavailable
-                              ? r.web.items.some((i) => i.available)
-                                ? "Mixed stock"
-                                : "Unavailable stock"
-                              : enquiries
-                                ? "Available stock"
-                                : "Stock"}
+                    {enquiries && enquiryState(r)==="Pending" ? (r.job?orderKind(r):r.web.paymentRecorded?"Awaiting invoice":r.web.unavailable?"Stock to review":"Available stock") : orderKind(r)}
                   </small>
                 </td>
                 <td data-label={heads[3]}>
                   <span className="od-badge" data-done={delivered(r)}>
-                    {title(r.status)}
+                    {enquiries ? enquiryState(r) : title(r.status)}
                   </span>
+                  {enquiries && enquiryState(r)==="Pending" && <small>{title(r.status)}</small>}
                   {r.job?.work.promised && (
                     <small>Due {r.job.work.promised}</small>
                   )}
@@ -757,10 +732,11 @@ export default function OrderDesk({
                     disabled={busy}
                     onClick={() => {
                       fail("");
-                      inspect(r);
+                      if(enquiries && enquiryState(r)==="Processed" && go)go("orders",{number:r.ref});
+                      else inspect(r);
                     }}
                   >
-                    Manage <ArrowUpRight size={14} />
+                    {enquiries && enquiryState(r)==="Processed" ? "View order" : "Manage"} <ArrowUpRight size={14} />
                   </button>
                 </td>
               </tr>
@@ -792,10 +768,10 @@ export default function OrderDesk({
         </footer>
       )}
       {selected &&
-        (selected.job ? (
+        (selected.job || selected.create ? (
           <Editor
             {...modal}
-            item={{ job: selected.job }}
+            item={selected.create?{}:{job:selected.job}}
             jobs={jobs}
             people={people}
           />

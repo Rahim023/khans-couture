@@ -56,7 +56,7 @@ function History({ data, tab, choose, go }) {
         j.accepted && j.stage !== "cancelled" ? j.quote - Number(j.paid) : null,
       measurements: j.measurements,
       payments: j.payments,
-      action: () => go("custom", { id: j.id }),
+      action: () => go(j.orderId ? "orders" : "enquiries", { id: j.id }),
     })),
     Showroom: sales.map((s) => ({
       id: s.invoiceNumber,

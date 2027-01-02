@@ -1,3 +1,4 @@
+import { nextInvoiceNumber } from "./invoiceNumber.js";
 import { extended } from "../services/units.js";
 import { readBusiness } from "./businessSettings.js";
 import { database, mode } from "./inventory.js";
@@ -12,6 +13,7 @@ export async function issueInvoice(
   total,
   payment,
   db,
+  source = "website",
 ) {
   if (
     !payment?.amount ||
@@ -33,7 +35,7 @@ export async function issueInvoice(
   if (lines.reduce((sum, line) => sum + line.net, 0) !== total)
     throw Error("Invoice total mismatch");
   return {
-    number: (db ? "KC-STUDIO-" : "KC-WEB-") + reference.replace(/^ENQ-/, ""),
+    number: await nextInvoiceNumber(source, db),
     date: new Date().toISOString(),
     shop: { name, address, phone, email, terms },
     buyer: {

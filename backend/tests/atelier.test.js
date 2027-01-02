@@ -316,7 +316,7 @@ test(
       await call(path,{...body,payment:"50000"},409);
       const [first,retry]=await Promise.all([call(path,body),call(path,body)]);
       assert.equal(first.orderId,retry.orderId);
-      assert.match(first.invoiceNumber,/^KC-STUDIO-/);
+      assert.match(first.invoiceNumber,/^INV-SR-/);
       const entry=(await call("/admin/pos/invoices")).find(i=>i.orderId===first.orderId);
       assert.equal(entry.source,"showroom");
       assert.equal(entry.due,3500000);

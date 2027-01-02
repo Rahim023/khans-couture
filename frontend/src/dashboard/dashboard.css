@@ -473,7 +473,7 @@
 }
 .kd .kd-inv {
   display: grid;
-  grid-template-columns: 1.15fr 1.25fr 1fr 0.95fr 0.9fr 1fr;
+  grid-template-columns: 1.2fr 1.1fr .9fr .85fr .85fr .85fr 1fr;
   width: 100%;
   padding: 15px 10px;
   border-bottom: 1px solid var(--rule);
@@ -625,6 +625,7 @@
   }
   .kd-invoices .kd-inv > :nth-child(3),
   .kd-invoices .kd-inv > :nth-child(5),
+  .kd-invoices .kd-inv > :nth-child(6),
   .kd-invoices div.kd-inv {
     display: none;
   }
@@ -746,3 +747,11 @@
 .kd-cost-entry label {display:block;margin:12px 0}
 .kd-cost-entry input[type=number] {display:block;padding:9px;border:1px solid #ddd0bc;border-radius:8px;margin-top:6px}
 .kd-cost-entry input[type=checkbox] {width:16px;height:16px;vertical-align:middle}
+
+.kd-financial { margin: 18px 0; }
+.kd-financial .kd-stack { height: 12px; margin: 16px 0; border-radius: 12px; overflow: hidden; background: #eee6db; }
+.kd-financial-values { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.kd .kd-financial-values button { display:block; text-align:left; padding:12px; background:#faf7f1; border:1px solid #eee5d7; border-radius:10px; }
+.kd-financial-values small,.kd-financial-values b { display:block; }
+.kd-financial-values b { font-size:clamp(15px,2vw,21px); color:#551927; margin-top:6px; overflow-wrap:anywhere; }
+@media(max-width:640px){.kd-financial-values{grid-template-columns:repeat(2,minmax(0,1fr))}.kd-financial-values button{padding:10px}}

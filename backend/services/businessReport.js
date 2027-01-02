@@ -5,6 +5,7 @@ import Order from "../models/orders.js";
 import { previewItem } from "./demoCatalogue.js";
 import { database, mode } from "./inventory.js";
 import { share } from "./invoiceActions.js";
+import { invoiceRegister, invoiceSummary } from "./invoiceLedger.js";
 
 const DAY = 86400000;
 const iso = (d) => new Date(d).toISOString().slice(0, 10);
@@ -189,7 +190,10 @@ export function summarize(
     const unknownLines = new Map();
     // A missing original POS cost can be estimated only via the sale's linked
     // product and variant. Never attach it to an unrelated exchange line.
-    for (const l of movements(d, row.costs || {})) {
+    let events;
+    try { events=movements(d,row.costs||{}); }
+    catch { unresolved.add(d.number||String(row.id)); warnings.add("An invoice has unmatched merchandise return data; its profit cannot be calculated."); continue; }
+    for (const l of events) {
       const estimate = row.catalogueCosts?.[l.sku];
       if (l.cost === null && l.sourceLine.startsWith("item:") &&
           Number.isSafeInteger(estimate) && estimate > 0) {
@@ -390,7 +394,7 @@ export async function report(pool, range) {
     db.release();
   }
   const dates = { $gte: new Date(since), $lt: new Date(Date.parse(range.end + "T00:00:00+05:30") + DAY) };
-  const [confirmed, products, orders] = await Promise.all([
+  const [confirmed, products, orders, invoices] = await Promise.all([
     Order.find({$or:[{status:{$nin:["Pending","Cancelled"]}},{paymentRecorded:true}]})
       .select("orderId enquiryId paymentRecorded createdAt confirmedAt madeToOrder totalINR status paidPaise payments.amount payments.method payments.at revision items.productId items.sellingUnit items.sku items.title items.quantity items.size items.colour +merchandiseCostPaise")
       .lean(),
@@ -403,6 +407,7 @@ export async function report(pool, range) {
     })
       .select("orderId totalINR deliveredAt createdAt items.productId items.title items.quantity items.price")
       .lean(),
+    invoiceRegister(pool),
   ]);
   const web = orders.map((o) => ({
     number: o.orderId || String(o._id),
@@ -413,7 +418,18 @@ export async function report(pool, range) {
     })),
     amount: Math.round(o.totalINR * 100),
   }));
-  return {...summarize(range, { stocks, sales, payments, jobs, products, web }),website:websiteSummary(confirmed,range,stocks)};
+  const operational=summarize(range,{stocks,sales,payments,jobs,products,web});
+  const billed=invoiceSummary(invoices.filter(r=>r.day>=range.start&&r.day<=range.end));
+  const today=invoiceSummary(invoices.filter(r=>r.day===range.today));
+  // Preserve the earlier merchandise API during independent frontend/backend
+  // deployments. The canonical invoice financials are a separate contract.
+  const pendingPayments=confirmed.filter(o=>o.paymentRecorded && o.paidPaise>0).map(o=>({
+    number:o.enquiryId||String(o._id), amount:o.paidPaise,tab:"enquiries",kind:"Website payment awaiting invoice",
+  }));
+  return {...operational,merchandiseTotals:operational.totals,
+    financial:{...billed,todayBilled:today.billed,todayReceived:today.received},
+    website:websiteSummary(confirmed,range,stocks),invoices,pendingPayments};
+
 }
 export async function businessReport(req, res) {
   res.set("Cache-Control", "private, no-store");

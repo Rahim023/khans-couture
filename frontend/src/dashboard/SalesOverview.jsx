@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useRef, useEffect } from "react";
 import { format, parseISO } from "date-fns";
 import { money } from "./Performance";
 import { series, leaders } from "./salesSeries.mjs";
@@ -104,6 +104,7 @@ function tick(n) {
 }
 function Plot({ points, sources, heat, drill, open, show }) {
   const [selected, set] = useState(null);
+  const scroller=useRef(null);
   const all = heat ? points.flatMap((d) => d.hours) : points;
   const high = Math.max(...all.map(total));
   const active = selected ?? all.findIndex((b) => total(b) === high);
@@ -114,6 +115,13 @@ function Plot({ points, sources, heat, drill, open, show }) {
   const ticks = scale(points.flatMap((b) => sources.map((s) => b[s])));
   const y = (n) => 220 - (195 * (n - ticks[0])) / (ticks.at(-1) - ticks[0]);
   const label = (i) => (drill ? hour(points[i].label) : day(points[i].label));
+  useEffect(()=>{
+    const el=scroller.current;
+    if(el && el.scrollWidth>el.clientWidth){
+      const i=heat?Math.floor(Math.max(0,active)/15):Math.max(0,active);
+      el.scrollLeft=Math.max(0,x(i)-el.clientWidth/2);
+    }
+  },[points.length,drill,heat]);
   const describe = (i) =>
     heat
       ? label(Math.floor(i / 15)) +
@@ -153,7 +161,7 @@ function Plot({ points, sources, heat, drill, open, show }) {
   }
   return (
     <>
-      <div className="ks-scroll">
+      <div className="ks-scroll" ref={scroller}>
         <svg
           style={{
             minWidth: width,
@@ -262,7 +270,7 @@ function Plot({ points, sources, heat, drill, open, show }) {
             ? "Select a cell for hourly details"
             : drill
               ? "9 am – midnight · Select an hour for details"
-              : "Select a date for hourly sales"}
+              : "Select a date for hourly sales · scroll for more dates"}
         </span>
         <b>India time</b>
       </div>

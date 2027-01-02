@@ -69,3 +69,8 @@
     max-width: 100%;
   }
 }
+.od-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kc-ledger .od-summary{margin:12px 0 8px}
+.kc-ledger .st-scroll{margin-top:16px}
+.kc-ledger .st-late,.od-desk .st-late{color:#9b4e20;font-weight:600}
+.kc-ledger td small{display:block;margin-top:4px}

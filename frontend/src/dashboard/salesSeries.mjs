@@ -1,3 +1,4 @@
+import {selectedInvoices,isCancelled} from "../studio/invoiceMetrics.mjs";
 const DAY = 86400000;
 const bin = (label) => ({ label, Showroom: 0, Website: 0, rows: [] });
 export function series(d, channel) {
@@ -9,7 +10,11 @@ export function series(d, channel) {
       hours: Array.from({ length: 15 }, (_, i) => bin(i + 9)),
     });
   }
-  for (const [source, rows] of [
+  const issued=Array.isArray(d.invoices)?selectedInvoices(d,channel).filter(r=>!isCancelled(r)):null;
+  for (const [source, rows] of issued ? [
+    ["Showroom",issued.filter(r=>r.source==="showroom").map(r=>({...r,tab:"invoices",amount:r.total??0}))],
+    ["Website",issued.filter(r=>r.source==="website").map(r=>({...r,tab:"invoices",amount:r.total??0}))],
+  ] : [
     ["Showroom", d.lines],
     ["Website", d.website.sales],
   ]) {

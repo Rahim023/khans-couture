@@ -104,5 +104,6 @@ test("24-hour count excludes the boundary and cancelled sales do not add revenue
   assert.equal(stats["New · 24 hours"], 2);
   assert.equal(stats.Processed, 2);
   assert.equal(stats.Cancelled, 1);
-  assert.equal(stats["Sales · 1"], "₹100");
+  assert.equal(stats.Pending, 0);
+  assert.equal(stats["Sales · 1"], undefined);
 });

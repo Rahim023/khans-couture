@@ -146,14 +146,13 @@ export default function AdminDashboard() {
     pathname === "/admin/orders"
       ? "orders"
       : pathname === "/admin/custom-orders"
-        ? "custom"
-        : new URLSearchParams(query).get("tab");
+        ? "orders"
+        : (new URLSearchParams(query).get("tab")==="custom" ? "orders" : new URLSearchParams(query).get("tab"));
   const tab = [
     "products",
     "upload","json-import","settings","business","reviews","newsletter","reset",
     "inventory", "pos", "sales","invoices",
     "users",
-    "custom",
     "enquiries",
     "orders",
     "media", "announcement",
@@ -162,6 +161,7 @@ export default function AdminDashboard() {
     ? section
     : "overview";
   const setTab = (name, target=null) => {
+    if(name==="custom")name="orders";
     setJump(target ? {tab:name,...target} : null);
     if(name==="products")setShowArchive(false);
     if(name==="products" && target?.create)setEditingProduct(null);
@@ -173,9 +173,7 @@ export default function AdminDashboard() {
         ? "/admin"
         : name === "orders"
           ? "/admin/orders"
-          : name === "custom"
-            ? "/admin/custom-orders"
-            : "/admin?tab=" + name,
+          : "/admin?tab=" + name,
     );
   };
   useEffect(() => {
@@ -489,7 +487,6 @@ export default function AdminDashboard() {
     ["invoices","Invoices",FileSpreadsheet],
     ["enquiries", "Enquiries", Inbox],
     ["orders", "Orders", ShoppingBag],
-    ["custom", "Custom orders", Scissors],
     ["products", "Products", Package],
     ["upload", "Bulk upload", CloudUpload],
     ["json-import", "JSON import", FileSpreadsheet],
@@ -685,7 +682,7 @@ export default function AdminDashboard() {
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.24 }}
             >
-              <Trend feed={feed} tab={tab}/>
+              {!["sales","invoices","orders"].includes(tab)&&<Trend feed={feed} tab={tab}/>}
               {dashboard && <React.Suspense fallback={<p>Opening dashboard…</p>}>
                 <BusinessDashboard request={authFetch} go={setTab} user={user} logout={logout} people={users.filter(u=>u.role!=="admin")} orders={orders}/>
               </React.Suspense>}
@@ -943,11 +940,10 @@ export default function AdminDashboard() {
               {tab==="newsletter" && <Newsletters/>}
               {tab==="reset" && <ResetPanel/>}
               {tab==="reviews" && <Reviews admin/>}
-              {(tab==="orders" || tab==="enquiries") && <OrderDesk key={tab} enquiries={tab==="enquiries"} onOrders={setOrders} request={authFetch} initial={jump} postgres={inventoryMode==="postgres"} onSaved={refreshCatalogue}/>}
-              {tab === "custom" && (
+              {(tab==="orders" || tab==="enquiries") && <OrderDesk key={tab} enquiries={tab==="enquiries"} onOrders={setOrders} request={authFetch} initial={jump} postgres={inventoryMode==="postgres"} go={setTab} onSaved={refreshCatalogue}/>}
+              {tab === "orders" && customOrders.length>0 && (
                 <section>
-                  <Studio initial={jump} page="custom" request={authFetch} />
-                  <details className="kc-earlier"><summary>Earlier custom orders</summary>
+                  <details className="kc-earlier"><summary>Legacy tailoring records (before unified orders)</summary>
                   <TableToolbar
                     value={search}
                     onChange={setSearch}
@@ -1068,7 +1064,7 @@ function Overview({ overview, orders, setTab, inspect }) {
     ["Order value", money(overview.revenue), TrendingUp, "orders"],
     ["Total orders", overview.orders, ShoppingBag, "orders"],
     ["Pending enquiries", overview.pendingOrders, Clock3, "enquiries"],
-    ["Custom orders", overview.customOrders, Scissors, "custom"],
+    ["Custom orders", overview.customOrders, Scissors, "orders"],
   ];
   return (
     <>

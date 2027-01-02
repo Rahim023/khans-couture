@@ -741,7 +741,7 @@ test(
       const final=await call("/admin/business-report?preset=ten");
       assert.equal(final.website.receipts.filter(p=>p.number===issued.orderId).length,1);
       assert.equal(final.website.sales.filter(s=>s.number===issued.orderId).length,1);
-      assert.match(issued.invoiceNumber,/^KC-WEB-/);
+      assert.match(issued.invoiceNumber,/^INV-WEB-/);
       assert.equal(await stock(),1);
       const invoices=await call("/admin/pos/invoices");
       assert.equal(invoices.filter(i=>i.orderId===issued.orderId).length,1);

@@ -310,7 +310,7 @@ export async function updateJob(db, id, b, actor) {
     requireValue(stage !== "cancelled", "A cancelled enquiry cannot be invoiced.");
     const {rows:[buyer]}=await db.query('SELECT "customerId" FROM "Customer" WHERE id=$1',[customer]);
     w.invoice = await issueInvoice(r.reference, { name: r.contact, phone: r.phone,customerId:buyer?.customerId },
-      [{ title: pieces.join(" + "), quantity: 1, price: quote / 100 }], quote, w.payments[0], db);
+      [{ title: pieces.join(" + "), quantity: 1, price: quote / 100 }], quote, w.payments[0], db, r.source);
     w.orderId = await nextOrderId();
   }
   Object.assign(w, {

@@ -212,6 +212,7 @@ export async function reset(client, p, db, names, preview) {
       ["customer", current.last],
       ["order", 0],
       ["enquiry", 0],
+      ["invoice-website",0],
       ...current.productKeys.map(key => [key, 0]),
     ])
       await db
@@ -228,7 +229,7 @@ export async function reset(client, p, db, names, preview) {
         Object.values(after.counts).every((n) => n === 0),
       "Verification failed.",
     );
-    for (const key of ["customer","order","enquiry",...current.productKeys]) {
+    for (const key of ["customer","order","enquiry","invoice-website",...current.productKeys]) {
       const row = await db.collection("sequences").findOne({ _id: key }, { session });
       requireSafe(row?.value === (key === "customer" ? current.last : 0), "Counter mismatch.");
     }
@@ -308,7 +309,7 @@ export async function main(args) {
       preview.next,
       "Order:",
       (process.env.ORDER_ID_PREFIX || "ORD-1") + "0001",
-      "Enquiry: ENQ-000001 | POS: KC-POS-000001",
+      "Enquiry: ENQ-000001 | Invoices: INV-SR-000001 / INV-WEB-000001",
     );
     if (!args.length) return console.log("Preview only. No changes.");
     const phrase = "RESET " + db.databaseName + " " + target.db;

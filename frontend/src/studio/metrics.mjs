@@ -34,7 +34,7 @@ export function highlights(tab, rows, now = Date.now()) {
   ];
   if (tab !== "users") {
     if (tab === "enquiries")
-      stats.push(["Processed", count("processed") + count("sale")]);
+      stats.push(["Pending", count("pending")],["Processed", count("processed") + count("sale")]);
     if (["orders", "custom"].includes(tab))
       stats.push(
         ["In progress", count("processed")],
@@ -44,7 +44,7 @@ export function highlights(tab, rows, now = Date.now()) {
     const sales = rows.filter(
       ([, , , stage, value]) => stage !== "cancelled" && value != null,
     );
-    stats.push([
+    if(tab!=="enquiries") stats.push([
       "Sales · " + sales.length,
       new Intl.NumberFormat("en-IN", {
         style: "currency",
@@ -55,4 +55,17 @@ export function highlights(tab, rows, now = Date.now()) {
     ]);
   }
   return stats;
+}
+
+// Enquiry status describes the conversion, not the production stage.
+export function enquiryState(row) {
+  if(String(row.status||"").toLowerCase()==="cancelled")return "Cancelled";
+  if(row.job?.work?.invoice && row.job?.work?.orderId || row.web?.invoiceNumber && row.web?.orderId && row.web.status!=="Pending")return "Processed";
+  return "Pending";
+}
+export function orderKind(row) {
+  if(row.job)return row.job.kind==="bridal"?"Bridal":"Custom";
+  if(row.web?.madeToOrder || row.web?.items?.some(i=>i.fulfilment==="make"))
+    return row.web?.items?.some(i=>i.fulfilment==="stock")?"Mixed":"Made on demand";
+  return "Available";
 }

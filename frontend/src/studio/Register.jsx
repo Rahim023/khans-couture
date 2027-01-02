@@ -1,24 +1,22 @@
 import React, { useEffect, useState } from "react";
 import OrderInvoice from "../components/OrderInvoice";
 import Invoices from "../pos/Invoices";
+import {invoiceTotals,invoiceStatus} from "./invoiceMetrics.mjs";
 const money = (n) =>
   n == null
     ? "—"
     : (n / 100).toLocaleString("en-IN", { currency: "INR", style: "currency" });
 const day = (d) =>
-  new Date(d).toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
-function status(r) {
-  if (["cancelled", "returned"].includes(r.status?.toLowerCase()))
-    return r.status.toLowerCase();
-  return r.due == null ? "unknown" : r.due > 0 ? "outstanding" : "paid";
-}
+  d ? new Date(d).toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" }) : "—";
+const status=invoiceStatus;
 export default function Register({ sales = false, ...props }) {
   const [mode, view] = useState(
-    sales && (props.initial?.id || props.initial?.search) ? "pos" : "all",
+    sales && props.initial?.id ? "pos" : "all",
   );
   const [rows, set] = useState([]),
+    [loading,setLoading]=useState(true),
     [error, fail] = useState(""),
-    [filters, filter] = useState({}),
+    [filters, filter] = useState({search:props.initial?.number || props.initial?.search || "", channel:props.initial?.channel || ""}),
     [page, move] = useState(0);
   useEffect(() => {
     if (mode.startsWith("pos")) return;
@@ -35,7 +33,7 @@ export default function Register({ sales = false, ...props }) {
         }
       } catch (e) {
         if (ticket === n) fail(e.message);
-      }
+      } finally { if(ticket===n)setLoading(false); }
     }
     load();
     window.addEventListener("kc-desk-update", load);
@@ -59,8 +57,8 @@ export default function Register({ sales = false, ...props }) {
       (!filters.channel || filters.channel === r.source) &&
       (!filters.kind || filters.kind === r.kind) &&
       (!filters.status || filters.status === status(r)) &&
-      (!filters.from || day(r.date) >= filters.from) &&
-      (!filters.to || day(r.date) <= filters.to) &&
+      (!filters.from || r.date && day(r.date) >= filters.from) &&
+      (!filters.to || r.date && day(r.date) <= filters.to) &&
       [r.number, r.name, r.orderId, r.customerId, r.phone]
         .join(" ")
         .toLowerCase()
@@ -70,10 +68,12 @@ export default function Register({ sales = false, ...props }) {
     "Invoice",
     "Customer",
     "Channel",
-    "Total",
-    "Due",
+    "Billed",
+    "Received",
+    "Outstanding",
     "Actions",
   ];
+  const totals=invoiceTotals(list);
   return (
     <>
       {sales && (
@@ -98,6 +98,7 @@ export default function Register({ sales = false, ...props }) {
         />
       ) : (
         <section className="kc-studio kc-ledger">
+          <header><div><h3>{sales?"Showroom sales":"Invoice register"}</h3><small>Issued invoices · Current payment balances</small></div></header>
           <div className="kd-filters">
             {!sales && (
               <select aria-label="Channel" {...field("channel")}>
@@ -110,7 +111,7 @@ export default function Register({ sales = false, ...props }) {
               <option value="">All types</option>
               {[
                 "POS",
-                ...(sales ? [] : ["Stock", "On demand", "Mixed"]),
+                ...(sales ? [] : ["Available", "On demand", "Mixed"]),
                 "Custom",
                 "Bridal",
               ].map((k) => (
@@ -146,13 +147,18 @@ export default function Register({ sales = false, ...props }) {
             <p role="alert">Check the date range.</p>
           ) : (
             <p role="status">
-              {error ||
+              {loading ? "Loading invoices…" : error ? "Could not refresh invoice records. "+error :
                 list.length +
                   (list.length === 1
                     ? " matching record"
                     : " matching records")}
             </p>
           )}
+          <div className="od-summary" aria-label="Financial summary for matching invoices">
+            {[["Invoiced",loading?"—":money(totals.billed)],["Received",loading?"—":money(totals.received)],["Outstanding",loading?"—":money(totals.outstanding)],["Unpaid invoices",loading?"—":totals.debtors]].map(([label,value])=><div key={label}><small>{label}</small><b>{value}</b></div>)}
+          </div>
+          {totals.unknown>0 && <p role="alert">{totals.unknown} invoice(s) have incomplete figures; totals include known amounts only.</p>}
+          <small>Cancelled invoices are excluded. Returns and refunds use adjusted invoice amounts. Filters apply to all totals.</small>
           <div className="st-scroll">
             <table>
               <thead>
@@ -164,7 +170,7 @@ export default function Register({ sales = false, ...props }) {
               </thead>
               <tbody>
                 {list.slice(page, page + 20).map((r) => (
-                  <tr key={r.saleId || r.orderId}>
+                  <tr key={r.saleId || r.orderId || r.number}>
                     <td data-label="Invoice">
                       <strong>{r.number}</strong>
                       <small>{r.orderId}</small>
@@ -175,11 +181,12 @@ export default function Register({ sales = false, ...props }) {
                       <small>{r.phone}</small>
                     </td>
                     <td data-label="Channel">
-                      {r.source} · {r.kind}
-                      <small>{status(r)}</small>
+                      {r.source==="website"?"Website":"Showroom"} · {r.kind}
+                      <small><span className="od-badge" data-done={status(r)==="paid"}>{status(r)==="outstanding"?"Outstanding":status(r)}</span></small>
                     </td>
-                    <td data-label="Total">{money(r.total)}</td>
-                    <td data-label="Due">{money(r.due)}</td>
+                    <td data-label="Billed">{money(r.total)}</td>
+                    <td data-label="Received">{money(r.paid)}</td>
+                    <td data-label="Outstanding" className={r.due>0?"st-late":""}><strong>{money(r.due)}</strong></td>
                     <td data-label="Actions">
                       {r.saleId ? (
                         <>
@@ -194,6 +201,7 @@ export default function Register({ sales = false, ...props }) {
                           </button>
                         </>
                       ) : (
+                        <>
                         <OrderInvoice
                           order={{
                             orderId: r.orderId,
@@ -202,6 +210,8 @@ export default function Register({ sales = false, ...props }) {
                           }}
                           recipient={r.phone}
                         />
+                        <button onClick={()=>props.go("orders",{number:r.orderId})}>Manage order</button>
+                        </>
                       )}
                     </td>
                   </tr>
@@ -209,7 +219,7 @@ export default function Register({ sales = false, ...props }) {
               </tbody>
             </table>
           </div>
-          {!list.length && !error && (
+          {!list.length && !error && !loading && (
             <div className="desk-empty">
               No matching {sales ? "sales" : "invoices"}. Try another filter or
               date range.

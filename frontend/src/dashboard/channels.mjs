@@ -1,3 +1,4 @@
+import {invoiceTotals,selectedInvoices,isCancelled} from "../studio/invoiceMetrics.mjs";
 const sum = (rows, key) => rows.reduce((v, row) => v + row[key], 0);
 export function performanceFor(d, channel) {
   const store = channel !== "Website",
@@ -20,11 +21,12 @@ export function performanceFor(d, channel) {
   const incomplete =
     (store && d.totals.profit == null) ||
     (missingCosts && !known.length && !lines.length);
-  return {
+  const m=d.merchandiseTotals||d.totals;
+  const legacy = {
     salesRows,
     paymentRows,
     dueRows,
-    sales: (store ? d.totals.sales : 0) + sum(web, "amount"),
+    sales: (store ? m.sales : 0) + sum(web, "amount"),
     paid: sum(paymentRows, "amount"),
     profit: incomplete
       ? null
@@ -33,9 +35,29 @@ export function performanceFor(d, channel) {
     missingCosts,
     due: sum(dueRows, "due"),
     unknown: online ? w.unknownBalances : 0,
-    todaySales: (store ? d.totals.todaySales : 0) + (online ? w.todaySales : 0),
-    todayPaid: (store ? d.totals.todayPaid : 0) + (online ? w.todayPaid : 0),
+    todaySales: (store ? m.todaySales : 0) + (online ? w.todaySales : 0),
+    todayPaid: (store ? m.todayPaid : 0) + (online ? w.todayPaid : 0),
   };
+  if (!Array.isArray(d.invoices)) return legacy;
+  const invoices=selectedInvoices(d,channel), active=invoices.filter(r=>!isCancelled(r));
+  const t=invoiceTotals(invoices);
+  const asDetail=(r,amount)=>({...r,tab:"invoices",amount});
+  const today=invoiceTotals(active.filter(r=>r.day===d.today));
+  return {
+    ...legacy,
+    invoices, salesRows:active.map(r=>asDetail(r,r.total)),
+    paymentRows:active.filter(r=>r.paid!=null).map(r=>asDetail(r,r.paid)),
+    dueRows:active.filter(r=>r.due>0).map(r=>({...r,tab:"invoices"})),
+    profitRows:salesRows,
+    sales:t.billed, paid:t.received, due:t.outstanding, unknown:t.unknown,
+    todaySales:today.billed,todayPaid:today.received,
+    count:t.count,debtors:t.debtors,
+    allDueRows:d.invoices.filter(r=>!isCancelled(r)&&r.due>0&&(channel==="Both"||r.source===channel.toLowerCase())).map(r=>({...r,tab:"invoices"})),
+    // Tailoring and made-on-demand costs are not complete merchandise margins.
+    uncosted:active.filter(r=>["Custom","Bridal"].includes(r.kind)).length,
+    capital:d.totals.value,
+  };
+
 }
 export function hoursFor(rows, day) {
   const bins = Array.from({ length: 24 }, (_, h) => ({

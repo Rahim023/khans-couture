@@ -1,3 +1,4 @@
+import { nextInvoiceNumber } from "./invoiceNumber.js";
 import { validAmount,extended } from "../services/units.js";
 import { createHash, randomUUID as uuid } from "node:crypto";
 
@@ -218,11 +219,7 @@ export async function confirmSale(pool, s, admin, lookup) {
     check(text(s.customer) !== "walk" || !d.due, "Register the customer before leaving a balance due.");
     const buyer = await customer(db, s, lookup);
     const id = uuid();
-    const number =
-      "KC-POS-" +
-      String(
-        (await db.query(`SELECT nextval('"KcPosInvoice"') n`)).rows[0].n,
-      ).padStart(6, "0");
+    const number = await nextInvoiceNumber("showroom", db);
     const {
       rows: [sale],
     } = await db.query(

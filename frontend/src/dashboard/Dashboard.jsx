@@ -94,14 +94,14 @@ function Details({ detail, close, go }) {
         const type =
           r.tab ||
           (r.kind === "Tailoring"
-            ? "custom"
+            ? String(r.number||"").startsWith("ENQ-")?"enquiries":"orders"
             : r.id
               ? "sales"
               : r.product
                 ? "inventory"
                 : "orders");
         const text =
-          detail.name === "Gross profit" ? (r.profit==null?"Cost needed":(r.estimatedCost!=null?"Est. ":"")+money(r.profit)) : r.net != null ? money(r.net)
+          detail.name === "Merchandise gross profit" ? (r.profit==null?"Cost needed":(r.estimatedCost!=null?"Est. ":"")+money(r.profit)) : r.net != null ? money(r.net)
             : r.amount != null
               ? money(r.amount)
               : r.due != null
@@ -199,8 +199,8 @@ function Desk({ request, user, go, logout, people, orders }) {
             number: o.orderId || o.enquiryId || o._id,
             name: o.customer?.name,
           })),
-          ...d.recent.map((r) => ({ ...r, name: r.buyer })),
-          ...d.balances,
+          ...(d.invoices || d.recent).map((r) => ({ ...r, name: r.buyer, tab:"invoices" })),
+          ...t.dueRows,
           ...d.tasks,
         ]
           .filter((r) =>
@@ -218,7 +218,7 @@ function Desk({ request, user, go, logout, people, orders }) {
           className="kd-search"
           onSubmit={(e) => {
             e.preventDefault();
-            if (query) go("sales", { search: q.trim() });
+            if (query) go("invoices", { search: q.trim() });
           }}
         >
           <Search size={19} />
@@ -244,8 +244,8 @@ function Desk({ request, user, go, logout, people, orders }) {
                         (r.product
                           ? "inventory"
                           : r.kind === "Tailoring"
-                            ? "custom"
-                            : "sales"),
+                            ? String(r.number||"").startsWith("ENQ-")?"enquiries":"orders"
+                            : "invoices"),
                       r,
                     )
                   }
@@ -310,7 +310,7 @@ function Desk({ request, user, go, logout, people, orders }) {
           {[
             [PackagePlus, "Add product", "products", "Product"],
             [UserPlus, "Add visitor", "users", "Visitor"],
-            [Scissors, "New showroom order", "custom", "Order"],
+            [Scissors, "New showroom order", "orders", "Order"],
             [Plus, "New sale", "pos", "New sale"],
           ].map(([Icon, label, tab, mini]) => (
             <button key={tab} onClick={() => go(tab, { create: true })}>
@@ -337,37 +337,34 @@ function Desk({ request, user, go, logout, people, orders }) {
           <div className="kd-stats">
             {[
               [
-                channel==="Both"?"Total revenue":channel==="Website"?"Website order value":"Showroom sales",
+                "Total invoiced sales",
                 t.sales,
-                money(t.todaySales) + " today",
+                (t.count ?? t.salesRows.length) + " issued invoices",
                 ShoppingBag,
                 t.salesRows,
               ],
               [
-                channel==="Showroom"?"POS payments":"Payments collected",
+                "Payments received",
                 t.paid,
-                money(t.todayPaid) + " today",
+                t.unknown ? "Known payments on selected invoices" : t.sales>0 ? ((t.paid/t.sales)*100).toFixed(1)+"% collected on selected invoices" : "On selected invoices",
                 Wallet,
                 t.paymentRows,
               ],
               [
-                "Gross profit",
+                "Merchandise gross profit",
                 t.profit,
                 t.profit == null
-                  ? (t.missingCosts ? "Review missing website costs" : "Check historical POS costs")
-                  : t.missingCosts ? "Partial · "+t.missingCosts+" orders excluded"
-                  : t.estimated ? "Estimated · current costs"
-                  : t.sales > 0
-                    ? +((100 * t.profit) / t.sales).toFixed(1) +
-                      "% product margin"
-                    : "Merchandise only",
+                  ? "Cost records incomplete"
+                  : t.missingCosts || t.uncosted ? "Partial · merchandise only; tailoring costs not recorded"
+                  : t.estimated ? "Estimated · current merchandise costs"
+                  : "Merchandise only · before expenses",
                 TrendingUp,
-                t.salesRows,
+                t.profitRows || t.salesRows,
               ],
               [
                 "Outstanding",
                 t.due,
-                t.dueRows.length+" open now"+(t.unknown?" · "+t.unknown+" unknown":""),
+                t.dueRows.length+(t.dueRows.length===1?" unpaid invoice":" unpaid invoices")+(t.unknown?" · "+t.unknown+" unknown":""),
                 Clock3,
                 t.dueRows,
               ],
@@ -385,7 +382,11 @@ function Desk({ request, user, go, logout, people, orders }) {
               </button>
             ))}
           </div>
-          {t.unknown>0&&<p className="kd-warning">Older website orders without payment records are excluded from known balances and payments.</p>}
+          {t.unknown>0&&<p className="kd-warning">Some issued invoices have incomplete payment records. Received and outstanding totals include known figures only.</p>}
+          {channel!=="Showroom" && d.pendingPayments?.length>0 && <div className="kd-warning">
+            {money(d.pendingPayments.reduce((n,r)=>n+r.amount,0))} recorded on {d.pendingPayments.length} website enquiries awaiting invoices. Not included in the invoice totals.
+            <button className="kd-link" onClick={()=>show("Payments awaiting invoice",d.pendingPayments)}>Review enquiries</button>
+          </div>}
           {!privateMode && costRows.length>0 && <div className="kd-warning">
             {t.missingCosts>0 && <span>{t.missingCosts} website order(s) lack costs and are excluded from profit. </span>}
             {t.estimated && <span>Estimates use current product costs. Confirm actual costs for manufacturing and stitching. </span>}
@@ -394,15 +395,28 @@ function Desk({ request, user, go, logout, people, orders }) {
           {reviewCosts&&<Popup title="Website order costs" close={()=>review(false)}>
             <CostReview sales={costRows} request={request} refresh={refetch}/>
           </Popup>}
+          <article className="kd-panel kd-financial">
+            <div className="kd-row"><h2>Payment position</h2><small>Selected invoices</small></div>
+            <div className="kd-stack" aria-label="Received and outstanding proportions">
+              {t.paid>0 && <button style={{flex:t.paid,background:"#617f6d"}} aria-label={"Received "+money(t.paid)} onClick={()=>show("Payments received",t.paymentRows)}/>}
+              {t.due>0 && <button style={{flex:t.due,background:"#b58230"}} aria-label={"Outstanding "+money(t.due)} onClick={()=>show("Outstanding",t.dueRows)}/>}
+            </div>
+            <div className="kd-financial-values">
+              <button onClick={()=>show("Payments received",t.paymentRows)}><small>Received</small><b>{money(t.paid)}</b></button>
+              <button onClick={()=>show("Outstanding",t.dueRows)}><small>Outstanding</small><b>{money(t.due)}</b></button>
+              <button onClick={()=>show("All open invoices",t.allDueRows || t.dueRows)}><small>Outstanding · all dates</small><b>{money((t.allDueRows||t.dueRows).reduce((n,r)=>n+r.due,0))}</b></button>
+              <button onClick={()=>show("Current inventory",d.stock)}><small>Stock at cost · current</small><b>{money(d.totals.value)}{d.totals.unknown?"*":""}</b></button>
+            </div>
+          </article>
           <SalesOverview key={d.start+d.end} d={d} channel={channel} show={show} />
           {d.warnings.map((w) => (
             <p key={w} className="kd-warning">
               {w}
             </p>
           ))}
-          <h2 className="kd-all-title">Boutique overview · All channels</h2>
-          <OrdersSummary d={d} show={show} />
-          <Mix d={d} show={show}>
+          <h2 className="kd-all-title">Business breakdown · {channel==="Both"?"All channels":channel}</h2>
+          <OrdersSummary d={d} invoices={t.invoices} show={show} />
+          <Mix d={d} channel={channel} invoices={t.invoices} show={show}>
             <article className="kd-panel kd-attention">
               <div className="kd-row">
                 <h2>Needs attention</h2>
@@ -426,7 +440,7 @@ function Desk({ request, user, go, logout, people, orders }) {
           <article className="kd-panel kd-invoices">
             <div className="kd-row">
               <h2>Recent invoices</h2>
-              <button className="kd-link" onClick={() => go("sales")}>
+              <button className="kd-link" onClick={() => go("invoices")}>
                 View all <ArrowUpRight size={15} />
               </button>
             </div>
@@ -435,27 +449,29 @@ function Desk({ request, user, go, logout, people, orders }) {
                 "Invoice",
                 "Customer",
                 "Channel",
-                "Total",
+                "Billed",
+                "Received",
                 "Balance",
                 "Status",
               ].map((v) => (
                 <span key={v}>{v}</span>
               ))}
             </div>
-            {d.recent.slice(0, 3).map((r) => (
+            {(t.invoices || d.recent).slice(0, 5).map((r) => (
               <button
-                key={r.id}
+                key={r.number || r.id}
                 className="kd-inv"
-                onClick={() => go("sales", r)}
+                onClick={() => go("invoices", {number:r.number})}
               >
                 <b>{r.number}</b>
                 <span>{r.buyer}</span>
-                <span>Showroom</span>
+                <span>{r.source==="website"?"Website":"Showroom"} · {r.kind||"POS"}</span>
                 <span>{money(r.total)}</span>
+                <span>{money(r.paid)}</span>
                 <span>{money(r.due)}</span>
                 <span>
                   <em data-due={!!r.due}>
-                    {r.total === 0
+                    {r.status==="cancelled" ? "Cancelled" : r.due==null ? "Unknown" : r.total === 0
                       ? "Returned"
                       : r.due
                         ? r.due === r.total
@@ -467,8 +483,8 @@ function Desk({ request, user, go, logout, people, orders }) {
                 </span>
               </button>
             ))}
-            {!d.recent.length && (
-              <p>No POS invoices issued during these dates.</p>
+            {!(t.invoices || d.recent).length && (
+              <p>No invoices issued during these dates.</p>
             )}
           </article>
           <div className="kd-end">
@@ -486,24 +502,8 @@ function Desk({ request, user, go, logout, people, orders }) {
           </div>
           <details>
             <summary>How these numbers work</summary>
-            <p>
-              Custom and bridal bookings use the approval date and exclude cancelled jobs.
-              Receipts use payment dates, including payments on earlier bookings.
-              Customer types count showroom invoices excluding full returns, plus delivered website orders.
-              The channel filter covers the four totals, sales graphs and best-selling pieces. Daily sales cover the full day. Hourly views cover 9 am to midnight IST. Best sellers count net showroom units and delivered website units by delivery date. Website value uses confirmed orders by confirmation date, excluding pending and cancelled requests. Payments use the actual receipt date. Outstanding is the current unpaid amount, without a late-payment assumption.
-              Showroom sales are POS merchandise after discounts and returns, excluding
-              tax and services. Returns count on the return date. Gross profit
-              deducts recorded product costs. If a cost is missing, a fully
-              reversed line contributes zero when both entries fall within
-              the selected period. Collection totals use each
-              product’s first collection.
-            </p>
-            <p>
-              Payments are verified POS receipts less refunds on their actual
-              dates, including tax and services. Tailoring payments and balances are separate from product sales. Stock value uses current on-hand
-              quantity, including reserved pieces. Alerts use available quantity
-              and each SKU’s threshold.
-            </p>
+            <p>Invoiced sales are the current adjusted bill totals (including tax, discounts and returns) for issued invoices in the selected channel and issue-date range. Each invoice counts once. Payments received are cumulative recorded net payments on those same invoices, not cash deposited during the date range. Outstanding is their remaining balance. Cancelled invoices do not contribute to these totals.</p>
+            <p>Daily sales trends group invoices by issue date in India. Merchandise gross profit remains a separate period-based estimate using known item costs and excludes tailoring expenses and unrecorded costs. Inventory at cost is current on-hand stock, not cash or working capital. Best sellers count net POS units and delivered website merchandise.</p>
           </details>
 
           {detail && (
