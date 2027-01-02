@@ -85,7 +85,7 @@
   margin: 8px 0;
   display: block;
 }
-.kc-ops :is(input:not([type="checkbox"]), textarea) {
+.kc-ops :is(input:not([type="checkbox"]), textarea, select) {
   display: block;
   padding: 10px;
   width: 100%;

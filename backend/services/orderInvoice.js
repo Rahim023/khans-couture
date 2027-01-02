@@ -35,7 +35,7 @@ export async function issueInvoice(
   if (lines.reduce((sum, line) => sum + line.net, 0) !== total)
     throw Error("Invoice total mismatch");
   return {
-    number: await nextInvoiceNumber(source, db),
+    number: await nextInvoiceNumber(source),
     date: new Date().toISOString(),
     shop: { name, address, phone, email, terms },
     buyer: {

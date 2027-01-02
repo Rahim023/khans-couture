@@ -47,13 +47,33 @@ test("Adjusted returns and refunds, cancelled and inconsistent balances",()=>{
   assert.deepEqual(invoiceSummary([returned,cancelled,unknown]),{count:2,billed:1100,received:600,outstanding:200,unknown:1,debtors:1,cancelled:1});
 });
 
-test("New invoices use one showroom sequence shared by POS and tailoring and one website counter",async t=>{
-  let pg=8,web=0;
-  const db={query:async sql=>{assert.match(sql,/KcPosInvoice/);return {rows:[{n:++pg}]}}};
-  t.mock.method(Sequence,"findByIdAndUpdate",async key=>{assert.equal(key,"invoice-website");return {value:++web}});
-  assert.equal(await nextInvoiceNumber("showroom",db),"INV-SR-000009");
-  assert.equal(await nextInvoiceNumber("website"),"INV-WEB-000001");
-  assert.equal(await nextInvoiceNumber("showroom",db),"INV-SR-000010");
-  assert.equal(await nextInvoiceNumber("website"),"INV-WEB-000002");
+test("All new invoices share a single persistent counter across channels",async t=>{
+  let value=0;
+  t.mock.method(Sequence,"findByIdAndUpdate",async (key,update,options)=>{
+    assert.equal(key,"invoice-global");
+    assert.deepEqual(update,{$inc:{value:1}});
+    assert.equal(options.upsert,true);
+    return {value:++value};
+  });
+  assert.equal(await nextInvoiceNumber("showroom"),"KC-INV-0001");
+  assert.equal(await nextInvoiceNumber("website"),"KC-INV-0002");
+  assert.equal(await nextInvoiceNumber("showroom"),"KC-INV-0003");
+  assert.equal(await nextInvoiceNumber("website"),"KC-INV-0004");
   await assert.rejects(()=>nextInvoiceNumber("invalid"));
+  const numbers=await Promise.all(Array.from({length:30},(_,i)=>nextInvoiceNumber(i%2?"website":"showroom")));
+  assert.equal(new Set(numbers).size,30);
+  assert.equal(numbers.at(-1),"KC-INV-0034");
+  value=9999;
+  assert.equal(await nextInvoiceNumber("website"),"KC-INV-10000");
+});
+
+test("First-use duplicate key race retries the same global counter",async t=>{
+  let attempts=0;
+  t.mock.method(Sequence,"findByIdAndUpdate",async key=>{
+    assert.equal(key,"invoice-global");
+    if(!attempts++)throw Object.assign(Error("duplicate key"),{code:11000});
+    return {value:2};
+  });
+  assert.equal(await nextInvoiceNumber("website"),"KC-INV-0002");
+  assert.equal(attempts,2);
 });

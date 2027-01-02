@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { randomUUID, timingSafeEqual, createHash } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
 import { database, mode } from "./inventory.js";
-import { plan, reset } from "../scripts/resetTestData.js";
+import { plan, reset, resetOptions, resetPhrase } from "../scripts/resetTestData.js";
 
 let locked = false,
   writes = 0;
@@ -37,14 +37,14 @@ export async function runStockRecovery(recover) {
     writes--;
   }
 }
-async function snapshot() {
+async function snapshot(options) {
   const db = mongoose.connection.db;
   const names = new Set(
     (await db.listCollections({}, { nameOnly: true }).toArray()).map(
       (c) => c.name,
     ),
   );
-  const preview = await plan(database(), db, undefined, names);
+  const preview = await plan(database(), db, undefined, names, options);
   return { db, names, preview };
 }
 const enabled = () =>
@@ -60,18 +60,24 @@ export function resetRoutes(router) {
             "Reset disabled. Set KC_RESET_CODE on Render with at least 16 characters and enable PostgreSQL inventory.",
         });
     try {
-      const { db, preview } = await snapshot();
+      const options = resetOptions(req.body || {});
+      const { db, preview } = await snapshot(options);
       const id = String(req.user._id);
       if (!preview.ids.includes(id)) throw Error();
       const nonce = randomUUID();
       previews.set(id, {
         nonce,
+        options,
         expires: Date.now() + 300000,
         hash: digest(JSON.stringify(preview)),
       });
       res.json({
         nonce,
         counts: preview.counts,
+        options,
+        phrase: resetPhrase(options),
+        retained: preview.retained,
+        stock: preview.stock.map(r=>({sku:r.sku,quantity:r.quantity})),
         next: preview.next,
         admins: preview.ids.length,
         mongo: db.databaseName,
@@ -83,7 +89,7 @@ export function resetRoutes(router) {
         .status(409)
         .json({
           message:
-            "Cannot verify both databases, protected admins or supplier references. No deletion started.",
+            "Cannot verify database, reset options, or stock safety. If stock recovery is pending, wait and retry. No deletion started.",
         });
     }
   });
@@ -104,7 +110,7 @@ export function resetRoutes(router) {
         !ticket ||
         ticket.expires < Date.now() ||
         nonce !== ticket.nonce ||
-        phrase !== "DELETE ALL TEST DATA" ||
+        phrase !== resetPhrase(ticket.options) ||
         typeof code !== "string" ||
         !timingSafeEqual(digest(code), digest(process.env.KC_RESET_CODE))
       )
@@ -124,7 +130,7 @@ export function resetRoutes(router) {
       let p,
         uncertain = false;
       try {
-        const { db, preview, names } = await snapshot();
+        const { db, preview, names } = await snapshot(ticket.options);
         if (!ticket.hash.equals(digest(JSON.stringify(preview))))
           return res
             .status(409)
@@ -132,7 +138,7 @@ export function resetRoutes(router) {
         p = await database().connect();
         await reset(mongoose.connection.getClient(), p, db, names, preview);
         res.json({
-          message: "Reset verified. Next customer " + preview.next + ".",
+          message: (ticket.options.scope==="keep-products"?"Reset verified. Products and SKUs retained. ":"Full reset verified. ") + "Next customer " + preview.next + ".",
         });
       } catch (error) {
         uncertain = !!error.commitUncertain;

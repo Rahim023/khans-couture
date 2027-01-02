@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import OrderInvoice from "../components/OrderInvoice";
 import Invoices from "../pos/Invoices";
-import {invoiceTotals,invoiceStatus} from "./invoiceMetrics.mjs";
+import {invoiceTotals,invoiceStatus,invoiceType,invoiceTypeOptions,matchesInvoice} from "./invoiceMetrics.mjs";
 const money = (n) =>
   n == null
     ? "—"
@@ -46,28 +46,17 @@ export default function Register({ sales = false, ...props }) {
     return {
       value: filters[key] || "",
       onChange: (e) => {
-        filter({ ...filters, [key]: e.target.value });
+        const value=e.target.value;
+        filter({ ...filters, [key]: value, ...(key==="channel" && !invoiceTypeOptions(value).includes(filters.kind) ? {kind:""} : {}) });
         move(0);
       },
     };
   }
-  const list = rows.filter(
-    (r) =>
-      (!sales || r.source === "showroom") &&
-      (!filters.channel || filters.channel === r.source) &&
-      (!filters.kind || filters.kind === r.kind) &&
-      (!filters.status || filters.status === status(r)) &&
-      (!filters.from || r.date && day(r.date) >= filters.from) &&
-      (!filters.to || r.date && day(r.date) <= filters.to) &&
-      [r.number, r.name, r.orderId, r.customerId, r.phone]
-        .join(" ")
-        .toLowerCase()
-        .includes(filters.search?.trim().toLowerCase() || ""),
-  );
+  const list = rows.filter(r=>matchesInvoice(r,filters,sales));
   const headings = [
     "Invoice",
     "Customer",
-    "Channel",
+    "Sale type",
     "Billed",
     "Received",
     "Outstanding",
@@ -101,21 +90,16 @@ export default function Register({ sales = false, ...props }) {
           <header><div><h3>{sales?"Showroom sales":"Invoice register"}</h3><small>Issued invoices · Current payment balances</small></div></header>
           <div className="kd-filters">
             {!sales && (
-              <select aria-label="Channel" {...field("channel")}>
-                <option value="">All channels</option>
-                <option value="website">Website</option>
-                <option value="showroom">Showroom</option>
+              <select aria-label="Sale channel" {...field("channel")}>
+                <option value="">All sales channels</option>
+                <option value="showroom">POS sales · Showroom</option>
+                <option value="website">Website orders</option>
               </select>
             )}
-            <select aria-label="Type" {...field("kind")}>
-              <option value="">All types</option>
-              {[
-                "POS",
-                ...(sales ? [] : ["Available", "On demand", "Mixed"]),
-                "Custom",
-                "Bridal",
-              ].map((k) => (
-                <option key={k}>{k}</option>
+            <select aria-label="Invoice category" {...field("kind")}>
+              <option value="">All categories</option>
+              {invoiceTypeOptions(sales ? "showroom" : filters.channel).map(k=>(
+                <option key={k} value={k}>{k==="Mixed"?"Mixed · Stock + on demand":k}</option>
               ))}
             </select>
             <select aria-label="Payment status" {...field("status")}>
@@ -180,8 +164,9 @@ export default function Register({ sales = false, ...props }) {
                       {r.name || "Walk-in"}
                       <small>{r.phone}</small>
                     </td>
-                    <td data-label="Channel">
-                      {r.source==="website"?"Website":"Showroom"} · {r.kind}
+                    <td data-label="Sale type">
+                      {r.source==="website"?"Website order":"POS sale"}
+                      <small>{invoiceType(r)}</small>
                       <small><span className="od-badge" data-done={status(r)==="paid"}>{status(r)==="outstanding"?"Outstanding":status(r)}</span></small>
                     </td>
                     <td data-label="Billed">{money(r.total)}</td>

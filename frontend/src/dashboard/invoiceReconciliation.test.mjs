@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { performanceFor } from "./channels.mjs";
 import { series } from "./salesSeries.mjs";
-import { invoiceTotals, selectedInvoices } from "../studio/invoiceMetrics.mjs";
+import { invoiceTotals, selectedInvoices, matchesInvoice, invoiceTypeOptions } from "../studio/invoiceMetrics.mjs";
 import { enquiryState, orderKind } from "../studio/metrics.mjs";
 
 const row=(number,source,kind,total,paid,extra={})=>({number,source,kind,total:total*100,paid:paid*100,due:(total-paid)*100,status:"confirmed",day:"2027-01-02",time:"11:00:00",...extra});
@@ -41,4 +41,29 @@ test("Enquiry lifecycle and unified order types are not conflated with productio
   assert.equal(orderKind({web:{items:[{fulfilment:"make"}]}}),"Made on demand");
   assert.equal(orderKind({web:{madeToOrder:true,items:[{fulfilment:"make"},{fulfilment:"stock"}]}}),"Mixed");
   assert.equal(orderKind({web:{items:[{fulfilment:"stock"}]}}),"Available");
+});
+
+test("Invoice category filters work across legacy and new invoice numbers and keep balances reconciled",()=>{
+  const records=[
+    ...invoices.slice(0,4),
+    row("KC-INV-0001","website","Available",600,600),
+    row("KC-INV-0002","showroom","Bridal",2000,500),
+    row("KC-INV-0003","website","Bridal",10000,1000),
+    row("KC-INV-0004","website","Mixed",700,700),
+  ];
+  const select=filters=>records.filter(r=>matchesInvoice(r,filters));
+  assert.deepEqual(invoiceTypeOptions("showroom"),["Stock sale","Custom order","Bridal"]);
+  assert.deepEqual(invoiceTypeOptions("website"),["Stock sale","Custom order","Bridal","On demand","Mixed"]);
+  assert.equal(select({channel:"showroom",kind:"Stock sale"})[0].number,"POS");
+  assert.equal(select({channel:"website",kind:"Stock sale"})[0].number,"KC-INV-0001");
+  assert.equal(select({channel:"showroom",kind:"Custom order"})[0].number,"CUSTOM");
+  assert.equal(select({channel:"website",kind:"Custom order"})[0].number,"WEB-CUSTOM");
+  assert.equal(select({channel:"website",kind:"On demand"})[0].number,"WEB");
+  assert.equal(select({channel:"website",kind:"Mixed"})[0].number,"KC-INV-0004");
+  assert.equal(select({kind:"Bridal"}).length,2);
+  assert.equal(select({search:"kc-inv-0002"}).length,1);
+  assert.equal(select({search:"custom"}).length,2);
+  const t=invoiceTotals(select({channel:"showroom",kind:"Bridal",status:"outstanding"}));
+  assert.deepEqual([t.billed,t.received,t.outstanding],[200000,50000,150000]);
+  assert(records.filter(r=>matchesInvoice(r,{},true)).every(r=>r.source==="showroom"));
 });

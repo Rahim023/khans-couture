@@ -219,7 +219,7 @@ export async function confirmSale(pool, s, admin, lookup) {
     check(text(s.customer) !== "walk" || !d.due, "Register the customer before leaving a balance due.");
     const buyer = await customer(db, s, lookup);
     const id = uuid();
-    const number = await nextInvoiceNumber("showroom", db);
+    const number = await nextInvoiceNumber("showroom");
     const {
       rows: [sale],
     } = await db.query(

@@ -6,12 +6,19 @@ import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { confirmSale } from "../services/pos.js";
+import Sequence from "../models/Sequence.js";
 
 const url = process.env.KC_TEST_DATABASE_URL;
 test(
   "POS atomic stock, payment, snapshot, replay and concurrency",
   { skip: !url },
-  async () => {
+  async (t) => {
+    // This integration fixture isolates PostgreSQL; simulate the shared Mongo allocator.
+    let invoiceSequence = 0;
+    t.mock.method(Sequence, "findByIdAndUpdate", async key => {
+      assert.equal(key, "invoice-global");
+      return {value: ++invoiceSequence};
+    });
     const schema = "pos_" + randomUUID().replaceAll("-", "");
     const pool = new pg.Pool({
       connectionString: url,
@@ -107,6 +114,7 @@ test(
       await configure(["Cash","UPI","Card"]);
       const [a, b] = await Promise.all([sell(body), sell(body)]);
       assert.equal(a.shop.terms,"Retain invoice");
+      assert.match(a.number,/^KC-INV-\d{4,}$/);
       assert.deepEqual(a, b);
       assert.equal(a.due, 11525);
       const register = options=>salesRegister(pool,options);

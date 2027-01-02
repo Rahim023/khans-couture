@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import pg from "pg";
 import { createInterface } from "node:readline/promises";
 import { pathToFileURL } from "node:url";
+import { randomUUID } from "node:crypto";
 import { isCustomer } from "../services/customerCount.js";
 
 function requireSafe(ok, message) {
@@ -73,7 +74,31 @@ const collections = [
   "customorders",
   "CustomOrders",
 ];
-export async function plan(p, db, session, names) {
+const catalogueCollections = new Set(["Products", "products", "signatures", "intakephotos", "productintakes"]);
+const inventoryTables = new Set(["Inventory", "ProductVariant", "ProductReference"]);
+export function resetOptions(input = {}) {
+  const scope = input.scope ?? "keep-products";
+  requireSafe(["keep-products", "all"].includes(scope), "Invalid reset scope.");
+  return { scope };
+}
+export function resetPhrase(options) {
+  return options.scope === "all" ? "DELETE ALL TEST DATA" : "RESET TEST DATA KEEP PRODUCTS";
+}
+export function parseResetArgs(args) {
+  requireSafe(args.every(a=>["--apply","--all"].includes(a)) &&
+    new Set(args).size === args.length,
+    "Usage: node scripts/resetTestData.js [--apply] [--all]");
+  return {apply:args.includes("--apply"), ...resetOptions({
+    scope:args.includes("--all")?"all":"keep-products",
+  })};
+}
+const tradingMovements = ' WHERE type IN (\'sale\',\'return\') AND ("referenceId" IN (SELECT id FROM "Sale") OR "referenceId" = ANY($1::text[]))';
+
+// Only sale/return movements linked to the records being cleared are removed.
+// Opening stock, supplier purchases, manual adjustments and real SKUs are kept.
+export async function plan(p, db, session, names, input = {}) {
+  const options = resetOptions(input);
+  const preserve = options.scope === "keep-products";
   const users = await db
     .collection("users")
     .find(
@@ -115,16 +140,31 @@ export async function plan(p, db, session, names) {
     [...codes, ...keep.map((c) => c.customerId)],
     prefix,
   );
+  let webRefs = [], stock = [];
+  if (preserve && names.has("orders")) {
+    const orders = await db.collection("orders").find({}, {session, projection:{_id:1,stockTask:1}}).sort({_id:1}).toArray();
+    requireSafe(!orders.some(o=>o.stockTask), "Pending website stock recovery. Wait before resetting.");
+    webRefs = orders.map(o=>"web:"+String(o._id));
+  }
+  if (preserve) {
+    stock = (await p.query(`SELECT i.id, coalesce(v.sku,i.id) AS sku, i.quantity::text AS quantity,
+      i.reserved::text AS reserved, m.net::text AS net
+      FROM "Inventory" i LEFT JOIN "ProductVariant" v ON v.id=i."variantId"
+      JOIN (SELECT "inventoryId",SUM(quantity) AS net FROM "StockMovement"${tradingMovements}
+      GROUP BY "inventoryId") m ON m."inventoryId"=i.id ORDER BY i.id`, [webRefs])).rows;
+  }
   const sql = [
     ...Object.entries(related).map(([table, where]) => [
       table,
       " WHERE " + where,
       [remove],
     ]),
-    ...fullTables.map((t) => [t, "", []]),
+    // Delete linked movements before their Sale references disappear.
+    ...(preserve ? [["StockMovement",tradingMovements,[webRefs]]] : []),
+    ...fullTables.filter(t=>!preserve || (t!=="StockMovement" && !inventoryTables.has(t))).map((t) => [t, "", []]),
     ["Customer", " WHERE id=ANY($1::text[])", [remove]],
   ];
-  const mongo = collections.filter((n) => names.has(n)).map((n) => [n, {}]);
+  const mongo = collections.filter(n=>names.has(n) && (!preserve || !catalogueCollections.has(n))).map(n=>[n, {}]);
   if (names.has("studionotes"))
     mongo.push([
       "studionotes",
@@ -137,7 +177,7 @@ export async function plan(p, db, session, names) {
     },
   ]);
   const counters = await db.collection("sequences").find(
-    { _id: /^product-KC-/ }, { session, projection: { _id: 1 } },
+    { _id: /^product-KC-/ }, { session, projection: { _id: 1, value:1 } },
   ).sort({ _id: 1 }).toArray();
   const counts = {};
   for (const [table, where, args] of sql)
@@ -151,8 +191,14 @@ export async function plan(p, db, session, names) {
     counts["Mongo " + name] = await db
       .collection(name)
       .countDocuments(filter, { session });
+  const retained = {};
+  if(preserve){
+    for(const n of catalogueCollections) if(names.has(n)) retained["Mongo "+n]=await db.collection(n).countDocuments({}, {session});
+    for(const t of inventoryTables) retained["PG "+t]=(await p.query('SELECT COUNT(*)::int AS n FROM "'+t+'"')).rows[0].n;
+    retained["Product/SKU sequences"]=counters.length;
+  }
   requireSafe(
-    !(
+    preserve || !(
       await p.query(
         'SELECT 1 FROM "PurchaseItem" WHERE "productId" IS NOT NULL LIMIT 1',
       )
@@ -160,7 +206,11 @@ export async function plan(p, db, session, names) {
     "Supplier purchases reference products. Reset stopped to protect those records.",
   );
   return {
-    productKeys: counters.map(c => c._id),
+    options,
+    stock,
+    retained,
+    retainedCounters: preserve ? counters.map(c=>({_id:c._id,value:c.value})) : [],
+    productKeys: preserve ? [] : counters.map(c => c._id),
     counts,
     ids,
     last,
@@ -178,17 +228,15 @@ export async function reset(client, p, db, names, preview) {
     await p.query("BEGIN ISOLATION LEVEL SERIALIZABLE");
     await p.query(
       "LOCK TABLE " +
-        preview.sql
-          .map(([t]) => '"' + t + '"')
-          .concat('"PurchaseItem"')
-          .join(",") +
+        [...new Set([...preview.sql.map(([t])=>t),"PurchaseItem",...inventoryTables,"StockMovement"])]
+          .map(t=>'"'+t+'"').join(",") +
         " IN EXCLUSIVE MODE NOWAIT",
     );
     session.startTransaction({
       readConcern: { level: "snapshot" },
       writeConcern: { w: "majority" },
     });
-    const current = await plan(p, db, session, names);
+    const current = await plan(p, db, session, names, preview.options);
     requireSafe(
       JSON.stringify(current) === JSON.stringify(preview),
       "Data changed since preview. Restart the preview.",
@@ -199,6 +247,19 @@ export async function reset(client, p, db, names, preview) {
         result.rowCount === current.counts["PG " + table],
         "PostgreSQL count changed.",
       );
+    }
+    if (current.options.scope === "keep-products") {
+      for (const r of current.stock) {
+        if(Number(r.net)!==0) {
+          // Preserve the exact current stock and replace deleted trading effects
+          // with an honest non-trading baseline adjustment in the stock ledger.
+          await p.query(`INSERT INTO "StockMovement"(id,"inventoryId",type,quantity,reason)
+            VALUES($1,$2,'correction',$3,'Stock retained during test data reset')`, [randomUUID(),r.id,r.net]);
+        }
+        const check=(await p.query('SELECT quantity::text AS quantity,reserved::text AS reserved FROM "Inventory" WHERE id=$1',[r.id])).rows[0];
+        requireSafe(check && Number(check.quantity)===Number(r.quantity)
+          && Number(check.reserved)===Number(r.reserved),"Inventory verification failed.");
+      }
     }
     await p.query('ALTER SEQUENCE "KcPosInvoice" RESTART WITH 1');
     for (const [name, filter] of current.mongo) {
@@ -213,6 +274,7 @@ export async function reset(client, p, db, names, preview) {
       ["order", 0],
       ["enquiry", 0],
       ["invoice-website",0],
+      ["invoice-global",0],
       ...current.productKeys.map(key => [key, 0]),
     ])
       await db
@@ -222,14 +284,16 @@ export async function reset(client, p, db, names, preview) {
           { $set: { value } },
           { upsert: true, session },
         );
-    const after = await plan(p, db, session, names);
+    const after = await plan(p, db, session, names, current.options);
     requireSafe(
       JSON.stringify(after.ids) === JSON.stringify(current.ids) &&
         JSON.stringify(after.keep) === JSON.stringify(current.keep) &&
-        Object.values(after.counts).every((n) => n === 0),
+        Object.values(after.counts).every((n) => n === 0) &&
+        JSON.stringify(after.retained)===JSON.stringify(current.retained) &&
+        JSON.stringify(after.retainedCounters)===JSON.stringify(current.retainedCounters),
       "Verification failed.",
     );
-    for (const key of ["customer","order","enquiry","invoice-website",...current.productKeys]) {
+    for (const key of ["customer","order","enquiry","invoice-website","invoice-global",...current.productKeys]) {
       const row = await db.collection("sequences").findOne({ _id: key }, { session });
       requireSafe(row?.value === (key === "customer" ? current.last : 0), "Counter mismatch.");
     }
@@ -253,10 +317,7 @@ export async function reset(client, p, db, names, preview) {
   }
 }
 export async function main(args) {
-  requireSafe(
-    !args.length || (args.length === 1 && args[0] === "--apply"),
-    "Usage: node scripts/resetTestData.js [--apply]",
-  );
+  const {apply,...options}=parseResetArgs(args);
   const { MONGO_URL, DATABASE_URL } = process.env;
   requireSafe(
     MONGO_URL && DATABASE_URL,
@@ -287,7 +348,7 @@ export async function main(args) {
         (c) => c.name,
       ),
     );
-    const preview = await plan(p, db, undefined, names);
+    const preview = await plan(p, db, undefined, names, options);
     console.log(
       "MongoDB",
       m.options.srvHost || m.options.hosts[0].host,
@@ -302,6 +363,13 @@ export async function main(args) {
       "Records to delete (ALL rows shown, including any real data). No backup.",
     );
     console.table(preview.counts);
+    console.log("Reset scope:",options.scope);
+    if(options.scope==="keep-products"){
+      console.log("Product and inventory records retained:");
+      console.table(preview.retained);
+      console.log("Current quantities retained for SKUs with test trading movements:");
+      console.table(preview.stock.map(r=>({SKU:r.sku,quantity:r.quantity})));
+    }
     console.log(
       "Admins retained:",
       preview.ids.length,
@@ -309,17 +377,17 @@ export async function main(args) {
       preview.next,
       "Order:",
       (process.env.ORDER_ID_PREFIX || "ORD-1") + "0001",
-      "Enquiry: ENQ-000001 | Invoices: INV-SR-000001 / INV-WEB-000001",
+      "Enquiry: ENQ-000001 | Invoices: KC-INV-0001",
     );
-    if (!args.length) return console.log("Preview only. No changes.");
-    const phrase = "RESET " + db.databaseName + " " + target.db;
+    if (!apply) return console.log("Preview only. No changes.");
+    const phrase = resetPhrase(options) + " " + db.databaseName + " " + target.db;
     const rl = createInterface({
       input: process.stdin,
       output: process.stdout,
     });
     try {
       const answer = await rl.question(
-        "Only if the backend is stopped and both databases contain test data only, type " +
+        "Only if the backend is stopped and every listed record to be deleted is test data, type " +
           phrase +
           " to proceed: ",
       );

@@ -312,8 +312,10 @@ export function Newsletters() {
 }
 export function ResetPanel() {
   const [plan, set] = useState(),
+    [scope, setScope] = useState("keep-products"),
     [busy, wait] = useState(false),
     [msg, say] = useState("");
+  const preserve = (plan?.options?.scope || scope) === "keep-products";
   async function run(e) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -322,8 +324,18 @@ export function ResetPanel() {
     wait(true);
     say("");
     try {
-      if (!plan) set((await api.post("/admin/test-reset/preview")).data);
-      else {
+      if (!plan) {
+        const {data} = await api.post("/admin/test-reset/preview", {scope});
+        const expectedPhrase=scope==="keep-products"?"RESET TEST DATA KEEP PRODUCTS":"DELETE ALL TEST DATA";
+        // Netlify and Render can deploy separately. Never allow the old
+        // full-reset API to be used through the new product-preserving UI.
+        if(data.options?.scope!==scope || data.phrase!==expectedPhrase || !data.nonce || !data.counts ||
+          (scope==="keep-products" && (!data.retained || !Array.isArray(data.stock)))){
+          say("Reset API is not ready for the selected scope. Wait for the backend update before continuing. Nothing was deleted.");
+          return;
+        }
+        set(data);
+      } else {
         const { data } = await api.post("/admin/test-reset/apply", {
           ...values,
           nonce: plan.nonce,
@@ -342,77 +354,56 @@ export function ResetPanel() {
   return (
     <div className="kc-ops">
       <section>
-        <small>ADMINISTRATION　 /　 PERMANENT DELETION</small>
         <h2>Reset test data</h2>
-        <p>
-          This clears all trading records, including any real sales and
-          customers. Run only before launch while the store is idle. No backup
-          is created.
-        </p>
+        <p>This permanently clears trading records, including any real sales and customers. Run only when every record being removed is test data. No backup is created automatically.</p>
+        <fieldset disabled={busy || !!plan}>
+          <label>
+            Reset scope
+            <select value={scope} onChange={e=>{setScope(e.target.value);say("");}}>
+              <option value="keep-products">Reset transactions — keep products &amp; inventory</option>
+              <option value="all">Full reset — also delete products &amp; inventory</option>
+            </select>
+          </label>
+        </fieldset>
         <h3>Kept</h3>
-        <p>
-          Admin accounts, the walk-in placeholder, business settings, branding,
-          website media, integrations, newsletter subscriptions and opt-outs.
-          Uploaded Cloudinary files stay in storage.
-        </p>
+        <p>Admin accounts, the walk-in placeholder, business settings, branding, website media, integrations, supplier purchases, newsletter subscriptions and opt-outs. Uploaded Cloudinary files stay in storage.</p>
+        {preserve && <p><strong>Real products, photos, prices, costs, SKUs, variants, opening inventory, manual stock adjustments and product numbering remain.</strong> Current quantities remain unchanged; removed trading stock movements are consolidated into stock adjustments where needed.</p>}
         <h3>Deleted</h3>
-        <p>
-          Products and inventory, non-admin accounts, enquiries, custom orders,
-          sales, payments, returns, invoices and links, reviews, bags and
-          wishlists.
-        </p>
+        <p>{!preserve?"Products and inventory, ":""}Non-admin accounts, enquiries, orders, sales, payments, returns, invoices and links, reviews, bags and wishlists.</p>
         <h3>Numbering</h3>
-        <p>
-          Product, enquiry, order and POS invoice numbering restarts. Customer
-          numbering continues after retained IDs.
-        </p>
+        <p>{preserve?"Product and SKU sequences continue unchanged.":"Product numbering restarts."} Enquiry, order and invoice numbering restart. Customer numbering continues after retained IDs.</p>
         <form key={plan?.nonce || "preview"} onSubmit={run}>
           <fieldset disabled={busy}>
             {plan && (
               <>
-                <h3>
-                  {plan.mongo} · {plan.postgres}
-                </h3>
-                <strong>
-                  {plan.admins} admins kept · Next customer {plan.next}
-                </strong>
+                <h3>{plan.mongo} · {plan.postgres}</h3>
+                <strong>{plan.admins} admins kept · Next customer {plan.next}</strong>
+                {preserve && <><h3>Catalogue &amp; inventory kept</h3>
+                  <div className="ko-list">
+                    {Object.entries(plan.retained||{}).map(([k,v])=><div className="ko-row" key={k}>{k}<b>{v}</b></div>)}
+                  </div>
+                  <h3>Current stock retained</h3>
+                  {plan.stock?.length ? <div className="ko-list">{plan.stock.map((r,i)=><div className="ko-row" key={r.sku+":"+i}><span>{r.sku}</span><b>{Number(r.quantity)} (unchanged)</b></div>)}</div>:<p>No linked sale or return stock movements. All stock quantities remain unchanged.</p>}
+                </>}
+                <h3>Records to delete</h3>
                 <div className="ko-list">
                   {Object.entries(plan.counts).map(([k, v]) => (
-                    <div className="ko-row" key={k}>
-                      {k}
-                      <b>{v}</b>
-                    </div>
+                    <div className="ko-row" key={k}>{k}<b>{v}</b></div>
                   ))}
                 </div>
                 <label>
-                  Type DELETE ALL TEST DATA
-                  <input
-                    name="phrase"
-                    required
-                    pattern="DELETE ALL TEST DATA"
-                    autoComplete="off"
-                  />
+                  Type {plan.phrase}
+                  <input name="phrase" required pattern={plan.phrase} autoComplete="off" />
                 </label>
                 <label>
                   Private reset code
-                  <input
-                    type="password"
-                    name="code"
-                    required
-                    autoComplete="off"
-                  />
+                  <input type="password" name="code" required autoComplete="off" />
                 </label>
-                <button type="button" onClick={() => set(null)}>
-                  Cancel and keep everything
-                </button>
+                <button type="button" onClick={() => set(null)}>Cancel and keep everything</button>
               </>
             )}
             <button className="ko-primary">
-              {busy
-                ? "Checking…"
-                : plan
-                  ? "Permanently delete and reset"
-                  : "Preview affected records"}
+              {busy ? "Checking…" : plan ? preserve ? "Reset transactions and preserve products" : "Permanently delete and reset" : "Preview affected records"}
             </button>
           </fieldset>
         </form>
