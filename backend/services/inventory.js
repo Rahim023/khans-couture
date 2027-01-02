@@ -212,33 +212,37 @@ export async function openVariant(client, p, op) {
   return { id, delta: op.quantity };
 }
 
-export async function record(product, body, adminId) {
-  check(product && !product.isDemo, "Choose a real catalogue product");
-  const op = validateMovement(body,product.sellingUnit);
-  const client = await database().connect();
+// All mutations (single SKU and bulk) use the same locked balance and ledger path.
+async function applyMovement(client, product, op, adminId) {
+  let result;
+  if (op.type === "opening") result = await openVariant(client, product, op);
+  else {
+    const { rows } = await client.query(
+      `SELECT i.* FROM "Inventory" i JOIN "ProductReference" r ON r.id=i."productId"
+    WHERE i.id=$1 AND r."sourceType"='products' AND r."sourceId"=$2 AND i."variantId" IS NOT NULL FOR UPDATE OF i`,
+      [op.id, String(product._id)],
+    );
+    check(rows.length, "Unknown stock row", 404);
+    const next = adjustedQuantity(rows[0], op, product.sellingUnit);
+    await client.query(
+      'UPDATE "Inventory" SET quantity=$1,"updatedAt"=now() WHERE id=$2',
+      [next, op.id],
+    );
+    result = { id: op.id, delta: precision(next - Number(rows[0].quantity)) };
+  }
+  // Duplicate operation IDs roll back the transaction, including any balance change.
+  await client.query(
+    `INSERT INTO "StockMovement" (id,"inventoryId",type,quantity,reason,"adminId") VALUES ($1,$2,$3,$4,$5,$6)`,
+    [op.requestId, result.id, op.type, result.delta, op.reason, adminId],
+  );
+  return result;
+}
+
+async function transaction(db, work) {
+  const client = await db.connect();
   try {
     await client.query("BEGIN");
-    let result;
-    if (op.type === "opening") result = await openVariant(client, product, op);
-    else {
-      const { rows } = await client.query(
-        `SELECT i.* FROM "Inventory" i JOIN "ProductReference" r ON r.id=i."productId"
-    WHERE i.id=$1 AND r."sourceType"='products' AND r."sourceId"=$2 AND i."variantId" IS NOT NULL FOR UPDATE OF i`,
-        [op.id, String(product._id)],
-      );
-      check(rows.length, "Unknown stock row", 404);
-      const next = adjustedQuantity(rows[0], op, product.sellingUnit);
-      await client.query(
-        'UPDATE "Inventory" SET quantity=$1,"updatedAt"=now() WHERE id=$2',
-        [next, op.id],
-      );
-      result = { id: op.id, delta: precision(next - Number(rows[0].quantity)) };
-    }
-    // The primary key makes replay of an already committed request roll back.
-    await client.query(
-      `INSERT INTO "StockMovement" (id,"inventoryId",type,quantity,reason,"adminId") VALUES ($1,$2,$3,$4,$5,$6)`,
-      [op.requestId, result.id, op.type, result.delta, op.reason, adminId],
-    );
+    const result = await work(client);
     await client.query("COMMIT");
     return result;
   } catch (error) {
@@ -252,4 +256,66 @@ export async function record(product, body, adminId) {
   } finally {
     client.release();
   }
+}
+
+export async function record(product, body, adminId) {
+  check(product && !product.isDemo, "Choose a real catalogue product");
+  const op = validateMovement(body,product.sellingUnit);
+  return transaction(database(), client => applyMovement(client, product, op, adminId));
+}
+
+export const BULK_STOCK_LIMIT = 250;
+
+export function validateBulkRequest(body) {
+  const { type, reason, items } = body || {};
+  check(["purchase","sale","return","damage","correction"].includes(type),
+    "Choose an existing SKU movement.");
+  const note = field(reason, 180);
+  check(note, "Give a reason or receipt number");
+  check(Array.isArray(items) && items.length > 0 && items.length <= BULK_STOCK_LIMIT,
+    "Select 1 to " + BULK_STOCK_LIMIT + " stock lines.");
+  const ids = new Set(), requests = new Set();
+  const lines = items.map(item => {
+    check(item && typeof item === "object" && !Array.isArray(item), "Invalid stock line");
+    const productId = field(item.productId, 128);
+    const id = field(item.id, 80);
+    const requestId = field(item.requestId, 64);
+    check(productId && id && /^[a-f0-9-]{36}$/i.test(requestId), "Invalid stock line identity");
+    check(!ids.has(id) && !requests.has(requestId), "Duplicate stock line or operation ID");
+    ids.add(id); requests.add(requestId);
+    return {productId, id, requestId, type, reason: note, quantity: item.quantity, expected: item.expected};
+  });
+  return lines;
+}
+
+// One transaction for the entire selection: either every stock line and its audit
+// entry are saved, or none are. Lock SKU rows in a consistent order.
+export async function recordBulk(products, body, adminId, db) {
+  const lines = validateBulkRequest(body);
+  const byProduct = new Map(products.map(p => [String(p._id), p]));
+  const operations = lines.map(line => {
+    try {
+      const product = byProduct.get(line.productId);
+      check(product && !product.isDemo && product.status !== "archived",
+        "Catalogue product unavailable.", 404);
+      check(line.type !== "sale" || (product.status !== "draft" && product.salesChannels?.showroom !== false),
+        "Only published showroom products can be sold.");
+      return { product, op: validateMovement(line, product.sellingUnit) };
+    } catch (error) {
+      if (error instanceof StockError) error.rowId = line.id;
+      throw error;
+    }
+  }).sort((a,b) => a.op.id < b.op.id ? -1 : a.op.id > b.op.id ? 1 : 0);
+  return transaction(db || database(), async client => {
+    const results = [];
+    for (const { product, op } of operations) {
+      try {
+        results.push(await applyMovement(client, product, op, adminId));
+      } catch (error) {
+        if (error instanceof StockError) error.rowId = op.id;
+        throw error;
+      }
+    }
+    return results;
+  });
 }

@@ -39,6 +39,14 @@ The deploy command runs all pending repository migrations, including the origina
 4. Recheck each product and run the audit again. Check draft status, real photos, correct product codes, all variants and any differences from MongoDB. The shop must have an opening SKU for every standard product you intend to sell from stock before the switch.
 5. Only after reconciliation, change KC_INVENTORY_MODE to postgres and restart the backend. Missing SKU rows show zero. A database outage returns an error instead of trusting stale MongoDB counts. Test size selection, product details, the cart, the homepage count and out-of-stock requests in development.
 
+## Bulk stock movements
+
+In Admin → Inventory, filter stock by search, status, collection or channel, select existing SKU rows individually or select all matching results across pages, then choose **Bulk edit stock**. A batch can include up to 250 SKUs.
+
+Choose Add stock, Return stock, Record damage, Correct stock count or Record stock sale (available only for products enabled for showroom sales). Enter a shared quantity or override individual SKU quantities, including fractional metres for metre-based products. Correction is the new on-hand count, not a delta. Enter a reason and review the projected balances before recording.
+
+All selected changes and their stock movement entries are committed together in PostgreSQL. Stale on-hand quantities, insufficient unreserved stock, invalid units, duplicates, or unavailable products reject the batch without partial updates. Reload inventory and check history if the result cannot be confirmed. Existing SKU identifiers and product data are not edited; create missing SKUs through the existing single-product flow. Record stock sale only for an already-confirmed stock deduction; the editor does not create a POS sale, payment or invoice. No database migration is needed.
+
 ## Stock ownership
 
 MongoDB owns catalogue data, prices, photos, publication and collection membership. New product photos store the secure Cloudinary URL and public ID. Custom orders retain their URL arrays. Existing photos are not reuploaded. PostgreSQL stores a reference snapshot when SKUs are added. ProductReference uses sourceType products and the MongoDB ID as sourceId. Its title and price are reference values, not a second live catalogue. In postgres mode, stock for Products comes exclusively from Inventory quantity less reserved. The legacy signatures collection continues to use its own stock.

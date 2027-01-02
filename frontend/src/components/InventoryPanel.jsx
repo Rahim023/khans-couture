@@ -43,6 +43,14 @@ export default function InventoryPanel({ initialProduct, products, mode, onChang
     setResult(null);
     setVersion((v) => v + 1);
   }
+  function refreshBulkStock(saved) {
+    if (saved) {
+      try { localStorage.setItem("kc-stock-change", String(Date.now())); }
+      catch { /* Other tabs also refresh on focus and on a timer. */ }
+    }
+    refresh();
+    onChange();
+  }
   const selected = result?.rows.find((r) => r.id === rowId);
   async function save(e) {
     e.preventDefault();
@@ -91,7 +99,7 @@ export default function InventoryPanel({ initialProduct, products, mode, onChang
               : "Live mode. The shop shows on-hand stock minus reservations."}{" "}
             Record a sale only after it’s confirmed.
           </p>
-          <Stock {...{products,manage,editProduct,archive,busy}}/>
+          <Stock {...{products,manage,editProduct,archive,busy}} onStockChange={refreshBulkStock}/>
           <div ref={focus} style={{scrollMarginTop:90}}>
             {id&&<h2 className="font-serif text-2xl">{products.find(p=>p._id===id)?.title} · Stock and history</h2>}
           </div>

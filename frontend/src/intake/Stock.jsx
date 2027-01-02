@@ -1,6 +1,9 @@
 import React, { useState } from "react";
 import { useSettings } from "./Settings";
 import { labels } from "./batch";
+import { CheckSquare, Layers3 } from "lucide-react";
+import BulkStockMovement from "./BulkStockMovement";
+import { STOCK_BATCH_LIMIT } from "./stockMovements.mjs";
 const money = (n) =>
   n.toLocaleString("en-IN", {
     style: "currency",
@@ -13,6 +16,7 @@ export default function Stock({
   editProduct,
   archive,
   busy,
+  onStockChange,
 }) {
   const { cfg } = useSettings();
   const [query, search] = useState(""),
@@ -20,6 +24,8 @@ export default function Stock({
     [collection, choose] = useState(""),
     [page, jump] = useState(0),
     [channel, channelSet] = useState("");
+  const [selected, setSelected] = useState(new Set());
+  const [bulkTargets, setBulkTargets] = useState(null);
   const real = products.filter((p) => !p.isDemo && p.status !== "archived");
   const rows = real.flatMap((p) =>
     (p.balances?.length ? p.balances : [{}]).map((b) => {
@@ -65,6 +71,20 @@ export default function Stock({
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
+  const selectable = rows.filter(({b})=>b.id);
+  const matching = data.filter(({b})=>b.id);
+  const selectedRows = selectable.filter(({b})=>selected.has(b.id));
+  const inView = matching.filter(({b})=>selected.has(b.id)).length;
+  function toggle(id) {
+    setSelected(old=>{const next=new Set(old);if(next.has(id))next.delete(id);else next.add(id);return next});
+  }
+  function toggleMatching() {
+    setSelected(old=>{
+      const next = new Set(old), all=matching.every(({b})=>next.has(b.id));
+      for (const {b} of matching) {if(all)next.delete(b.id);else next.add(b.id)}
+      return next;
+    });
+  }
   const index = Math.min(page, Math.max(0, Math.ceil(data.length / 20) - 1));
   return (
     <div className="bi">
@@ -149,12 +169,30 @@ export default function Stock({
           <option value="showroom">Showroom enabled</option>
         </select></label>
       </div>
-      <p>{data.length} stock lines · Available = on hand − reserved</p>
+      <div className="kc-filter-results">
+        <span role="status">{data.length} stock lines · Available = on hand − reserved</span>
+        <div className="kc-select-actions">
+          <button type="button" disabled={busy||!matching.length} onClick={toggleMatching}><CheckSquare size={15}/>{matching.length&&inView===matching.length?"Deselect matching":"Select matching"} · {matching.length}</button>
+          {matching.length!==selectable.length&&<button type="button" disabled={busy||!selectable.length} onClick={()=>setSelected(new Set(selectable.map(({b})=>b.id)))}>Select all {selectable.length}</button>}
+        </div>
+      </div>
+      {!!selectedRows.length&&<div className="kc-selection-bar">
+        <div><strong>{selectedRows.length} selected stock lines</strong>{selectedRows.length>inView&&<small>{selectedRows.length-inView} outside current filters</small>}
+          {selectedRows.length>STOCK_BATCH_LIMIT&&<small>Select up to {STOCK_BATCH_LIMIT} stock lines per batch.</small>}</div>
+        <button type="button" onClick={()=>setSelected(new Set())}>Clear selection</button>
+        <button className="kc-selection-edit" type="button" disabled={busy||selectedRows.length>STOCK_BATCH_LIMIT} onClick={()=>setBulkTargets(selectedRows)}><Layers3 size={16}/> Bulk edit stock</button>
+      </div>}
+      {bulkTargets&&<BulkStockMovement targets={bulkTargets} onClose={()=>setBulkTargets(null)}
+        onDone={()=>{setSelected(new Set());onStockChange(true)}} onRefresh={()=>{setSelected(new Set());onStockChange(false)}}/>}
       {data
         .slice(index * 20, index * 20 + 20)
         .map(({ p, b, status, available }) => (
-          <div key={b.id || p._id} className="kc-stock">
-            {p.img ? <img src={p.img} alt="" loading="lazy" /> : <div />}
+          <div key={b.id || p._id} className="kc-stock kc-stock-selectable" data-selected={!!b.id&&selected.has(b.id)}>
+            <div className="kc-stock-thumb">
+              <input type="checkbox" aria-label={"Select stock "+(b.sku||p.title)} checked={!!b.id&&selected.has(b.id)} disabled={busy||!b.id}
+                onChange={()=>toggle(b.id)} title={!b.id?"Create a SKU before selecting stock":undefined}/>
+              {p.img ? <img src={p.img} alt="" loading="lazy"/> : <div className="kc-stock-placeholder"/>}
+            </div>
             <div>
               <b>{p.title}</b>
               <small>

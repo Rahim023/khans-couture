@@ -6,6 +6,7 @@ import { fields } from "../services/productFields.js";
 import {
   mode,
   record,
+  recordBulk,
   detail,
   withStock,
   validateMovement,
@@ -159,5 +160,15 @@ test(
       "admin",
     );
     assert.equal((await withStock([p]))[0].stock, 9);
+    const other = (await detail("p1")).rows.find(r=>r.id!==id);
+    const batch={type:"purchase",reason:"Batch receipt",items:[
+      {productId:"p1",id,expected:8,quantity:2,requestId:randomUUID()},
+      {productId:"p1",id:other.id,expected:other.quantity,quantity:1,requestId:randomUUID()},
+    ]};
+    await recordBulk([p],batch,"admin");
+    assert.equal((await withStock([p]))[0].stock,12);
+    const before=await detail("p1");
+    await assert.rejects(recordBulk([p],{...batch,items:batch.items.map((line,i)=>({...line,requestId:randomUUID(),expected:i===0?10:999}))},"admin"),/Stock changed/);
+    assert.deepEqual(await detail("p1"),before);
   },
 );

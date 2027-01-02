@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
 import {once} from "node:events";
 import express from "express";
 import jwt from "jsonwebtoken";
@@ -14,6 +15,7 @@ test("Inventory endpoints require the admin role and reject demo stock",async t=
  process.env.KC_INVENTORY_MODE="setup";
  t.mock.method(User,"findById",role=>({select:async()=>({role,_id:"example"})}));
  t.mock.method(Product,"findById",()=>({lean:async()=>({_id:"demo",isDemo:true})}));
+ t.mock.method(Product,"find",()=>({lean:async()=>[{_id:"demo",isDemo:true}]}));
  const app=express();
  app.use(express.json(),routes);
  const server=app.listen(0,"127.0.0.1");await once(server,"listening");
@@ -24,6 +26,14 @@ test("Inventory endpoints require the admin role and reject demo stock",async t=
  assert.equal((await request("user","/demo","POST")).status,403);
  assert.deepEqual(await (await request("admin")).json(),{mode:"setup"});
  assert.equal((await request("admin","/demo","POST")).status,404);
+ const bulk=(role,body)=>fetch(url+"/bulk-movement",{method:"POST",headers:{"Content-Type":"application/json",...(role?{Authorization:"Bearer "+jwt.sign({id:role},process.env.JWT_SECRET)}:{})},body:JSON.stringify(body)});
+ const body={type:"purchase",reason:"Test",items:[{productId:"demo",id:"a",requestId:randomUUID(),expected:1,quantity:1}]};
+ assert.equal((await bulk(null,body)).status,401);
+ assert.equal((await bulk("user",body)).status,403);
+ assert.equal((await bulk("admin",{...body,items:[]})).status,400);
+ assert.equal((await bulk("admin",body)).status,404);
+ process.env.KC_INVENTORY_MODE="mongo";
+ assert.equal((await bulk("admin",body)).status,409);
 });
 test("Product uploads retain Cloudinary public IDs and custom orders keep URL arrays",async t=>{
  for(const key of ["CLOUDINARY_CLOUD_NAME","CLOUDINARY_API_KEY","CLOUDINARY_API_SECRET"])process.env[key]="fixture";
