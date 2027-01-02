@@ -7,7 +7,6 @@ import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, ArrowLeft, ArrowRight } from "lucide-react";
 import Header, { Monogram } from "../components/Header";
-import Footer from "../components/Footer";
 import Featured, { useCatalogue } from "../storefront/Featured";
 import { collections } from "../storefront/brand";
 
@@ -244,7 +243,6 @@ export default function Home() {
           </a>
         </section>}
       </main>
-      <Footer />
     </>
   );
 }

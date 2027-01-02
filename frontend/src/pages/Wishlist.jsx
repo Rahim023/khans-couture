@@ -1,4 +1,3 @@
-import Footer from "../components/Footer";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { WishCard } from "../storefront/Selection";
@@ -44,7 +43,6 @@ export default function Wishlist() {
           )}
         </section>
       </main>
-      <Footer />
     </>
   );
 }

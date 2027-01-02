@@ -16,7 +16,8 @@ import {
   Heart,
   Search,
   SlidersHorizontal,
-  ArrowUpDown,
+  ChevronDown,
+  X,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -27,8 +28,9 @@ import { primaryImage } from "../storefront/catalogue";
 import { useWishlist } from "../pages/WishlistContext";
 import { useCart } from "../pages/CartContext";
 import { useCurrency } from "../context/CurrencyContext";
-import { Dialog, Foot, Photo, usePrice } from "./Common";
+import { Dialog, Photo, usePrice } from "./Common";
 import { SizeGuide } from "./SizeGuide";
+import {list,colours,available,fields,sorts,matches,filterKeys,filterLabel,resetFilters} from "./catalogueFilters.mjs";
 const descriptions = {
   bridals: ["Bridal", ""],
   "ready-to-wear": [
@@ -45,60 +47,6 @@ const descriptions = {
   ],
   all: ["All Pieces", "Explore the complete collection."],
 };
-const list = (v) => [v].flat().filter((t) => typeof t === "string" && t.trim());
-const colours = (p) => list(p.colours || p.colors);
-const available = (p) =>
-  p.inventoryMode==="postgres" ? p.variants?.some(v=>v.stock>0) : Number(p.stock)>0;
-const fields = {
-  "Garment type": (p) => list(p.category==="Garment"?"":p.category),
-  Fabric: (p) =>
-    list(
-      typeof p.fabric === "string"
-        ? p.fabric
-        : [p.fabric?.top, p.fabric?.bottom, p.fabric?.dupatta],
-    ),
-  Colour: colours,
-  Embroidery: (p) =>
-    list([p.embroidery?.type, ...list(p.embroidery?.techniques)]),
-  Occasion: (p) => list(p.occasion),
-  Size: (p) => list(p.sizes),
-  Availability: (p) => [available(p) ? "In stock" : "Out of stock"],
-  "Made to order": (p) => [p.madeToOrder?.available ? "Yes" : "No"],
-};
-const sorts = {
-  Featured: (p) => -Number(p.merchandising?.isFeatured || p.trending || 0),
-  "Newest first": (p) => -(Date.parse(p.createdAt) || 0),
-  "Price low to high": (p) => Number(p.price) || Infinity,
-  "Price high to low": (p) => -Number(p.price) || Infinity,
-  "Most popular": (p) =>
-    -Number(p.merchandising?.isBestseller || p.trending || 0),
-};
-function matches(p, q, convert) {
-  const term = (q.get("q") || "").toLowerCase().trim();
-  if (
-    term &&
-    ![
-      p.title,
-      p.name,
-      p.productCode,
-      ...Object.values(fields).flatMap((f) => f(p)),
-    ]
-      .join(" ")
-      .toLowerCase()
-      .includes(term)
-  )
-    return false;
-  const price = Number(convert(p.price));
-  if (
-    (q.get("min") && price < Number(q.get("min"))) ||
-    (q.get("max") && price > Number(q.get("max")))
-  )
-    return false;
-  return Object.entries(fields).every(
-    ([name, values]) =>
-      !q.has(name) || q.getAll(name).some((v) => values(p).includes(v)),
-  );
-}
 function HeartButton({ p }) {
   const { wishlist, addToWishlist, removeFromWishlist } = useWishlist();
   const saved = wishlist.some((i) =>
@@ -271,16 +219,10 @@ function Quick({ p, close, cloth }) {
         </span>
         <HeartButton p={p} />
         <h2>{p.title}</h2>
-        <p>{format(p)}</p>
+        <div className="kc-price-status"><span>{format(p)}</span>{!inStock && !p.isDemo && <span className="kc-demand-badge">Made on demand</span>}</div>
         <hr />
-        {p.madeToOrder?.available && (
-          <p>
-            Made to order{" "}
-            {p.madeToOrder.estimatedDays
-              ? "· " + p.madeToOrder.estimatedDays + " days"
-              : ""}
-          </p>
-        )}
+        {p.madeToOrder?.available && inStock && <p>Made on demand also available</p>}
+        {!inStock && p.madeToOrder?.estimatedDays>0 && <p>Estimated production: {p.madeToOrder.estimatedDays} days · Confirm by WhatsApp</p>}
         {cs.length > 0 && (
           <label>
             Colour
@@ -310,12 +252,7 @@ function Quick({ p, close, cloth }) {
               {sizes.map((v) => (
                 <button
                   key={v}
-                  disabled={
-                    tracked &&
-                    !variants.some(
-                      (x) => x.size === v && x.colour === colour && x.stock > 0,
-                    )
-                  }
+                  title={tracked && !variants.some(x=>x.size===v && x.colour===colour && Number(x.stock)>0) ? "Made on demand" : undefined}
                   aria-pressed={size === v}
                   onClick={() => {
                     if (requireLogin()) setSize(v);
@@ -351,62 +288,47 @@ function Quick({ p, close, cloth }) {
 }
 function Filter({ rows, q, apply, close }) {
   const { currency, convertPrice } = useCurrency();
-  const [draft, set] = useState(() => new URLSearchParams(q));
+  const [draft, set] = useState(() => {
+    const initial=new URLSearchParams(q);
+    if(initial.getAll("Availability").includes("Out of stock")) {
+      initial.delete("Availability","Out of stock");
+      if(!initial.getAll("Availability").includes("Made on demand")) initial.append("Availability","Made on demand");
+    }
+    return initial;
+  });
   function change(k, v, multi = false) {
-    let n = new URLSearchParams(draft);
-    if (multi) {
-      if (n.getAll(k).includes(v)) n.delete(k, v);
-      else n.append(k, v);
-    } else if (v) n.set(k, v);
-    else n.delete(k);
-    set(n);
+    set(current=>{
+      const n=new URLSearchParams(current);
+      if(multi) {
+        if(n.getAll(k).includes(v)) n.delete(k,v); else n.append(k,v);
+      } else if(v) n.set(k,v); else n.delete(k);
+      return n;
+    });
   }
+  const min=draft.get("min"),max=draft.get("max");
+  const invalid=[min,max].some(v=>v!==null&&(!Number.isFinite(Number(v))||Number(v)<0)) || (min!==null&&max!==null&&Number(min)>Number(max));
   const count = rows.filter((p) => matches(p, draft, convertPrice)).length;
   return (
-    <Dialog title="Filters" close={close} kind="at-drawer">
-      <h2>Filters</h2>
-      <h3>Price range · {currency}</h3>
-      <div className="at-pair">
-        {["min", "max"].map((k) => (
-          <label key={k}>
-            {k === "min" ? "Minimum" : "Maximum"}
-            <input
-              type="number"
-              min="0"
-              value={draft.get(k) || ""}
-              onChange={(e) => change(k, e.target.value)}
-            />
-          </label>
-        ))}
+    <Dialog title="Filters" close={close} kind="at-drawer kc-filter-drawer">
+      <div className="kc-drawer-heading"><h2>Refine your selection</h2><p>{count} matching designs</p></div>
+      <div className="kc-drawer-section">
+        <h3>Price range <span>{currency}</span></h3>
+        <div className="kc-filter-price">
+          {["min","max"].map(k=><label key={k}>{k==="min"?"Minimum":"Maximum"}<input type="number" min="0" step="0.01" inputMode="decimal" placeholder="Any" value={draft.get(k)||""} onChange={e=>change(k,e.target.value)}/></label>)}
+        </div>
+        {invalid&&<p role="alert" className="kc-filter-error">Enter a valid price range.</p>}
       </div>
-      {Object.entries(fields).map(([k, values]) => {
-        const options = [...new Set(rows.flatMap(values))].sort();
-        return (
-          !!options.length && (
-            <details key={k} open={["Colour", "Fabric"].includes(k)}>
-              <summary>{k}</summary>
-              <div className="at-pair">
-                {options.map((v) => (
-                  <label key={v}>
-                    <input
-                      type="checkbox"
-                      checked={draft.getAll(k).includes(v)}
-                      onChange={() => change(k, v)}
-                    />{" "}
-                    {v}
-                  </label>
-                ))}
-              </div>
-            </details>
-          )
-        );
+      {Object.entries(fields).filter(([k])=>k!=="Made to order"||draft.has(k)).map(([k,values])=>{
+        const options=[...new Set(rows.flatMap(values))].sort();
+        const selected=draft.getAll(k);
+        const without=new URLSearchParams(draft); without.delete(k);
+        const eligible=rows.filter(p=>matches(p,without,convertPrice));
+        return !!options.length&&<details className="kc-drawer-section" key={k} open={["Colour","Availability","Fabric"].includes(k)||selected.length>0}>
+          <summary>{k}{selected.length>0&&<span className="kc-filter-count">{selected.length}</span>}<ChevronDown size={16}/></summary>
+          <div className="kc-drawer-options">{options.map(v=><label key={v}><input type="checkbox" checked={selected.includes(v)} onChange={()=>change(k,v,true)}/><span>{v}</span><small>{eligible.filter(p=>values(p).includes(v)).length}</small></label>)}</div>
+        </details>;
       })}
-      <div className="at-actions">
-        <button onClick={() => set(new URLSearchParams())}>Reset</button>
-        <button className="at-btn" onClick={() => apply(draft)}>
-          Show {count} designs
-        </button>
-      </div>
+      <div className="kc-drawer-actions"><button type="button" onClick={()=>set(resetFilters(draft))}>Reset filters</button><button type="button" className="at-btn" disabled={invalid} onClick={()=>apply(draft)}>View {count} {count===1?"design":"designs"}</button></div>
     </Dialog>
   );
 }
@@ -578,50 +500,15 @@ function Catalogue({ collection }) {
           </section>
         )}
         <section id="catalogue" ref={grid} className="at-gridwrap">
-          <p className="at-mobile">{found.length} designs</p>
-          <div className="at-tools">
-            <button onClick={() => show("filter")}>
-              <SlidersHorizontal /> Filters
-            </button>
-            <span>{found.length} designs</span>
-            <button onClick={() => show("search")}>
-              <Search />
-              Search
-            </button>
-            <label>
-              <ArrowUpDown /> Sort by
-              <select
-                aria-label="Sort by"
-                value={q.get("sort") || "Featured"}
-                onChange={(e) => change("sort", e.target.value)}
-              >
-                {Object.keys(sorts).map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            </label>
+          <div className="kc-shop-toolbar">
+            <form className="kc-shop-search" key={q.get("q")||""} onSubmit={e=>{e.preventDefault();change("q",e.target.elements.term.value.trim())}}>
+              <Search size={18}/><input name="term" type="search" aria-label="Search this collection" defaultValue={q.get("q")||""} placeholder="Search designs, fabrics, colours…"/><button type="submit" aria-label="Search designs">Search</button>
+            </form>
+            <button className="kc-shop-filter" onClick={()=>show("filter")}><SlidersHorizontal size={18}/> Filters{[...q].filter(([k])=>filterKeys.has(k)).length>0&&<span className="kc-filter-count">{[...q].filter(([k])=>filterKeys.has(k)).length}</span>}</button>
+            <label className="kc-shop-sort"><span>Sort by</span><select aria-label="Sort by" value={q.get("sort")||"Featured"} onChange={e=>change("sort",e.target.value)}>{Object.keys(sorts).map(t=><option key={t}>{t}</option>)}</select><ChevronDown size={16}/></label>
           </div>
-          {Array.from(q.keys()).some((k) => k !== "page") && (
-            <div className="at-chips">
-              {[...q]
-                .filter(([k]) => k !== "page")
-                .map(([k, v]) => (
-                  <button
-                    key={k + v}
-                    onClick={() => {
-                      const n = new URLSearchParams(q);
-                      n.delete(k, v);
-                      update(n);
-                    }}
-                  >
-                    {k === "q" ? "Search" : k} · {v} ×
-                  </button>
-                ))}
-              <button onClick={() => update(new URLSearchParams())}>
-                Clear all
-              </button>
-            </div>
-          )}
+          <div className="kc-shop-results"><span role="status">{rows?found.length+" of "+rows.length+" designs":"Loading designs…"}</span>{[...q].some(([k])=>filterKeys.has(k)||k==="q")&&<button onClick={()=>update(resetFilters(q,true))}>Clear filters</button>}</div>
+          {[...q].some(([k])=>filterKeys.has(k)||k==="q")&&<div className="kc-shop-chips">{[...q].filter(([k])=>filterKeys.has(k)||k==="q").map(([k,v])=><button key={k+v} aria-label={"Remove "+filterLabel(k,v)} onClick={()=>{const n=new URLSearchParams(q);n.delete(k,v);update(n)}}>{filterLabel(k,v)}<X size={14}/></button>)}</div>}
           {error && (
             <p role="alert">
               {error}{" "}
@@ -644,7 +531,7 @@ function Catalogue({ collection }) {
               No designs found.{" "}
               <button
                 className="at-under"
-                onClick={() => update(new URLSearchParams())}
+                onClick={() => update(resetFilters(q,true))}
               >
                 Reset filters
               </button>
@@ -660,10 +547,9 @@ function Catalogue({ collection }) {
                     {p.title}
                   </h3>
                   <Score stats={ratings?.get(String(p._id))}/>
-                  {format(p)}
-                  {!available(p) && <small>Out of stock</small>}
+                  <span className="kc-price-status"><span>{format(p)}</span>{!available(p) && !p.isDemo && <span className="kc-demand-badge">Made on demand</span>}</span>
                 </button>
-                {!available(p)&&<RequestPiece product={p}/>}
+                {!available(p)&&!p.isDemo&&<RequestPiece product={p}/>}
               </article>
             ))}
           </div>
@@ -701,28 +587,8 @@ function Catalogue({ collection }) {
             </nav>
           )}
         </section>
-        <Foot />
         {dialog === "filter" && (
           <Filter rows={rows || []} q={q} apply={update} close={close} />
-        )}
-        {dialog === "search" && (
-          <Dialog title="Search designs" close={close}>
-            <h2>Search {title}</h2>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                change("q", e.target.elements.term.value.trim());
-              }}
-            >
-              <input
-                name="term"
-                autoFocus
-                defaultValue={q.get("q") || ""}
-                placeholder="Name, fabric, colour or product code"
-              />
-              <button className="at-btn">Search</button>
-            </form>
-          </Dialog>
         )}
         {currentPiece && (
           <Quick

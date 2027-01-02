@@ -31,7 +31,7 @@ export default function FAQ() {
             </>,
           ],
           [
-            "Can I ask about a sold-out piece?",
+            "How can I request a made-on-demand piece?",
             "Send the product name or a screenshot and the size and colour you need. We can check for more stock or discuss whether a similar design can be made.",
           ],
         ]}

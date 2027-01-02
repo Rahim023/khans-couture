@@ -1,8 +1,9 @@
 import { useMember } from "../access/Member";
+import "../storefront/storefront.css";
 import {FaInstagram,FaWhatsapp,FaFacebookF} from "react-icons/fa";
 import {useShop} from "../business/shop";
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { MapPin, ArrowUpRight, Clock3, Phone, Mail } from "lucide-react";
 import { api } from "../services/api";
 import { collections } from "../storefront/brand";
@@ -10,6 +11,8 @@ import { validateWhatsAppNumber } from "../utils/whatsapp";
 
 function Newsletter() {
   const { token, state } = useMember();
+  const location=useLocation();
+  const signInState=["/login","/signup"].includes(location.pathname)?location.state:state;
   const shop=useShop();
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -24,7 +27,7 @@ function Newsletter() {
   return <form className="kc-subscribe" onSubmit={e=>e.preventDefault()}>
     <Link to="/">{shop.name.toUpperCase()}</Link>
     <p>New collections, invitations and offers by email. Unsubscribe anytime.</p>
-    {!token ? <Link to="/login" className="kc-subscribe-link" state={state}>Sign in to subscribe or unsubscribe</Link> :
+    {!token ? <Link to="/login" className="kc-subscribe-link" state={signInState}>Sign in to subscribe or unsubscribe</Link> :
     <p>{[true,false].map(join=><button key={String(join)} type="button" disabled={busy} style={{width:"auto",background:"transparent",color:"inherit",padding:"8px 15px 8px 0",textDecoration:"underline"}} onClick={()=>change(join)}>{join?"Subscribe":"Unsubscribe"}</button>)}</p>}
     <p role="status">{status}</p>
   </form>;

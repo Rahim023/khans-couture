@@ -4,7 +4,6 @@ import { motion, useAnimation, useInView } from "framer-motion";
 import { LucideSearch, Filter } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
 import LoginGuard from "../components/LoginGuard";
 import ProductCard from "../components/ProductCard";
 import BlurText from "../components/BlurText";
@@ -376,7 +375,6 @@ export default function Kurtis() {
         </motion.div>
       </section>
 
-      <Footer />
     </div>
   );
 }

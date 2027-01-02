@@ -1,6 +1,5 @@
 import {useMemberUpdates} from "../studio/DeskActivity";
 import Reviews from "../reviews/Reviews";
-import Footer from "../components/Footer";
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
@@ -62,7 +61,6 @@ export default function Account() {
             <button type="button" onClick={() => navigate("/login")} className="at-btn mt-6">Sign in</button></>}
           </section>
         </main>
-        <Footer />
       </>
     );
   }
@@ -117,7 +115,6 @@ export default function Account() {
         </div>
         {!user.isAdmin&&user.role!=="admin"&&<Reviews mine orders={orders}/>}
       </main>
-      <Footer />
     </>
   );
 }

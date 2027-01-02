@@ -769,9 +769,10 @@ export default function Studio({ page, request, initial, go }) {
           {customers ? "Add visitor" : "New showroom order"}
         </button>
       </header>
-      <div className="kd-filters">
+      <div className="kc-register-filter-head"><strong>Filter records</strong><button className="kc-filter-reset" disabled={!channel&&!kind&&!stage&&!term&&filter==="All"} onClick={()=>{setChannel("");setKind("");setStage("");search("");choose("All");move(0)}}>Reset filters</button></div>
+      <div className="kd-filters kc-admin-filterbar">
         {!reviewing && (
-          <select
+          <label className="kc-filter-field">Channel<select
             aria-label="Channel"
             value={channel}
             onChange={(e) => {
@@ -782,11 +783,11 @@ export default function Studio({ page, request, initial, go }) {
             <option value="">All channels</option>
             <option value="showroom">Showroom</option>
             <option value="website">Website</option>
-          </select>
+          </select></label>
         )}
         {!customers && (
           <>
-            <select
+            <label className="kc-filter-field">Order type<select
               aria-label="Order type"
               value={kind}
               onChange={(e) => {
@@ -797,8 +798,8 @@ export default function Studio({ page, request, initial, go }) {
               <option value="">All types</option>
               <option value="bridal">Bridal</option>
               <option value="regular">Regular</option>
-            </select>
-            <select
+            </select></label>
+            <label className="kc-filter-field">Stage<select
               aria-label="Stage"
               value={stage}
               onChange={(e) => {
@@ -812,10 +813,10 @@ export default function Studio({ page, request, initial, go }) {
                   {label(k)}
                 </option>
               ))}
-            </select>
+            </select></label>
           </>
         )}
-        <select
+        <label className="kc-filter-field">Worklist<select
           aria-label="Worklist"
           value={filter}
           onChange={(e) => {
@@ -838,7 +839,7 @@ export default function Studio({ page, request, initial, go }) {
                   : all.filter(test).length}
               </option>
             ))}
-        </select>
+        </select></label>
       </div>
       {customers && !reviewing && (
         <div className="kc-directory-bar">

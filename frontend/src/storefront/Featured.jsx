@@ -53,13 +53,13 @@ function Piece({ product,ratings }) {
         </div>
         <h3>{product.isDemo && "Demo · "}{product.title || product.name}</h3>
         <Score stats={ratings?.get(String(id))}/>
-        {product.price != null
+        <span className="kc-price-status kc-feature-price"><span>{product.price != null
           ? new Intl.NumberFormat("en-IN", {
               style: "currency",
               currency,
               minimumFractionDigits: 0,
             }).format(Number(convertPrice(product.price))) + (product.sellingUnit==="metre" ? " / m" : "")
-          : "Price on request"}
+          : "Price on request"}</span>{!product.isDemo && (product.inventoryMode==="postgres" ? !product.variants?.some(v=>Number(v.stock)>0) : product.stock!=null&&Number(product.stock)<=0) && <span className="kc-demand-badge">Made on demand</span>}</span>
       </Link>
       <button
         aria-label={"Save " + product.title}

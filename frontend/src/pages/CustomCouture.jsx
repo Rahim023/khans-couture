@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
 import CustomizeModal from "../components/CustomizeModal";
 
 export default function CustomCouture() {
@@ -33,7 +32,6 @@ export default function CustomCouture() {
           navigate("/", { replace: true });
         }} />
       )}
-      <Footer />
     </div>
   );
 }

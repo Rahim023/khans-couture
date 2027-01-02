@@ -12,6 +12,7 @@ import CustomOrder from "../models/CustomOrder.js";
 import { nextCustomerId, nextEnquiryId } from "../services/idService.js";
 import {mode,withStock,database} from "../services/inventory.js";
 import {fields} from "../services/productFields.js";
+import {parseBulkProductEdit,validateBulkProduct} from "../services/bulkProductEdit.js";
 import { uploadImageDetails } from "../services/imageUpload.js";
 
 const cleanText = (value) => String(value ?? "").trim();
@@ -136,6 +137,52 @@ export const updateAdminProduct=async(req,res)=>{
   if(!product)return res.status(409).json({message:"Product changed. Refresh the catalogue."});
   res.json(product);
  }catch(e){res.status(400).json({message:e.message})}
+};
+export const bulkEditAdminProducts = async (req,res) => {
+ let edit;
+ try { edit = parseBulkProductEdit(req.body, mode()); }
+ catch(e) { return res.status(400).json({message:e.message}); }
+ try {
+  const products = await Product.find({_id:{$in:edit.ids}}).lean();
+  const current = new Map(products.map(p=>[String(p._id),p]));
+  const results = [];
+  // Each selected row is validated independently, with an explicit result.
+  // Financial reference values and catalogue metadata are synchronized per product.
+  for (const id of edit.ids) {
+   const product = current.get(id);
+   let connection;
+   try {
+    const {updates,cost} = validateBulkProduct(product,edit);
+    // Lock and update only the selected financial columns. Roll back the SQL
+    // change if the corresponding catalogue update cannot be saved.
+    if (mode()!=="mongo" && (cost !== undefined || updates.price !== undefined)) {
+      connection=await database().connect();
+      await connection.query("BEGIN");
+      const reference=await connection.query(
+        `UPDATE "ProductReference" SET "sellingPriceInr"=COALESCE($1,"sellingPriceInr"),
+          "costPriceInr"=COALESCE($2,"costPriceInr"),"updatedAt"=NOW()
+          WHERE "sourceType"='products' AND "sourceId"=$3`,
+        [updates.price??null,cost??null,id]
+      );
+      if(!reference.rowCount&&cost!==undefined) throw Error("Create an opening SKU in Inventory before setting cost.");
+    }
+    const guard={_id:id,status:{$ne:"archived"},isDemo:{$ne:true},...(product.updatedAt?{updatedAt:product.updatedAt}:{})};
+    const saved = await Product.findOneAndUpdate(
+      guard,Object.keys(updates).length?{$set:updates}:{$currentDate:{updatedAt:true}},
+      {new:true,runValidators:true}
+    );
+    if (!saved) throw Error("Product changed. Refresh and try again.");
+    if(connection)await connection.query("COMMIT");
+    results.push({id,title:product.title,ok:true});
+   } catch(e) {
+    if(connection)await connection.query("ROLLBACK").catch(()=>{});
+    results.push({id,title:product?.title||id,ok:false,message:e.message||"Could not update this product."});
+   } finally { connection?.release(); }
+  }
+  return res.json({results});
+ } catch {
+  return res.status(503).json({message:"Could not load selected products. Refresh before retrying."});
+ }
 };
 export const deleteAdminProduct=async(req,res)=>{
  try{

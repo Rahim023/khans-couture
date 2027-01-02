@@ -312,36 +312,6 @@
   background: var(--w);
   color: white;
 }
-.at-foot {
-  padding: 34px var(--pad) 24px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  background: var(--p);
-  border-top: 1px solid var(--d);
-  gap: 24px;
-  font-size: 13px;
-}
-.at-foot div a {
-  font: 500 21px var(--s);
-  letter-spacing: 3px;
-  color: var(--w);
-}
-.at-foot p {
-  margin-top: 12px;
-}
-.at-foot nav {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 16px 3vw;
-}
-.at-foot small {
-  width: 100%;
-  border-top: 1px solid var(--d);
-  padding-top: 19px;
-}
 .at-dialog {
   color: inherit;
   background: white;
@@ -757,10 +727,6 @@
   .at-consult img {
     display: none;
   }
-  .at-foot {
-    justify-content: center;
-    text-align: center;
-  }
 }
 @media (max-width: 760px) {
   .at {
@@ -972,3 +938,55 @@
 .at .at-quick section > .at-heart {
   top: 8px;
 }
+
+/* Catalogue toolbar and filter drawer */
+.kc-shop-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;padding:16px;border:1px solid #e5ded2;border-radius:12px;background:#faf8f4;align-items:center;margin:0 0 12px}
+.kc-shop-search,.kc-shop-sort,.kc-shop-filter{min-height:46px;display:flex;align-items:center;gap:10px;border:1px solid #e0d8cb;border-radius:8px;background:white;color:#541827;box-sizing:border-box}
+.kc-shop-search{padding:0 10px;min-width:0}
+.kc-shop-search input{min-width:0!important;flex:1;width:100%;height:44px;border:0!important;background:transparent!important;padding:0!important;outline:none}
+.kc-shop-search:focus-within,.kc-shop-sort:focus-within{outline:2px solid #a68552;outline-offset:1px}
+.kc-shop-search button{border:0;background:none;color:#541827;font-weight:600;padding:8px 5px}
+.kc-shop-filter{padding:0 16px;font-weight:600;white-space:nowrap}
+.kc-shop-filter:hover{background:#f1e7db;border-color:#a68552}
+.kc-filter-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 4px;border-radius:999px;color:white;background:#541827;font-size:11px;line-height:1}
+.kc-shop-sort{position:relative;padding:0 12px;white-space:nowrap}
+.kc-shop-sort>span{font-size:11px;color:#827467}
+.kc-shop-sort select{border:0!important;appearance:none;background:transparent!important;color:#541827;padding:0 23px 0 0!important;min-height:44px;max-width:180px;outline:0}
+.kc-shop-sort>svg{position:absolute;right:10px;pointer-events:none}
+.kc-shop-results{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:#75675d;margin:12px 0 18px}
+.kc-shop-results button{background:none;border:none;text-decoration:underline;text-underline-offset:3px;color:#541827;font-weight:600}
+.kc-shop-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.kc-shop-chips button{display:flex;align-items:center;gap:8px;background:#f5eee3;border:1px solid #e0d4c2;border-radius:999px;padding:7px 11px;color:#541827;font-size:12px}
+.kc-filter-drawer>div{padding:38px 24px 0}
+.kc-drawer-heading h2{font-size:1.65rem;margin:0 0 5px}
+.kc-drawer-heading p{font-size:13px;color:#76685d;margin:0 0 18px}
+.kc-drawer-section{border-top:1px solid #e6dfd5;padding:16px 0}
+.kc-drawer-section h3,.kc-drawer-section summary{font-size:14px;font-weight:600;line-height:1.4;color:#541827;display:flex;align-items:center;gap:8px;margin:0 0 12px;list-style:none;cursor:pointer}
+.kc-drawer-section h3{font-size:14px;font-weight:600;cursor:default}
+.kc-drawer-section h3 span{font-size:12px;color:#827467;margin-left:auto}
+.kc-drawer-section summary::-webkit-details-marker{display:none}
+.kc-drawer-section summary svg{margin-left:auto;transition:transform .18s}
+.kc-drawer-section[open] summary svg{transform:rotate(180deg)}
+.kc-filter-price{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kc-filter-price label{font-size:12px;display:grid;gap:6px;color:#716154}
+.kc-filter-price input{width:100%;border:1px solid #ded5c8!important;border-radius:7px;padding:10px!important;min-height:44px;background:#fcfaf7!important;box-sizing:border-box;appearance:textfield}
+.kc-filter-price input::-webkit-inner-spin-button,.kc-filter-price input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.kc-drawer-options{display:grid;gap:6px;max-height:280px;overflow:auto}
+.kc-drawer-options label{display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:6px;cursor:pointer;font-size:13px;min-height:38px}
+.kc-drawer-options label:has(input:checked){background:#f6eee4;color:#541827}
+.kc-drawer-options label:hover{background:#f8f4ef}
+.kc-drawer-options input{accent-color:#541827;width:17px;height:17px;margin:0}
+.kc-drawer-options small{margin-left:auto;color:#8c7d6e}
+.kc-drawer-actions{position:sticky;bottom:0;background:white;border-top:1px solid #e6dfd5;padding:12px 0;display:grid;grid-template-columns:1fr 1.5fr;align-items:center;gap:10px;z-index:1}
+.kc-drawer-actions button{min-height:44px;border-radius:7px}
+.kc-drawer-actions button:first-child{border:1px solid #e0d8cb;color:#541827;background:white}
+.kc-drawer-actions .at-btn{margin:0}
+.kc-drawer-actions button:disabled{opacity:.5;cursor:not-allowed}
+.kc-filter-error{font-size:12px;color:#9b351c}
+.at-grid .kc-price-status{margin-top:6px;margin-bottom:4px}
+.at-quick .kc-price-status{justify-content:flex-start}
+@media(max-width:680px){.kc-shop-toolbar{grid-template-columns:1fr 1fr;padding:10px;gap:8px}.kc-shop-search{grid-column:1/-1}.kc-shop-filter{justify-content:center;padding:0 8px}.kc-shop-sort{padding:0 8px;min-width:0}.kc-shop-sort>span{display:none}.kc-shop-sort select{width:100%;max-width:none;font-size:12px}.kc-shop-sort>svg{right:8px}.kc-shop-results{font-size:12px}.kc-price-status{gap:5px 8px}.kc-demand-badge{font-size:10px;padding:3px 7px}.kc-filter-drawer>div{padding:35px 18px 0}}
+.kc-signature-toolbar{grid-template-columns:minmax(130px,1fr) repeat(3,minmax(0,auto))}
+.kc-feature-price{justify-content:flex-start;margin:7px 0}
+@media(max-width:900px){.kc-signature-toolbar{grid-template-columns:repeat(3,minmax(0,1fr))}.kc-signature-toolbar .kc-shop-search{grid-column:1/-1}}
+@media(max-width:530px){.kc-signature-toolbar{grid-template-columns:1fr 1fr}.kc-signature-toolbar .kc-shop-sort:last-child{grid-column:1/-1}}

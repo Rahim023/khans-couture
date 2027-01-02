@@ -1,10 +1,10 @@
 import { applyHead } from "./search.mjs";
-import {LeaveNewsletter} from "./components/Footer";
+import Footer, {LeaveNewsletter} from "./components/Footer";
 import Member from "./access/Member";
 import { MediaProvider } from "./media/Media";
 import {watchShop} from "./business/shop";
 import React, { useEffect } from "react";
-import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, useLocation, Navigate, Outlet } from "react-router-dom";
 
 // 🔹 Context Providers
 import ShoppingNotice from "./components/ShoppingNotice";
@@ -45,6 +45,14 @@ const ReviewPage = React.lazy(() => import("./reviews/ReviewPage"));
 const Journal = React.lazy(() => import("./atelier/Journal"));
 const Order = React.lazy(() => import("./atelier/Order"));
 const Account = React.lazy(() => import("./pages/Account"));
+
+function StorefrontLayout() {
+  const {pathname}=useLocation();
+  return <>
+    <Outlet />
+    <Footer key={pathname} />
+  </>;
+}
 
 function PageRecovery({ children }) {
   const location = useLocation();
@@ -89,73 +97,65 @@ export default function App() {
           <ScrollToTop />
           <ShoppingNotice />
           <PageRecovery><React.Suspense fallback={<p role="status" className="p-6">Loading…</p>}><Routes>
-            <Route path="/unsubscribe" element={<LeaveNewsletter/>}/>
+            {/* The original full footer is mounted once for every storefront page. */}
+            <Route element={<StorefrontLayout />}>
+              <Route path="/unsubscribe" element={<LeaveNewsletter />} />
+              <Route element={<Member />}>
+                <Route path="/bridal-enquiry" element={<Order key="bridal" bridal />} />
+                <Route path="/custom-order" element={<Order key="custom" />} />
+                <Route path="/cart" element={<Cart />} />
+                <Route path="/checkout" element={<Checkout />} />
+                <Route path="/orders" element={<OrderStatus />} />
+                <Route path="/reviews" element={<ReviewPage />} />
+                <Route path="/my-atelier" element={<Journal />} />
+                <Route path="/account" element={<Account />} />
+                <Route path="/order-status/:orderId" element={<OrderStatus />} />
+                <Route path="/order-status" element={<OrderStatus />} />
+                <Route path="/wishlist" element={<Wishlist />} />
+              </Route>
+
+              <Route path="/" element={<Home />} />
+              <Route path="/ready-to-wear" element={<Shop collection="ready-to-wear" />} />
+              <Route path="/bridals" element={<Shop collection="bridals" />} />
+              <Route path="/luxury-pret" element={<Shop collection="luxury-pret" />} />
+              <Route path="/unstitched" element={<Shop collection="unstitched" />} />
+              <Route path="/products" element={<Shop />} />
+              <Route path="/product/:id" element={<ProductPage />} />
+              <Route path="/signature-collection" element={<CollectionPage mode="signature" />} />
+              <Route path="/signature-series" element={<CollectionPage mode="signature" />} />
+              <Route path="/signature/:slug" element={<SignatureProductPage />} />
+
+              <Route path="/payment/:orderId" element={<Navigate to="/cart" replace />} />
+              <Route path="/payment-success/:orderId" element={<Navigate to="/cart" replace />} />
+
+              <Route path="/returns" element={<ReturnPolicy />} />
+              <Route path="/shipping" element={<Shipping />} />
+              <Route path="/faq" element={<FAQ />} />
+              <Route path="/contact" element={<Contact />} />
+              <Route path="/terms" element={<Terms />} />
+              <Route path="/our-story" element={<OurStory />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/signup" element={<Signup />} />
+
+              <Route
+                path="*"
+                element={
+                  <div className="flex items-center justify-center h-screen text-center">
+                    <h1 className="text-3xl font-bold text-red-600">
+                      404 – Page Not Found
+                    </h1>
+                  </div>
+                }
+              />
+            </Route>
+
+            {/* Do not add storefront navigation to business tools or printable invoices. */}
             <Route element={<Member />}>
-              <Route path="/bridal-enquiry" element={<Order key="bridal" bridal />} />
-              <Route path="/custom-order" element={<Order key="custom" />} />
-              <Route path="/cart" element={<Cart />} />
-              <Route path="/checkout" element={<Checkout />} />
-              <Route path="/orders" element={<OrderStatus />} />
-              <Route path="/reviews" element={<ReviewPage />} />
-              <Route path="/my-atelier" element={<Journal />} />
-              <Route path="/account" element={<Account />} />
-              <Route path="/order-status/:orderId" element={<OrderStatus />} />
-              <Route path="/order-status" element={<OrderStatus />} />
-              <Route path="/wishlist" element={<Wishlist />} />
               <Route path="/admin/custom-orders" element={<AdminCustomOrders />} />
               <Route path="/admin/orders" element={<AdminOrders />} />
               <Route path="/admin" element={<AdminDashboard />} />
             </Route>
-
-            {/* 🔹 Home */}
             <Route path="/invoice" element={<SharedInvoice />} />
-            <Route path="/" element={<Home />} />
-
-            {/* 🔹 Kurtis */}
-            <Route path="/ready-to-wear" element={<Shop collection="ready-to-wear" />} />
-
-            {/* 🔹 Main Sections */}
-            <Route path="/bridals" element={<Shop collection="bridals" />} />
-            <Route path="/luxury-pret" element={<Shop collection="luxury-pret" />} />
-            <Route path="/unstitched" element={<Shop collection="unstitched" />} />
-
-            {/* 🔹 Women Subcategories */}
-           
-            <Route path="/product/:id" element={<ProductPage />} />
-
-            {/* ⭐ NEW PAYMENT ROUTES ⭐ */}
-            <Route path="/payment/:orderId" element={<Navigate to="/cart" replace />} />
-            <Route path="/payment-success/:orderId" element={<Navigate to="/cart" replace />} />
-
-            {/* 🔹 Static informational pages */}
-            <Route path="/returns" element={<ReturnPolicy />} />
-            <Route path="/shipping" element={<Shipping />} />
-            <Route path="/faq" element={<FAQ />} />
-            <Route path="/contact" element={<Contact />} />
-            <Route path="/terms" element={<Terms />} />
-            <Route path="/our-story" element={<OurStory />} />
-
-            {/* 🔹 Authentication */}
-            <Route path="/login" element={<Login />} />
-            <Route path="/signup" element={<Signup />} />
-
-            {/* 🔹 Signature Series */}
-            <Route path="/products" element={<Shop />} />
-            <Route path="/signature-collection" element={<CollectionPage mode="signature" />} />
-            <Route path="/signature-series" element={<CollectionPage mode="signature" />} />
-            <Route path="/signature/:slug" element={<SignatureProductPage />} />
-
-            {/* 🔹 404 Page */}
-            <Route
-              path="*"
-              element={
-                <div className="flex items-center justify-center h-screen text-center">
-                  <h1 className="text-3xl font-bold text-red-600">
-                    404 – Page Not Found
-                  </h1>
-                </div>
-              }
-            />
           </Routes></React.Suspense></PageRecovery>
         </Router></MediaProvider>
       </WishlistProvider>

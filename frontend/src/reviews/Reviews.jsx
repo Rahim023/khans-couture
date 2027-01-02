@@ -380,11 +380,11 @@ export default function Reviews({
       )}
       {admin && <div className="kr-tools">
         <input type="search" aria-label="Search reviews" placeholder="Customer, piece or review…" value={query} maxLength={80} onChange={e=>type(e.target.value)}/>
-        <select aria-label="Filter ratings" value={stars} onChange={e=>{rate(e.target.value);move(1)}}>
+        <label className="kc-filter-field">Rating<select aria-label="Filter ratings" value={stars} onChange={e=>{rate(e.target.value);move(1)}}>
           <option value="">All ratings</option>{[5,4,3,2,1].map(n=><option key={n} value={n}>{n} star{n===1?"":"s"}</option>)}
-        </select>
+        </select></label>
         <label><input type="checkbox" checked={photos} onChange={e=>{withPhotos(e.target.checked);move(1)}}/> With photos</label>
-        <span>{data ? data.total+" "+status : "Loading…"}</span>
+        <button className="kc-filter-reset" disabled={!query&&!stars&&!photos} onClick={()=>{type("");rate("");withPhotos(false);move(1)}}>Reset filters</button><span>{data ? data.total+" "+status : "Loading…"}</span>
       </div>}
       {editor && (
         <Editor

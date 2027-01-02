@@ -4,7 +4,6 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowLeft } from "lucide-react";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
 import { useShop } from "../business/shop";
 import "../storefront/care.css";
 
@@ -146,7 +145,6 @@ export default function OurStory() {
           </Link>
         </motion.section>
       </main>
-      <Footer />
     </>
   );
 }

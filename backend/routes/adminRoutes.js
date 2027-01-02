@@ -21,6 +21,7 @@ import {
   deleteAdminUser,
   createAdminProduct,
   updateAdminProduct,
+  bulkEditAdminProducts,
   deleteAdminProduct,
   updateAdminOrder,
   updateAdminCustomOrder,
@@ -61,6 +62,7 @@ router.get("/custom-orders", getAdminCustomOrders);
 router.get("/users", getAdminUsers);
 router.put("/users/:id/role", updateAdminUserRole);
 router.delete("/users/:id", deleteAdminUser);
+router.post("/products/bulk-edit", bulkEditAdminProducts);
 router.post("/products", productUpload.single("image"), createAdminProduct);
 router.put("/products/:id", productUpload.single("image"), updateAdminProduct);
 router.delete("/products/:id", deleteAdminProduct);

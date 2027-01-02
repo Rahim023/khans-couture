@@ -98,7 +98,7 @@ export async function checkBag(cart, signal) {
       const amount = Number(((totals.get(key) || 0) + Number(i.quantity)).toFixed(2));
       totals.set(key, amount);
       if (!available(p) || stock <= 0)
-        throw Object.assign(Error(i.title + " is out of stock for this selection. Remove it or choose another option."),{soldOut:{item:i,product:p}});
+        throw Object.assign(Error(i.title + " is made on demand for this selection. Request it on WhatsApp or choose another option."),{soldOut:{item:i,product:p}});
       if (amount > stock)
         throw Error(i.title + " has only " + stock + " available. Reduce the quantity in your bag.");
       if (
@@ -250,7 +250,7 @@ export function Selection({ items, close, move }) {
                     {p?.title || item.title}　{p && format(p)}
                   </label>
                   {!available(p) ? (
-                    <><p>{error || "Currently unavailable"}</p>{p && <RequestPiece product={p} colour={colour} size={size}/>}</>
+                    <><p>{error || (p ? "Made on demand" : "No longer listed")}</p>{p && <RequestPiece product={p} colour={colour} size={size}/>}</>
                   ) : (
                     include && (
                       <div className="cf-fields">
@@ -374,8 +374,8 @@ export function WishCard({ item, remove }) {
           {p?.title || item.title}
         </Link>
       </h2>
-      <p>{format(p || item)}</p>
-      <small>
+      <div className="kc-price-status"><span>{format(p || item)}</span>
+      <small className={p&&!available(p)&&!failed?"kc-demand-badge":""}>
         {p === undefined
           ? "Checking…"
           : failed
@@ -383,9 +383,9 @@ export function WishCard({ item, remove }) {
             : available(p)
               ? "In stock"
               : p
-                ? "Out of stock"
+                ? "Made on demand"
                 : "No longer listed"}
-      </small>
+      </small></div>
       {available(p) ? (
         <button className="at-btn line cf-move" onClick={() => open(true)}>
           Move to bag

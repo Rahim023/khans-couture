@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { primaryImage } from "../storefront/catalogue";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
 import { api } from "../services/api";
 import { draft, versions, owner } from "./drafts";
 import "./journal.css";
@@ -136,7 +135,7 @@ function Overlay({ close, title, children, compact = false }) {
     </dialog>
   );
 }
-const kindName = kind => ({ bridal:"Bridal", regular:"Custom", available:"Product", unavailable:"Special request" })[kind] || "Enquiry";
+const kindName = kind => ({ bridal:"Bridal", regular:"Custom", available:"Product", unavailable:"Made on demand" })[kind] || "Enquiry";
 function Record({ row: r, open }) {
   const bridal = r.kind === "bridal";
   const index = ["available","unavailable"].includes(r.kind) ? null : progress[r.stage];
@@ -569,7 +568,6 @@ export default function Journal() {
           </Overlay>
         )}
       </main>
-      <Footer />
     </>
   );
 }

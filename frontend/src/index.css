@@ -334,3 +334,11 @@ label.kc-length input[type=number]{width:6rem;padding:8px;border:1px solid #c7b6
 .kc-more-items input{width:100%;min-width:0}
 .kc-more-items button{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:#591d2b;background:#faf7ef;border:1px solid #d9c8b5;border-radius:8px;min-height:44px;min-width:44px;padding:8px 14px}
 .kc-more-items small{display:block;color:#6e5a4e;line-height:1.5;margin-top:7px}
+
+/* Shared product pricing: stock information never touches the amount. */
+.kc-price-status{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;line-height:1.5}
+.kc-price-status>span:first-child{font-variant-numeric:tabular-nums}
+.kc-demand-badge{display:inline-flex;align-items:center;white-space:nowrap;max-width:100%;padding:3px 9px;border:1px solid #d9c8af;border-radius:999px;background:#fbf5eb;color:#78552e;font-size:11px;font-weight:600;line-height:1.35;letter-spacing:.01em}
+.kc-demand-note{font-size:.86rem;color:#79695e;line-height:1.55}
+
+.kc-feature-price{justify-content:flex-start;margin:7px 0}

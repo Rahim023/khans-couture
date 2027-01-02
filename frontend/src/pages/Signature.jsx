@@ -7,7 +7,6 @@ import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useCart } from "./CartContext";
 import { useWishlist } from "./WishlistContext";
-import Footer from "../components/Footer";
 import { API_BASE_URL } from "../services/api";
 
 export default function SignatureSeries() {
@@ -296,7 +295,6 @@ export default function SignatureSeries() {
         </div>
       </section>
 
-      <Footer />
 
       <LoginGuard
         isOpen={showLoginModal}

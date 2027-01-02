@@ -14,6 +14,8 @@ import { emptySale } from "../pos/sale.mjs";
 import {Settings2, ReceiptText, Inbox} from "lucide-react";
 import Bulk from "../intake/Bulk";
 import JsonImport from "../intake/JsonImport";
+import ProductFilters, {filterProducts} from "../intake/ProductFilters";
+import BulkProductEdit from "../intake/BulkProductEdit";
 import { Single } from "../intake/Editor";
 import { CloudUpload } from "lucide-react";
 import InventoryPanel from "../components/InventoryPanel";
@@ -201,6 +203,15 @@ export default function AdminDashboard() {
   const [overview, setOverview] = useState({});
   const [showArchive, setShowArchive] = useState(false);
   const [products, setProducts] = useState([]);
+  const [productFilters,setProductFilters]=useState({});
+  const [selectedProducts,setSelectedProducts]=useState(new Set());
+  const [bulkTargets,setBulkTargets]=useState(null);
+  useEffect(()=>{
+    if(tab!=="products"){setSelectedProducts(new Set());setProductFilters({});setBulkTargets(null);}
+  },[tab]);
+  useEffect(()=>{
+    setSelectedProducts(previous=>new Set([...previous].filter(id=>products.some(p=>String(p._id)===id&&!p.isDemo&&p.status!=="archived"))));
+  },[products]);
   const [orders, setOrders] = useState([]);
   const [customOrders, setCustomOrders] = useState([]);
   const [users, setUsers] = useState([]);
@@ -256,14 +267,14 @@ export default function AdminDashboard() {
     });
     if (response.status === 403) {
       navigate("/account", { replace: true });
-      throw Error("Administrator access required.");
+      throw Object.assign(Error("Administrator access required."),{status:403});
     }
     if (response.status === 401) {
       localStorage.removeItem("token");
       window.dispatchEvent(new Event("kc-session"));
       localStorage.removeItem("user");
       navigate("/login", { replace: true });
-      throw new Error("Your admin session has expired.");
+      throw Object.assign(Error("Your admin session has expired."),{status:401});
     }
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
@@ -506,10 +517,21 @@ export default function AdminDashboard() {
   const match = (...values) =>
     values.join(" ").toLowerCase().includes(search.trim().toLowerCase());
   const archivedCount = products.filter(p => p.status === "archived").length;
-  const filteredProducts = products.filter((p) =>
-    (p.status === "archived") === showArchive &&
-    match(p.title, p.category, p.productCode, p.sku, p._id),
-  );
+  const filteredProducts = filterProducts(products,productFilters,search,showArchive);
+  const selectable = filteredProducts.filter(p=>!p.isDemo&&p.status!=="archived");
+  function toggleProduct(id) {
+    id=String(id);setSelectedProducts(previous=>{const next=new Set(previous); if(next.has(id))next.delete(id);else next.add(id);return next;});
+  }
+  function toggleMatching() {
+    setSelectedProducts(previous=>{
+      const next=new Set(previous), all=selectable.every(p=>next.has(String(p._id)));
+      for(const p of selectable){if(all)next.delete(String(p._id));else next.add(String(p._id));}return next;
+    });
+  }
+  function openBulkEditor(){
+    const selected=products.filter(p=>selectedProducts.has(String(p._id))&&!p.isDemo&&p.status!=="archived");
+    if(selected.length)setBulkTargets(selected);
+  }
   const filteredUsers = users.filter((u) =>
     match(u.username, u.phone, u.email, u.customerId,u.adminId),
   );
@@ -915,25 +937,20 @@ export default function AdminDashboard() {
                       {[false,true].map(archived => (
                         <button key={String(archived)} type="button"
                           aria-pressed={showArchive === archived}
-                          onClick={() => setShowArchive(archived)}
+                          onClick={() => {setShowArchive(archived);setProductFilters({});setSelectedProducts(new Set());}}
                           className={`rounded-xl border px-4 py-2 text-sm font-bold ${showArchive === archived ? "border-[#551927] bg-[#551927] text-white" : "border-[#dfd5c4] bg-white text-[#551927]"}`}>
                           {archived ? `Archived · ${archivedCount}` : `Products · ${products.length - archivedCount}`}
                         </button>
                       ))}
                     </div>
                     {showArchive && <p className="px-5 pt-3 text-sm text-stone-600">Archived products are hidden from the shop and POS. Restore as a draft to review before publishing.</p>}
-                    <TableToolbar
-                      value={search}
-                      onChange={setSearch}
-                      placeholder="Search by name, code or garment type"
-                      count={filteredProducts.length}
-                    />
-                    <ProductTable
-                      products={filteredProducts}
-                      restoreProduct={restoreProduct}
-                      editProduct={editProduct}
-                      deleteProduct={deleteProduct}
-                    />
+                    <ProductFilters products={products} filtered={filteredProducts} query={search} setQuery={setSearch} filters={productFilters} setFilters={setProductFilters} archived={showArchive} selected={selectedProducts}
+                      onToggleMatching={toggleMatching} onSelectAll={()=>setSelectedProducts(new Set(products.filter(p=>!p.isDemo&&p.status!=="archived").map(p=>String(p._id))))}
+                      onClear={()=>setSelectedProducts(new Set())} onEdit={openBulkEditor}/>
+                    <ProductTable products={filteredProducts} restoreProduct={restoreProduct} editProduct={editProduct} deleteProduct={deleteProduct}
+                      selected={selectedProducts} toggle={toggleProduct} toggleMatching={toggleMatching} selectable={!showArchive}/>
+                    {bulkTargets&&<BulkProductEdit products={bulkTargets} inventoryMode={inventoryMode} request={authFetch} onClose={()=>setBulkTargets(null)}
+                      onDone={results=>{setSelectedProducts(new Set(results.filter(r=>!r.ok).map(r=>String(r.id))));refreshCatalogue();}}/>}
                   </section>
                 </div>
               )}
@@ -1140,21 +1157,26 @@ function TableToolbar({ value, onChange, placeholder, count }) {
           className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a69b89]"
         />
         <input
-          aria-label={placeholder}
+          type="search" aria-label={placeholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           className="w-full rounded-xl border border-[#ddd3c2] py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#a88555]"
         />
       </div>
-      <span className="hidden text-xs font-bold text-[#a69b89] sm:block">
+      {value&&<button className="kc-filter-reset" onClick={()=>onChange("")}>Clear search</button>}
+      <span className="text-xs font-bold text-[#a69b89]" role="status">
         {count} {count === 1 ? "record" : "records"}
       </span>
     </div>
   );
 }
 
-function ProductTable({ products, editProduct, deleteProduct, restoreProduct }) {
+function ProductTable({ products, editProduct, deleteProduct, restoreProduct, selected, toggle, toggleMatching, selectable }) {
+  const eligible=products.filter(p=>!p.isDemo&&p.status!=="archived"), selectedCount=eligible.filter(p=>selected.has(String(p._id))).length;
+  const all=eligible.length>0&&selectedCount===eligible.length;
+  const check=React.useRef(null);
+  useEffect(()=>{if(check.current)check.current.indeterminate=selectedCount>0&&!all;},[selectedCount,all]);
   if (!products.length)
     return <p className="ko-empty">No matching products.</p>;
   return (
@@ -1162,6 +1184,7 @@ function ProductTable({ products, editProduct, deleteProduct, restoreProduct }) 
       <table className="w-full min-w-[620px] text-sm">
         <thead className="bg-[#faf7f1] text-left text-[10px] uppercase tracking-wider text-[#928778]">
           <tr>
+            {selectable&&<th className="kc-product-check"><input ref={check} type="checkbox" aria-label="Select all matching products" checked={all} disabled={!eligible.length} onChange={toggleMatching}/></th>}
             <th className="px-5 py-3">Product</th>
             <th className="px-5 py-3">Collection</th>
             <th className="px-5 py-3">Price</th>
@@ -1171,7 +1194,8 @@ function ProductTable({ products, editProduct, deleteProduct, restoreProduct }) 
         </thead>
         <tbody className="divide-y divide-[#f0ebe2]">
           {products.map((product) => (
-            <tr key={product._id} className="transition hover:bg-[#fcfaf6]">
+            <tr key={product._id} className={`transition hover:bg-[#fcfaf6] ${selected.has(String(product._id))?"kc-product-selected":""}`}>
+              {selectable&&<td className="kc-product-check" data-label="Select"><input type="checkbox" aria-label={"Select "+product.title} checked={selected.has(String(product._id))} disabled={product.isDemo||product.status==="archived"} onChange={()=>toggle(product._id)}/></td>}
               <td data-label="Product" className="px-5 py-4">
                 <div className="flex items-center gap-3">
                   {product.img ? (

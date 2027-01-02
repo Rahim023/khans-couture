@@ -5,7 +5,6 @@ import {useShop} from "../business/shop";
 import { Link } from "react-router-dom";
 import React from "react";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
 import { Instagram, MapPin, MessageCircle } from "lucide-react";
 
 export default function Contact() {
@@ -41,7 +40,6 @@ export default function Contact() {
           </form>}
         </div>
       </main>
-      <Footer />
     </div>
   );
 }

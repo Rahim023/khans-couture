@@ -88,21 +88,22 @@ export default function Register({ sales = false, ...props }) {
       ) : (
         <section className="kc-studio kc-ledger">
           <header><div><h3>{sales?"Showroom sales":"Invoice register"}</h3><small>Issued invoices · Current payment balances</small></div></header>
-          <div className="kd-filters">
+          <div className="kc-register-filter-head"><strong>Filter records</strong><button className="kc-filter-reset" disabled={!Object.values(filters).some(Boolean)} onClick={()=>{filter({});move(0)}}>Reset filters</button></div>
+          <div className="kd-filters kc-admin-filterbar">
             {!sales && (
-              <select aria-label="Sale channel" {...field("channel")}>
+              <label className="kc-filter-field">Channel<select aria-label="Sale channel" {...field("channel")}>
                 <option value="">All sales channels</option>
                 <option value="showroom">POS sales · Showroom</option>
                 <option value="website">Website orders</option>
-              </select>
+              </select></label>
             )}
-            <select aria-label="Invoice category" {...field("kind")}>
+            <label className="kc-filter-field">Category<select aria-label="Invoice category" {...field("kind")}>
               <option value="">All categories</option>
               {invoiceTypeOptions(sales ? "showroom" : filters.channel).map(k=>(
                 <option key={k} value={k}>{k==="Mixed"?"Mixed · Stock + on demand":k}</option>
               ))}
-            </select>
-            <select aria-label="Payment status" {...field("status")}>
+            </select></label>
+            <label className="kc-filter-field">Payment status<select aria-label="Payment status" {...field("status")}>
               <option value="">All statuses</option>
               {["paid", "outstanding", "cancelled", "returned", "unknown"].map(
                 (k) => (
@@ -111,12 +112,12 @@ export default function Register({ sales = false, ...props }) {
                   </option>
                 ),
               )}
-            </select>
-            <label>
+            </select></label>
+            <label className="kc-filter-field">
               From
               <input type="date" {...field("from")} />
             </label>
-            <label>
+            <label className="kc-filter-field">
               To
               <input type="date" {...field("to")} />
             </label>

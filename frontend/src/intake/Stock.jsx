@@ -97,8 +97,9 @@ export default function Stock({
           </b>
         )}
       </p>
-      <div className="bi-fields">
-        <input
+      <div className="kc-register-filter-head"><strong>Filter inventory</strong><button className="kc-filter-reset" disabled={!query&&!state&&!collection&&!channel} onClick={()=>{search("");filter("");choose("");channelSet("");jump(0)}}>Reset filters</button></div>
+      <div className="bi-fields kc-admin-filterbar">
+        <label className="kc-filter-field">Search<input type="search"
           aria-label="Search inventory"
           placeholder="Product, SKU, size or colour"
           value={query}
@@ -106,8 +107,8 @@ export default function Stock({
             search(e.target.value);
             jump(0);
           }}
-        />
-        <select
+        /></label>
+        <label className="kc-filter-field">Stock status<select
           aria-label="Stock status"
           value={state}
           onChange={(e) => {
@@ -119,8 +120,8 @@ export default function Stock({
           {["In stock", "Low stock", "Sold out", "Missing SKU"].map((k) => (
             <option key={k}>{k}</option>
           ))}
-        </select>
-        <select
+        </select></label>
+        <label className="kc-filter-field">Collection<select
           aria-label="Inventory collection"
           value={collection}
           onChange={(e) => {
@@ -134,8 +135,8 @@ export default function Stock({
               {v}
             </option>
           ))}
-        </select>
-        <select
+        </select></label>
+        <label className="kc-filter-field">Channel<select
           aria-label="Sales channel"
           value={channel}
           onChange={(e) => {
@@ -146,7 +147,7 @@ export default function Stock({
           <option value="">Both channels</option>
           <option value="online">Online enabled</option>
           <option value="showroom">Showroom enabled</option>
-        </select>
+        </select></label>
       </div>
       <p>{data.length} stock lines · Available = on hand − reserved</p>
       {data

@@ -4,7 +4,6 @@ import React from "react";
 import { Link, NavLink } from "react-router-dom";
 import { ArrowUpRight, Plus } from "lucide-react";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
 import { useShop } from "../business/shop";
 import { validateWhatsAppNumber } from "../utils/whatsapp";
 import "./care.css";
@@ -71,7 +70,6 @@ export default function Care({ title, intro, photo, children }) {
           </article>
         </div>
       </main>
-      <Footer />
     </>
   );
 }

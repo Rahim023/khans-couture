@@ -4,7 +4,6 @@ import axios from "axios";
 import { motion } from "framer-motion";
 import Header from "../components/Header";
 import LoginGuard from "../components/LoginGuard";
-import Footer from "../components/Footer";
 import { useCart } from "./CartContext";
 import { useWishlist } from "./WishlistContext";
 import { useCurrency } from "../context/CurrencyContext";
@@ -605,7 +604,6 @@ export default function Wedding() {
         </motion.div>
       </section>
 
-      <Footer />
 
       <LoginGuard
         isOpen={showLoginModal}

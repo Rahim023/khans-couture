@@ -337,7 +337,7 @@ export function Profit({ cost, price, set }) {
       <label>
         Markup on cost (%)
         <input
-          type="number"
+          type="number" step="0.01" inputMode="decimal"
           min="0"
           value={rate}
           onChange={(e) => change(e.target.value)}

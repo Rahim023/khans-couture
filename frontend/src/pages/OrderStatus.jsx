@@ -1,5 +1,4 @@
 import {useMemberUpdates} from "../studio/DeskActivity";
-import Footer from "../components/Footer";
 import OrderInvoice from "../components/OrderInvoice";
 import React, { useState, useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
@@ -96,7 +95,7 @@ function PendingEnquiries() {
   return <section aria-label="Enquiries" className="cf-panel mb-6">
     <h2>My enquiries</h2>
     {rows.map(row => <Link key={row.reference} className="kc-pending-link" to={"/my-atelier?reference=" + encodeURIComponent(row.reference)}>
-      <strong>{({bridal:"Bridal",regular:"Custom",available:"Product",unavailable:"Special request"})[row.kind]} · {row.reference}</strong>
+      <strong>{({bridal:"Bridal",regular:"Custom",available:"Product",unavailable:"Made on demand"})[row.kind]} · {row.reference}</strong>
       <span>{row.garment} · {row.stage === "new_enquiry" ? "Pending request" : row.stage.replaceAll("_", " ")}</span>
       <ArrowRight size={16}/>
     </Link>)}
@@ -379,7 +378,6 @@ export default function OrderStatus() {
           )}
         </div>
       </main>
-      <Footer />
     </>
   );
 }

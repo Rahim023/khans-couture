@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
 import { api } from "../services/api";
 import { catalogue } from "../storefront/catalogue";
 import { Editor } from "./Reviews";
@@ -144,7 +143,6 @@ export default function ReviewPage() {
           )}
         </section>
       </main>
-      <Footer />
     </>
   );
 }

@@ -239,11 +239,12 @@ export default function WebsiteMedia() {
           <label className="wm-search">
             <Search />
             <input
-              placeholder="Search photos or placements"
+              type="search" aria-label="Search photos or placements" placeholder="Search photos or placements"
               value={query}
               onChange={(e) => search(e.target.value)}
             />
           </label>
+          {query&&<button className="kc-filter-reset" onClick={()=>search("")}>Clear search</button>}
           {!archived && upload}
         </div>
         {!list.length && <p>No matching photos.</p>}

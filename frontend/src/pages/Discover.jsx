@@ -5,7 +5,6 @@ import Header from "../components/Header";
 import LoginGuard from "../components/LoginGuard";
 import axios from "axios";
 import { Eye, Heart, ShoppingBag, ArrowRight, Gem, Sparkles, Flower2, Scissors, CalendarHeart, WandSparkles } from "lucide-react";
-import Footer from "../components/Footer";
 import CustomizeModal from "../components/CustomizeModal";
 import { useNavigate } from "react-router-dom";
 import { useCart } from "./CartContext";
@@ -350,7 +349,6 @@ export default function Discover() {
         </div>
       </section>
 
-      <Footer />
 
       {showCustomizeModal && (
         <CustomizeModal onClose={() => setShowCustomizeModal(false)} />

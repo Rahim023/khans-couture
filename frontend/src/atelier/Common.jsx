@@ -1,35 +1,8 @@
-import {useShop} from "../business/shop";
 import React, { useRef, useEffect } from "react";
-import { Link } from "react-router-dom";
 import { X } from "lucide-react";
-import {SocialLinks} from "../components/Footer";
 
 import { useCurrency } from "../context/CurrencyContext";
 import "./atelier.css";
-export function Foot() {
-  const shop=useShop();
-  return (
-    <footer className="at-foot">
-      <div>
-        <Link to="/">{shop.name.toUpperCase()}</Link>
-        <p>{shop.address}</p>
-        {shop.mapsUrl && <a href={shop.mapsUrl} target="_blank" rel="noopener noreferrer">Visit our store</a>}
-      </div>
-      <nav>
-        <Link to="/custom-order?guide=1">Size guide</Link>
-        <Link to="/shipping">Shipping</Link>
-        <Link to="/returns">Returns &amp; exchanges</Link>
-        <Link to="/our-story">Our story</Link>
-        <Link to="/contact">Contact us</Link>
-        <SocialLinks/>
-      </nav>
-      <small>
-        © {shop.name} {new Date().getFullYear()} · Developed by Abdul Rahim　 ·　{" "}
-        <Link to="/terms">Terms of use</Link>　 ·　 <Link to="/faq">FAQs</Link>
-      </small>
-    </footer>
-  );
-}
 export function Dialog({ title, close, children, kind = "" }) {
   const ref = useRef();
   useEffect(() => {

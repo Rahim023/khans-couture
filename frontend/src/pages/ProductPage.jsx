@@ -10,7 +10,6 @@ import Header from "../components/Header";
 import LoginGuard from "../components/LoginGuard";
 import PopupModal from "../components/PopupModal";
 import WhatsAppOrderButton from "../components/WhatsAppOrderButton";
-import Footer from "../components/Footer";
 import { Photo } from "../atelier/Common";
 import { useCurrency } from "../context/CurrencyContext";
 import { api } from "../services/api";
@@ -100,7 +99,6 @@ export default function ProductPage({ signature = false }) {
         <p role={loadError ? "alert" : "status"}>{loadError || "Loading piece…"}</p>
         {loadError && <Link to="/products" className="at-btn">Explore collection</Link>}
       </div></main>
-      <Footer />
     </>;
   }
 
@@ -121,7 +119,7 @@ export default function ProductPage({ signature = false }) {
   });
 
   function validate() {
-    if (!available) { setPopup({ title: "Currently unavailable", message: "This piece is currently unavailable." }); return false; }
+    if (!available) { setPopup({ title: "Made on demand", message: "Request this design on WhatsApp." }); return false; }
     if (sizeRequired && !size) { setPopup({ title: "Select a size", message: "Please choose a size before continuing." }); return false; }
     if (!validQuantity(product,quantity) || quantity > stock) { setPopup({ title: "Check quantity", message: "Please select an available quantity." }); return false; }
     return true;
@@ -190,7 +188,8 @@ export default function ProductPage({ signature = false }) {
           <h1>{product.title}</h1>
           {!product.isDemo && <a href="#reviews" className="at-under">{ratings?.has(String(productId))?<Score stats={ratings.get(String(productId))}/>:"Customer reviews"}</a>}
           <p className="kc-product-price">{product.priceFrom && "Starting from "}{currencySymbol}{convertPrice(product.price)}{product.sellingUnit==="metre" && " / m"}</p>
-          <p aria-live="polite" className={`kc-product-stock ${available ? "" : "unavailable"}`}>{available ? (sizeRequired && !size ? "Choose a size" : stock + (product.sellingUnit==="metre"?" m available":" available")) : "Out of stock"}</p>
+          <p aria-live="polite" className={`kc-product-stock ${available ? "" : "unavailable"}`}>{available ? (sizeRequired && !size ? "Choose a size" : stock + (product.sellingUnit==="metre"?" m available":" available")) : "Made on demand"}</p>
+          {!available && !product.isDemo && <p className="kc-demand-note">Request this design on WhatsApp to confirm fabric, price and delivery time.</p>}
           {import.meta.env.DEV && product.inventoryMode === "setup" && <p role="alert">Setup mode uses MongoDB stock. Restart the API in postgres mode to use showroom balances.</p>}
           {product.isDemo && <p className="kc-product-hint">Sample piece only. Ordering is unavailable.</p>}
           {product.description && <p className="kc-product-description">{product.description}</p>}
@@ -201,7 +200,7 @@ export default function ProductPage({ signature = false }) {
           </div>}
           {sizes.length > 0 && <div className="kc-product-option">
             <div className="kc-product-option-heading"><p>Size {!sizeRequired && <span>(optional)</span>}</p><Link to="/custom-order?guide=1">Size guide</Link></div>
-            <div className="kc-product-choices" onClickCapture={requireLogin}>{sizes.map((option) => <button type="button" key={option} aria-pressed={size === option} disabled={tracked && !variants.some((item) => (item.colour || "") === colour && item.size === option && Number(item.stock) > 0)} onClick={() => { setSize(option); setQuantity(1); }}>{option}</button>)}</div>
+            <div className="kc-product-choices" onClickCapture={requireLogin}>{sizes.map((option) => <button type="button" key={option} aria-pressed={size === option} title={tracked && !variants.some((item) => (item.colour || "") === colour && item.size === option && Number(item.stock) > 0) ? "Made on demand" : undefined} onClick={() => { setSize(option); setQuantity(1); }}>{option}</button>)}</div>
           </div>}
           <div className="kc-product-option">
             {product.sellingUnit==="metre" ? <Length value={quantity} change={setQuantity} stock={stock}/> : <><p>Quantity</p>
@@ -222,6 +221,5 @@ export default function ProductPage({ signature = false }) {
     {!product.isDemo && productId && <Reviews key={productId} productId={String(productId)} stats={ratings?.get(String(productId))}/>}
     <PopupModal isOpen={!!popup} title={popup?.title} message={popup?.message} redirectTo={popup?.redirectTo} actionLabel={popup?.actionLabel} tone={popup?.title==="Removed from wishlist" ? "success" : "warning"} closeModal={() => setPopup(null)} />
     <LoginGuard isOpen={cartLogin || wishlistLogin} onClose={() => { setCartLogin(false); setWishlistLogin(false); }} />
-    <Footer />
   </>;
 }

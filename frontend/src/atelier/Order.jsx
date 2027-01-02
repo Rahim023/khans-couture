@@ -8,7 +8,7 @@ import { useCurrency } from "../context/CurrencyContext";
 import { getWhatsAppNumber, validateWhatsAppNumber } from "../utils/whatsapp";
 import { api } from "../services/api";
 import { primaryImage } from "../storefront/catalogue";
-import { Dialog, Photo, Foot, usePrice } from "./Common";
+import { Dialog, Photo, usePrice } from "./Common";
 import { Picker, hex } from "./Picker";
 import { SizeGuide, sizes } from "./SizeGuide";
 import "./journal.css";
@@ -847,7 +847,6 @@ function Flow({ bridal, q, feedback, report, finish }) {
             </form>
           </div>
         </section>
-        <Foot />
         {feedback && (
           <Dialog title={feedback.title} close={() => report(null)}>
             <section style={{ textAlign: "center", justifyItems: "center" }}>

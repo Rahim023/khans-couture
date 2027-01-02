@@ -622,11 +622,12 @@ export default function OrderDesk({
           </small>
         </>
       )}
-      <div className="kd-filters">
-        <select aria-label="Channel" value={channel} onChange={e=>{setChannel(e.target.value);move(0)}}>
+      <div className="kc-register-filter-head"><strong>Filter records</strong><button className="kc-filter-reset" disabled={!channel&&!supply&&!payment&&!stage&&!query&&filter==="All"} onClick={()=>{setChannel("");setSupply("");setPayment("");setStage("");search("");choose("All");move(0)}}>Reset filters</button></div>
+      <div className="kd-filters kc-admin-filterbar">
+        <label className="kc-filter-field">Channel<select aria-label="Channel" value={channel} onChange={e=>{setChannel(e.target.value);move(0)}}>
           <option value="">All channels</option><option value="showroom">Showroom</option><option value="website">Website</option>
-        </select>
-        <select
+        </select></label>
+        <label className="kc-filter-field">Records<select
           aria-label="Filter records"
           value={filter}
           onChange={(e) => {
@@ -639,14 +640,14 @@ export default function OrderDesk({
               {k} · {rows.filter(fn).length}
             </option>
           ))}
-        </select>
-        {enquiries ? <select aria-label="Fulfilment" value={supply} onChange={e=>{setSupply(e.target.value);move(0)}}>
+        </select></label>
+        {enquiries ? <label className="kc-filter-field">Fulfilment<select aria-label="Fulfilment" value={supply} onChange={e=>{setSupply(e.target.value);move(0)}}>
           <option value="">All fulfilment</option>
           <option value="stock">Available stock</option>
           <option value="make">On demand</option>
           <option value="later">Keep for later</option>
-        </select> : <select aria-label="Payment status" value={payment} onChange={e=>{setPayment(e.target.value);move(0)}}><option value="">All payment statuses</option><option value="due">Outstanding</option><option value="paid">Paid</option><option value="unknown">No known balance</option></select>}
-        <select
+        </select></label> : <label className="kc-filter-field">Payment status<select aria-label="Payment status" value={payment} onChange={e=>{setPayment(e.target.value);move(0)}}><option value="">All payment statuses</option><option value="due">Outstanding</option><option value="paid">Paid</option><option value="unknown">No known balance</option></select></label>}
+        <label className="kc-filter-field">Stage<select
           aria-label="Filter by stage"
           value={stage}
           onChange={(e) => {
@@ -660,7 +661,7 @@ export default function OrderDesk({
               {title(s)}
             </option>
           ))}
-        </select>
+        </select></label>
       </div>
       <div className="st-search">
         <input

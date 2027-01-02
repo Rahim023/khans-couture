@@ -1,6 +1,5 @@
 import {validQuantity,Stitch,Length,canStitch} from "../storefront/Cloth";
 import RequestPiece from "../components/RequestPiece";
-import Footer from "../components/Footer";
 import {useShop} from "../business/shop";
 import { useBagAvailability } from "../storefront/useBagAvailability";
 import React, { useMemo, useState, useEffect } from "react";
@@ -129,7 +128,6 @@ export default function Checkout() {
           )}</>}
         </section>
       </main>
-      <Footer />
     </>
   );
 }
